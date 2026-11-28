@@ -200,6 +200,9 @@
   .modal-x{position:absolute;top:10px;right:12px;font:inherit;font-size:18px;line-height:1;background:none;border:none;color:var(--text-dim);cursor:pointer;padding:4px 6px;border-radius:8px;z-index:1;}
   .modal-x:hover{color:var(--text);background:var(--surface-2);}
   .memo-panel{position:fixed;top:12px;right:12px;bottom:12px;width:min(460px,calc(100vw - 24px));z-index:15;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);}
+  /* 대진 상세 창이 떠 있어도 메모장은 어두운 배경 위로 올려서 같이 쓸 수 있게 (대진 상세 창은 메모장 옆으로 비킨다) */
+  body:has(#modal-slot .vs-top) .memo-panel,
+  body:has(#modal-slot .vs-top) .m-pop-wrap{z-index:25;}
   .mp-scroll{flex:1;min-height:0;overflow-y:auto;position:relative;container-type:inline-size;}
   /* 창을 좁게 줄이면 오른쪽 위 버튼이 '메모장' 제목줄과 겹치므로 제목을 한 줄 아래로 */
   @container (max-width:470px){ .mp-scroll > .card{padding-top:46px;} }
@@ -580,6 +583,7 @@
     };
     showModal(shell('<div class="hint" style="text-align:center">팀원 불러오는 중…</div>'), '');
     document.querySelector('#modal-slot .modal').classList.add('wide');
+    placeVsModal();
     try {
       var r = await api('GET', '/api/gggl/versus?a='+a.id+'&b='+b.id);
       var byId = {}; r.teams.forEach(function(t){ byId[t.id] = t; });
@@ -587,11 +591,26 @@
       if(!document.querySelector('#modal-slot .vs-top')) return; // 그새 창을 닫음
       showModal(shell('<div class="vs-cols">'+col(a)+'<div class="vs-line"></div>'+col(b)+'</div>'), '');
       document.querySelector('#modal-slot .modal').classList.add('wide');
+      placeVsModal();
     } catch(e) {
       if(!document.querySelector('#modal-slot .vs-top')) return;
       showModal(shell('<div class="hint" style="text-align:center;color:var(--danger,#e5484d)">'+esc(e.message)+'</div>'), '');
       document.querySelector('#modal-slot .modal').classList.add('wide');
+      placeVsModal();
     }
+  }
+  // 대진 상세 창이 메모장(겹쳐 보기 창 또는 원래 자리)을 가리지 않게, 메모장 반대쪽 빈 곳 가운데로 옮긴다
+  function placeVsModal(){
+    var ov = document.querySelector('#modal-slot .overlay');
+    if(!ov || !document.querySelector('#modal-slot .vs-top')) return;
+    ov.style.paddingLeft = ov.style.paddingRight = '';
+    if(isMobile()) return;
+    var memo = document.querySelector('.memo-panel') || document.querySelector('.m-pop-wrap');
+    if(!memo) return;
+    var r = memo.getBoundingClientRect(), vw = window.innerWidth;
+    if(r.bottom <= 0 || r.top >= window.innerHeight) return; // 원래 자리 메모장이 화면 밖으로 스크롤돼 있으면 그대로
+    if(r.left + r.width/2 > vw/2) ov.style.paddingRight = Math.max(16, vw - r.left + 16) + 'px';
+    else ov.style.paddingLeft = Math.max(16, r.right + 16) + 'px';
   }
   function tourPick(stage, group){
     TOUR = { stage: stage, group: group };
@@ -893,6 +912,7 @@
     if(!panelDrag) return;
     PANEL_GEO = panelDrag.last; panelDrag = null; panelSave();
     document.body.classList.remove('mp-dragging', 'mp-sizing');
+    placeVsModal(); // 대진 상세 창이 떠 있으면 옮긴 메모장을 피해 다시 자리 잡기
   }
   document.addEventListener('pointerup', panelDragEnd);
   document.addEventListener('pointercancel', panelDragEnd);
@@ -929,6 +949,8 @@
   }
   function render(){
     var memoKept = memoKeep();
+    // 대진 상세 창을 띄운 채 메모장을 쓰다가(탭 바꾸기 등) 화면을 다시 그려도 그 창은 닫지 않는다
+    var keepSlot = document.querySelector('#modal-slot .vs-top') ? document.getElementById('modal-slot') : null;
     document.getElementById('app').innerHTML =
       '<div class="top">'+
         '<div class="brand">'+
@@ -953,7 +975,9 @@
       // 📝 메모장 겹쳐 보기 창 (⧉ 띄워 보기로 열고, 열어 둔 채로 다른 칸도 쓸 수 있다)
       memoPanelHTML()+
       '<div id="modal-slot"></div>';
+    if(keepSlot){ var newSlot = document.getElementById('modal-slot'); newSlot.parentNode.replaceChild(keepSlot, newSlot); }
     memoRestore(memoKept);
+    placeVsModal();
     var btn = document.getElementById('refresh-btn');
     if(btn) btn.disabled = refreshing;
   }
