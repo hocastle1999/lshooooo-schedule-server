@@ -44,6 +44,8 @@
   #app{max-width:1360px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:18px;}
   .top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;}
   .brand{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;}
+  .eyebrow-row{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;}
+  .eyebrow-row .me{margin-left:0;}
   .brand .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700;}
   .brand h1{font-weight:800;font-size:clamp(22px,4vw,30px);margin:0;letter-spacing:-.01em;}
   .title-row{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;}
@@ -954,14 +956,15 @@
     document.getElementById('app').innerHTML =
       '<div class="top">'+
         '<div class="brand">'+
-          '<span class="eyebrow">SOOP · '+esc(STATE.meta.streamer)+' 매니저</span>'+
+          // 로그인 표시(이름·로그아웃)는 맨 위 'SOOP · 이상호 매니저' 옆
+          '<div class="eyebrow-row"><span class="eyebrow">SOOP · '+esc(STATE.meta.streamer)+' 매니저</span>'+meHTML()+'</div>'+
           '<div class="title-row"><img class="title-icon" src="/icons/icon-schedule.png" alt=""><h1>'+esc(STATE.meta.streamer)+' 매니저 작업실</h1>'+
             TOOLS.map(function(l){ return '<a class="tool-btn" href="'+esc(l.url)+'" target="_blank" rel="noopener">'+esc(l.label)+'</a>'; }).join('')+
             '<button type="button" class="tool-btn" data-action="open-rules">📋 제재 기준</button>'+
             '<button type="button" class="tool-btn" data-action="open-notes">📰 패치 노트</button>'+
             '<button type="button" class="tool-btn" data-action="open-push">🔔 방송 알림</button>'+
           '</div>'+
-          '<div class="mgr-row">'+managersHTML()+meHTML()+'</div>'+
+          '<div class="mgr-row">'+managersHTML()+'</div>'+
         '</div>'+
       '</div>'+
       '<div class="top">'+
@@ -1598,7 +1601,7 @@
     try {
       STATE.managers = await api('GET', '/api/managers');
       var row = document.querySelector('.mgr-row');
-      if(row) row.innerHTML = managersHTML() + meHTML(); // 같은 줄의 로그인 표시(이름·로그아웃)도 같이
+      if(row) row.innerHTML = managersHTML();
     } catch(e){}
   }, 5000);
   setInterval(function(){
