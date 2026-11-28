@@ -1020,14 +1020,24 @@ function mount(app) {
     const hits = [];
     for (const [id, v] of present) { const sc = scoreOf(id, v.nick); if (sc >= 0) hits.push({ id, v, score: sc, here: true }); }
     for (const [id, d] of departed) { if (present.has(id)) continue; const sc = scoreOf(id, d.nick); if (sc >= 0) hits.push({ id, d, score: sc, here: false }); }
-    hits.sort((a, b) => a.score - b.score || (b.here - a.here) || (a.here ? (a.v.nick || '').localeCompare(b.v.nick || '') : b.d.leftAt - a.d.leftAt));
+    // 입장·퇴장 기록이 없어도(기록 시작 전에 나갔거나, 서버가 다시 켜지기 전) 최근 7일 안에 채팅을 친 사람은 찾는다
+    const lastChat = new Map(); // 아이디 → { nick, at }
+    for (let i = chatLog.length - 1; i >= 0; i--) { const r = chatLog[i]; if (!lastChat.has(r[1])) lastChat.set(r[1], { nick: r[2], at: r[0] }); }
+    for (const [id, c] of lastChat) {
+      if (present.has(id) || departed.has(id)) continue;
+      const sc = scoreOf(id, c.nick);
+      if (sc >= 0) hits.push({ id, d: { nick: c.nick, joinedAt: 0, leftAt: 0, kicked: false }, chatOnly: c.at, score: sc, here: false });
+    }
+    const rank = (h) => (h.here ? 0 : h.chatOnly ? 2 : 1);
+    hits.sort((a, b) => a.score - b.score || rank(a) - rank(b) ||
+      (a.here ? (a.v.nick || '').localeCompare(b.v.nick || '') : a.chatOnly ? b.chatOnly - a.chatOnly : b.d.leftAt - a.d.leftAt));
     out.total = hits.length;
     const shown = hits.slice(0, 100);
     // 보여줄 사람들의 채팅 줄 수 (채팅 기록을 한 번만 훑는다)
     const want = new Set(shown.map((h) => h.id));
     const chatN = new Map();
     for (const r of chatLog) if (want.has(r[1])) chatN.set(r[1], (chatN.get(r[1]) || 0) + 1);
-    out.list = shown.map(({ id, v, d, here }) => {
+    out.list = shown.map(({ id, v, d, here, chatOnly }) => {
       const f = (v && v.flag) || 0;
       const nick = here ? (v.nick || id) : (nickNow.get(id) || d.nick || id);
       return {
@@ -1038,6 +1048,8 @@ function mount(app) {
         joinedAt: here ? v.joinedAt : d.joinedAt,
         leftAt: here ? 0 : d.leftAt,
         kicked: !here && Boolean(d.kicked),
+        lastChatAt: chatOnly || (lastChat.get(id) || {}).at || 0, // 마지막 채팅 시각 (채팅만 남은 사람 표시용)
+        chatOnly: Boolean(chatOnly),
         manager: managerIds.has(id),
         fanclub: Boolean(f & FLAG_FANCLUB),
         topfan: Boolean(f & FLAG_TOPFAN),

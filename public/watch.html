@@ -353,7 +353,7 @@
     <section class="card">
       <div class="vlist" id="vList"><div class="vempty">찾을 아이디나 닉네임을 입력해주세요.</div></div>
       <div class="hint">
-        지금 방송에 들어와 있는 시청자와, 최근 24시간 안에 들어왔다 나간(강퇴 포함) 시청자를 찾아요 (로그인한 시청자만). 정확히 같은 것 → 앞부분이 같은 것 → 들어 있는 것 순서로, 그 안에서 참여 중인 사람이 먼저 최대 100명까지 보여요. 채팅은 최근 7일 기록이 저장돼서 💬로 볼 수 있어요.
+        지금 방송에 들어와 있는 시청자와, 최근 24시간 안에 들어왔다 나간(강퇴 포함) 시청자, 그리고 최근 7일 안에 채팅을 친 시청자를 찾아요 (로그인한 시청자만). 정확히 같은 것 → 앞부분이 같은 것 → 들어 있는 것 순서로, 그 안에서 참여 중인 사람이 먼저 최대 100명까지 보여요. 채팅은 최근 7일 기록이 저장돼서 💬로 볼 수 있어요.
         닉네임·아이디를 누르면 복사되고, 💬를 누르면 그 시청자의 최근 채팅이 보여요 (저장 기간·줄 수는 위 ! 버튼).
       </div>
     </section>
@@ -956,7 +956,7 @@
       (d.q ? '<span>찾은 사람 <b>' + fmt(d.total) + '</b>명' + (d.total > d.list.length ? ' (처음 ' + d.list.length + '명만 표시)' : '') + '</span>' : '');
     var box = $('vList');
     if (!d.q) { box.innerHTML = '<div class="vempty">찾을 아이디나 닉네임을 입력해주세요.</div>'; return; }
-    if (!d.list.length) { box.innerHTML = '<div class="vempty">"' + esc(d.q) + '"(이)가 들어간 시청자가 없어요 (지금 참여 중 · 최근 24시간 안에 나간 시청자 중).</div>'; return; }
+    if (!d.list.length) { box.innerHTML = '<div class="vempty">"' + esc(d.q) + '"(이)가 들어간 시청자가 없어요 (지금 참여 중 · 최근 24시간 안에 나간 · 최근 7일 채팅 친 시청자 중).</div>'; return; }
     box.innerHTML = d.list.map(function(u){
       var tags = (u.manager ? '<span class="tag mgr">매니저</span>' : '') +
         (u.topfan ? '<span class="tag top">열혈팬</span>' : '') +
@@ -964,6 +964,8 @@
         (u.fanclub && !u.topfan ? '<span class="tag fan">팬클럽</span>' : '') +
         (u.inRoom
           ? '<span class="tag in">🟢 참여 중' + (u.joinedAt ? ' · ' + hm(u.joinedAt) + ' 입장' : '') + '</span>'
+          : u.chatOnly
+            ? '<span class="tag out" title="지금 방송에 없고, 입장·퇴장 기록은 없지만 최근 7일 안에 채팅을 친 시청자">⚪ 지금 없음 · 마지막 채팅 ' + vDay(u.lastChatAt) + hm(u.lastChatAt) + '</span>'
           : u.kicked
             ? '<span class="tag k" title="강퇴된 시각">🚫 강퇴 ' + vDay(u.leftAt) + hm(u.leftAt) + '</span>'
             : '<span class="tag out" title="들어왔다가 나간 시각">⚪ 나감 ' + (u.joinedAt ? vDay(u.joinedAt) + hm(u.joinedAt) + '~' : vDay(u.leftAt)) + hm(u.leftAt) + '</span>') +
