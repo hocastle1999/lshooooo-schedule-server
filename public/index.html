@@ -821,7 +821,32 @@
   }
   // 폭이 바뀌어 모바일/PC 가 바뀌면 메모장 자리를 다시 그린다
   if(MOBILE_MQ.addEventListener) MOBILE_MQ.addEventListener('change', function(){ stashMemoDraft(); render(); });
+  // 화면을 다시 그리면 메모장 입력칸이 새로 만들어져서 스크롤이 맨 위로 돌아가고 커서도 빠진다.
+  // 그래서 다시 그리기 전에 스크롤·커서·늘린 높이를 기억했다가, 같은 페이지면 그대로 되돌린다.
+  function memoKeep(){
+    var ta = document.querySelector('#memo-form .memo-box');
+    var idEl = document.querySelector('#memo-form input[name=id]');
+    if(!ta || !idEl) return null;
+    var panel = document.querySelector('.memo-panel');
+    return { id: idEl.value, top: ta.scrollTop, height: ta.style.height, focus: document.activeElement === ta,
+             start: ta.selectionStart, end: ta.selectionEnd, panelTop: panel ? panel.scrollTop : null };
+  }
+  function memoRestore(k){
+    if(!k) return;
+    var ta = document.querySelector('#memo-form .memo-box');
+    var idEl = document.querySelector('#memo-form input[name=id]');
+    if(!ta || !idEl || idEl.value !== k.id) return; // 다른 페이지로 옮겼으면 처음부터 보여준다
+    if(k.height) ta.style.height = k.height;
+    if(k.focus){
+      try { ta.focus({preventScroll:true}); } catch(e){ ta.focus(); }
+      try { ta.setSelectionRange(k.start, k.end); } catch(e){}
+    }
+    ta.scrollTop = k.top;
+    var panel = document.querySelector('.memo-panel');
+    if(panel && k.panelTop !== null) panel.scrollTop = k.panelTop;
+  }
   function render(){
+    var memoKept = memoKeep();
     document.getElementById('app').innerHTML =
       '<div class="top">'+
         '<div class="brand">'+
@@ -846,6 +871,7 @@
       // 📝 메모장 겹쳐 보기 창 (⧉ 띄워 보기로 열고, 열어 둔 채로 다른 칸도 쓸 수 있다)
       memoPanelHTML()+
       '<div id="modal-slot"></div>';
+    memoRestore(memoKept);
     var btn = document.getElementById('refresh-btn');
     if(btn) btn.disabled = refreshing;
   }
@@ -962,7 +988,15 @@
     return res.json();
   }
 
-  async function loadState(){
+  // 일정 입력 중(모달이 열려 있거나 입력창에 타이핑 중)인지
+  function typingNow(){
+    if(uploading || document.querySelector('.overlay')) return true;
+    var active = document.activeElement;
+    return Boolean(active && (active.tagName==='INPUT' || active.tagName==='TEXTAREA') && active.value);
+  }
+  // fromTimer: 20초 자동 동기화. 요청을 보낸 뒤 응답이 오기 전에 메모장을 눌러 치기 시작했을 수 있어서
+  // 응답이 온 뒤에도 한 번 더 확인하고, 입력 중이면 이번엔 다시 그리지 않는다 (치던 글자·한글 조합이 끊기지 않게).
+  async function loadState(fromTimer){
     var data = await api('GET', '/api/state');
     STATE.events = data.events || {};
     STATE.notices = data.notices || [];
@@ -974,6 +1008,7 @@
     STATE.sanctionRules = data.sanctionRules || STATE.sanctionRules;
     STATE.patchNotes = data.patchNotes || STATE.patchNotes;
     STATE.tournament = data.tournament || STATE.tournament;
+    if(fromTimer && typingNow()) return; // 받은 내용은 다음에 그릴 때 보인다
     render();
   }
 
@@ -1060,6 +1095,7 @@
       STATE.memos = r.memos || STATE.memos;
       // 저장하는 사이에 더 입력했다면 그 내용은 초안으로 남겨둠
       if(memoDrafts[id]===text) delete memoDrafts[id];
+      else if(memoDrafts[id]!==undefined) scheduleMemoAutosave(id); // 저장하는 사이에 친 글자도 다음 자동 저장에 들어가게
       memoLabelFor(id, memoDrafts[id]!==undefined ? '저장 안 됨' : (silent?'자동 저장됨 ':'저장됨 ')+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
       if(!silent) toast('메모를 저장했습니다');
     } catch(e){
@@ -1460,10 +1496,8 @@
   setInterval(function(){
     // 일정 입력 중(모달이 열려 있거나 입력창에 타이핑 중)에는 새로고침으로
     // 입력 내용이 날아가지 않도록 건너뜁니다.
-    if(uploading || document.querySelector('.overlay')) return;
-    var active = document.activeElement;
-    if(active && (active.tagName==='INPUT' || active.tagName==='TEXTAREA') && active.value) return;
-    loadState();
+    if(typingNow()) return;
+    loadState(true).catch(function(){});
   }, 20000); // 20초마다 최신 상태로 동기화 (같이 쓰는 사람의 변경사항 반영)
 })();
 </script>
