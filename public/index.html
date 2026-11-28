@@ -199,8 +199,22 @@
   .modal{position:relative;}
   .modal-x{position:absolute;top:10px;right:12px;font:inherit;font-size:18px;line-height:1;background:none;border:none;color:var(--text-dim);cursor:pointer;padding:4px 6px;border-radius:8px;z-index:1;}
   .modal-x:hover{color:var(--text);background:var(--surface-2);}
-  .memo-panel{position:fixed;top:12px;right:12px;bottom:12px;width:min(460px,calc(100vw - 24px));z-index:15;overflow-y:auto;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);}
-  .memo-panel > .card{min-height:100%;box-sizing:border-box;}
+  .memo-panel{position:fixed;top:12px;right:12px;bottom:12px;width:min(460px,calc(100vw - 24px));z-index:15;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);}
+  .mp-scroll{flex:1;min-height:0;overflow-y:auto;position:relative;container-type:inline-size;}
+  /* 창을 좁게 줄이면 오른쪽 위 버튼이 '메모장' 제목줄과 겹치므로 제목을 한 줄 아래로 */
+  @container (max-width:470px){ .mp-scroll > .card{padding-top:46px;} }
+  .mp-scroll > .card{min-height:100%;box-sizing:border-box;}
+  .mp-tools{position:absolute;top:14px;right:14px;z-index:2;display:flex;gap:6px;}
+  .mp-tools .memo-panel-x{position:static;}
+  .memo-panel-x.on{color:var(--accent);border-color:var(--accent);}
+  /* 위치·크기 조절 켬: 위쪽 띠를 끌어 옮기고, 오른쪽 아래 모서리를 끌어 크기를 바꾼다 */
+  .memo-panel.editing{outline:2px dashed var(--accent);outline-offset:-2px;}
+  .mp-bar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px 7px 14px;font-size:12px;font-weight:700;color:var(--accent);background:var(--surface-2);border-bottom:1px solid var(--border);cursor:move;user-select:none;touch-action:none;}
+  .mp-bar .btn{padding:3px 9px;font-size:11.5px;cursor:pointer;}
+  .mp-grip{position:absolute;right:0;bottom:0;width:22px;height:22px;z-index:3;cursor:nwse-resize;touch-action:none;
+    background:linear-gradient(135deg, transparent 0 45%, var(--accent) 45% 52%, transparent 52% 64%, var(--accent) 64% 71%, transparent 71%);}
+  body.mp-dragging{user-select:none;cursor:move;}
+  body.mp-dragging.mp-sizing{cursor:nwse-resize;}
   .memo-panel-x, .m-pop-btn{position:absolute;top:14px;right:14px;z-index:2;font:inherit;font-size:12px;font-weight:700;line-height:1.2;border:1px solid var(--border);background:var(--surface-2);color:var(--text-dim);cursor:pointer;padding:5px 10px;border-radius:8px;}
   .m-pop-wrap{position:relative;}
   .m-pop-btn:hover, .memo-panel-x:hover{color:var(--accent);border-color:var(--accent);}
@@ -815,10 +829,78 @@
     if(MEMO_PANEL) return ''; // 겹쳐 보기 창에 떠 있음
     return '<div class="m-pop-wrap"><button type="button" class="m-pop-btn" data-action="memo-panel" title="메모장을 화면 오른쪽에 겹쳐 띄우기">⧉ 띄워 보기</button>'+memoHTML()+'</div>';
   }
+  // 겹쳐 보기 창 위치·크기 (이 브라우저에 기억, 사람마다 따로)
+  //   '⤡ 위치·크기' 버튼으로 조절을 켜면 위쪽 띠를 끌어 옮기고 오른쪽 아래 모서리를 끌어 크기를 바꾼다.
+  //   조절을 끄면 그 자리에 고정된다. 한 번도 옮기지 않았으면 원래처럼 오른쪽에 꽉 차게 뜬다.
+  var PANEL_EDIT = false, PANEL_GEO = null, panelDrag = null;
+  var PANEL_MIN_W = 360, PANEL_MIN_H = 260;
+  try {
+    PANEL_EDIT = localStorage.getItem('memo-panel-edit') === '1';
+    PANEL_GEO = JSON.parse(localStorage.getItem('memo-panel-geo') || 'null');
+  } catch(e) { PANEL_GEO = null; }
+  // 화면 밖으로 나가지 않게 (창 크기를 줄였을 때도)
+  function panelClamp(g){
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var w = Math.max(Math.min(g.w, vw - 16), Math.min(PANEL_MIN_W, vw - 16));
+    var h = Math.max(Math.min(g.h, vh - 16), Math.min(PANEL_MIN_H, vh - 16));
+    var x = Math.min(Math.max(g.x, 8), vw - w - 8);
+    var y = Math.min(Math.max(g.y, 8), vh - h - 8);
+    return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+  }
+  function panelStyle(g){
+    return 'left:'+g.x+'px;top:'+g.y+'px;width:'+g.w+'px;height:'+g.h+'px;right:auto;bottom:auto;';
+  }
   function memoPanelHTML(){
     if(isMobile() || !MEMO_PANEL) return '';
-    return '<aside class="memo-panel"><button type="button" class="memo-panel-x" data-action="memo-panel" title="겹쳐 보기 창을 닫고 원래 자리(오른쪽 칸)에서 보기">↙ 원래 자리로</button>'+memoHTML()+'</aside>';
+    var style = PANEL_GEO ? ' style="'+panelStyle(panelClamp(PANEL_GEO))+'"' : '';
+    return '<aside class="memo-panel'+(PANEL_EDIT?' editing':'')+'"'+style+'>'+
+      (PANEL_EDIT ? '<div class="mp-bar" data-drag="move" title="끌어서 옮기기"><span>✥ 끌어서 옮기기 · ◢ 모서리로 크기</span>'+
+        '<button type="button" class="btn" data-action="memo-geo-reset" title="처음 위치·크기(오른쪽에 꽉 차게)로">기본 위치로</button></div>' : '')+
+      '<div class="mp-scroll">'+
+        '<div class="mp-tools">'+
+          '<button type="button" class="memo-panel-x'+(PANEL_EDIT?' on':'')+'" data-action="memo-geo-edit" title="'+(PANEL_EDIT?'조절을 끄고 지금 자리에 고정':'창을 끌어서 옮기고 크기를 바꾸기')+'">'+(PANEL_EDIT?'✔ 조절 끝':'⤡ 위치·크기')+'</button>'+
+          '<button type="button" class="memo-panel-x" data-action="memo-panel" title="겹쳐 보기 창을 닫고 원래 자리(오른쪽 칸)에서 보기">↙ 원래 자리로</button>'+
+        '</div>'+
+        memoHTML()+
+      '</div>'+
+      (PANEL_EDIT ? '<div class="mp-grip" data-drag="size" title="끌어서 크기 조절"></div>' : '')+
+    '</aside>';
   }
+  function panelSave(){
+    try { localStorage.setItem('memo-panel-geo', PANEL_GEO ? JSON.stringify(PANEL_GEO) : ''); } catch(e) {}
+  }
+  document.addEventListener('pointerdown', function(ev){
+    if(!PANEL_EDIT || ev.button !== 0) return;
+    var h = ev.target.closest && ev.target.closest('.memo-panel [data-drag]');
+    if(!h || ev.target.closest('button')) return;
+    var panel = document.querySelector('.memo-panel'); if(!panel) return;
+    ev.preventDefault();
+    var r = panel.getBoundingClientRect();
+    panelDrag = { mode: h.getAttribute('data-drag'), sx: ev.clientX, sy: ev.clientY, g: { x: r.left, y: r.top, w: r.width, h: r.height } };
+    panelDrag.last = panelClamp(panelDrag.g);
+    document.body.classList.add('mp-dragging');
+    if(panelDrag.mode === 'size') document.body.classList.add('mp-sizing');
+  });
+  document.addEventListener('pointermove', function(ev){
+    if(!panelDrag) return;
+    var dx = ev.clientX - panelDrag.sx, dy = ev.clientY - panelDrag.sy, g = panelDrag.g;
+    var n = panelDrag.mode === 'move' ? { x: g.x + dx, y: g.y + dy, w: g.w, h: g.h } : { x: g.x, y: g.y, w: g.w + dx, h: g.h + dy };
+    panelDrag.last = panelClamp(n);
+    var panel = document.querySelector('.memo-panel');
+    if(panel) panel.style.cssText = panelStyle(panelDrag.last);
+  });
+  function panelDragEnd(){
+    if(!panelDrag) return;
+    PANEL_GEO = panelDrag.last; panelDrag = null; panelSave();
+    document.body.classList.remove('mp-dragging', 'mp-sizing');
+  }
+  document.addEventListener('pointerup', panelDragEnd);
+  document.addEventListener('pointercancel', panelDragEnd);
+  // 브라우저 창 크기가 바뀌면 화면 안으로 다시 맞춘다 (저장된 값은 그대로)
+  window.addEventListener('resize', function(){
+    var panel = document.querySelector('.memo-panel');
+    if(panel && PANEL_GEO) panel.style.cssText = panelStyle(panelClamp(PANEL_GEO));
+  });
   // 폭이 바뀌어 모바일/PC 가 바뀌면 메모장 자리를 다시 그린다
   if(MOBILE_MQ.addEventListener) MOBILE_MQ.addEventListener('change', function(){ stashMemoDraft(); render(); });
   // 화면을 다시 그리면 메모장 입력칸이 새로 만들어져서 스크롤이 맨 위로 돌아가고 커서도 빠진다.
@@ -827,7 +909,7 @@
     var ta = document.querySelector('#memo-form .memo-box');
     var idEl = document.querySelector('#memo-form input[name=id]');
     if(!ta || !idEl) return null;
-    var panel = document.querySelector('.memo-panel');
+    var panel = document.querySelector('.memo-panel .mp-scroll');
     return { id: idEl.value, top: ta.scrollTop, height: ta.style.height, focus: document.activeElement === ta,
              start: ta.selectionStart, end: ta.selectionEnd, panelTop: panel ? panel.scrollTop : null };
   }
@@ -842,7 +924,7 @@
       try { ta.setSelectionRange(k.start, k.end); } catch(e){}
     }
     ta.scrollTop = k.top;
-    var panel = document.querySelector('.memo-panel');
+    var panel = document.querySelector('.memo-panel .mp-scroll');
     if(panel && k.panelTop !== null) panel.scrollTop = k.panelTop;
   }
   function render(){
@@ -990,7 +1072,7 @@
 
   // 일정 입력 중(모달이 열려 있거나 입력창에 타이핑 중)인지
   function typingNow(){
-    if(uploading || document.querySelector('.overlay')) return true;
+    if(uploading || panelDrag || document.querySelector('.overlay')) return true; // 메모 창을 끌고 있는 중에도 다시 그리지 않는다
     var active = document.activeElement;
     return Boolean(active && (active.tagName==='INPUT' || active.tagName==='TEXTAREA') && active.value);
   }
@@ -1317,6 +1399,8 @@
     }
     if(action==='memo-fold'){ MEMO_FOLD=!MEMO_FOLD; try{ localStorage.setItem('memo-fold', MEMO_FOLD?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='cal-fold'){ CAL_FOLD=!CAL_FOLD; try{ localStorage.setItem('cal-fold', CAL_FOLD?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
+    if(action==='memo-geo-edit'){ PANEL_EDIT=!PANEL_EDIT; try{ localStorage.setItem('memo-panel-edit', PANEL_EDIT?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
+    if(action==='memo-geo-reset'){ PANEL_GEO=null; panelSave(); stashMemoDraft(); render(); return; }
     if(action==='memo-panel'){ MEMO_PANEL=!MEMO_PANEL; try{ localStorage.setItem('memo-panel', MEMO_PANEL?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='notes-more'){ var nm=document.getElementById('notes-more'); if(nm){ nm.hidden=!nm.hidden; el.textContent = nm.hidden ? el.getAttribute('data-label') : '이전 패치 노트 접기 ▴'; } return; }
     if(action==='edit-notes'){ openNotesModal(true); return; }
