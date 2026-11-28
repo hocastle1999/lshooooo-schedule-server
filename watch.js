@@ -306,6 +306,12 @@ function resyncManagers() {
   setTimeout(finish, 20000); // 목록은 접속 후 몇 초 안에 다 온다
 }
 
+// 이 아이디로 접속한 게 하나라도 남아 있는지 ("abc", "abc(2)" …). 주의 시청자에게만 쓴다.
+function idPresent(id) {
+  if (viewers.has(id)) return true;
+  for (const k of viewers.keys()) if (k.startsWith(id + '(')) return true;
+  return false;
+}
 function onPacket({ code, parts }) {
   // 강퇴(11, 76)·채금(8): 패킷 안에 주의 시청자 아이디가 있으면 기록 (필드 위치가 확실하지 않아 아이디가 들어 있는지로 찾는다)
   if ((code === 11 || code === 76 || code === 8) && watchSet.size) {
@@ -332,14 +338,17 @@ function onPacket({ code, parts }) {
     }
   } else if (parts[0] === '1' && parts[1]) {
     // 입장: 1 | 아이디 | 닉네임 | flag
-    const wasIn = presentUsers().has(normId(parts[1])); // 같은 아이디로 또 접속("abc(2)")이면 새 입장이 아님
+    // 주의 시청자일 때만 확인한다 (모든 입장마다 참여자 전체를 훑으면 시청자가 많을 때 서버가 멈춘다)
+    const nid = normId(parts[1]);
+    const wasIn = watchSet.has(nid) && idPresent(nid); // 같은 아이디로 또 접속("abc(2)")이면 새 입장이 아님
     viewers.set(parts[1], { id: normId(parts[1]), nick: parts[2] || '', joinedAt: Date.now(), flag: flag1(parts[3]) });
-    if (!wasIn) wlPresence('join', normId(parts[1]), parts[2]);
+    if (watchSet.has(nid) && !wasIn) wlPresence('join', nid, parts[2]);
     if (parts[2]) nickNow.set(normId(parts[1]), parts[2]);
     if (isManager(parts[3])) managerIds.add(normId(parts[1])); // 표시가 없이 들어와도 매니저 목록에서 빼지는 않는다
   } else if (parts[0] === '-1' && parts[1]) {
     viewers.delete(parts[1]); // 일반 퇴장·강퇴 모두
-    if (!presentUsers().has(normId(parts[1]))) wlPresence('leave', normId(parts[1]), parts[2]); // 마지막 접속까지 나갔을 때만
+    const lid = normId(parts[1]);
+    if (watchSet.has(lid) && !idPresent(lid)) wlPresence('leave', lid, parts[2]); // 마지막 접속까지 나갔을 때만
   }
 }
 
