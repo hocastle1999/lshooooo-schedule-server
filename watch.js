@@ -306,17 +306,47 @@ function resyncManagers() {
   setTimeout(finish, 20000); // 목록은 접속 후 몇 초 안에 다 온다
 }
 
-// 이 아이디로 접속한 게 하나라도 남아 있는지 ("abc", "abc(2)" …). 주의 시청자에게만 쓴다.
-function idPresent(id) {
-  if (viewers.has(id)) return true;
-  for (const k of viewers.keys()) if (k.startsWith(id + '(')) return true;
-  return false;
+// ---- 접속 수 · 나간 시청자 (1 시청자 검색) ----
+// 같은 아이디로 여러 번 접속("abc", "abc(2)")할 수 있어서 아이디마다 접속 수를 센다. 0이 되면 '나감'.
+// 입장·퇴장 알림마다 참여자 전체를 훑지 않도록 Map 으로만 처리한다 (시청자가 많아도 가볍게).
+const conns = new Map(); // 아이디 → 지금 접속 수
+// 나간 시청자: 아이디 → { nick, joinedAt, leftAt, kicked } — 최근 24시간 · 최대 3만 명, 5분마다 저장
+const DEPARTED_KEY = 'viewerHistory';
+const DEPARTED_MAX = 30000;
+const DEPARTED_KEEP_MS = 24 * 3600 * 1000;
+let departed = new Map();
+const kickedAt = new Map(); // 아이디 → 강퇴 알림 받은 시각 (곧 이어 오는 퇴장에 '강퇴' 표시)
+let departedDirty = false;
+function connAdd(id) { const n = (conns.get(id) || 0) + 1; conns.set(id, n); return n; }
+function connRemove(id) { const n = (conns.get(id) || 1) - 1; if (n <= 0) conns.delete(id); else conns.set(id, n); return Math.max(0, n); }
+function departedPrune() {
+  const cut = Date.now() - DEPARTED_KEEP_MS;
+  for (const [k, v] of departed) { if (v.leftAt < cut) departed.delete(k); else break; } // 오래된 것부터 들어 있음
+  while (departed.size > DEPARTED_MAX) departed.delete(departed.keys().next().value);
 }
+async function departedSave() {
+  if (!departedDirty) return;
+  departedDirty = false;
+  departedPrune();
+  try { await setState(DEPARTED_KEY, [...departed].map(([id, v]) => [id, v.nick, v.joinedAt, v.leftAt, v.kicked ? 1 : 0])); }
+  catch (e) { departedDirty = true; console.error('[watch] 나간 시청자 저장 실패:', e.message); }
+}
+
 function onPacket({ code, parts }) {
   // 강퇴(11, 76)·채금(8): 패킷 안에 주의 시청자 아이디가 있으면 기록 (필드 위치가 확실하지 않아 아이디가 들어 있는지로 찾는다)
-  if ((code === 11 || code === 76 || code === 8) && watchSet.size) {
-    const hit = parts.map(normId).find((p) => watchSet.has(p));
-    if (hit) wlPresence(code === 8 ? 'mute' : 'kick', hit);
+  if (code === 11 || code === 76 || code === 8) {
+    const now = Date.now();
+    for (const p of parts) {
+      const id = normId(p);
+      if (!id) continue;
+      if (code !== 8 && (conns.has(id) || departed.has(id))) {
+        kickedAt.set(id, now);
+        const d = departed.get(id);
+        if (d && now - d.leftAt < 15000) { d.kicked = true; departedDirty = true; } // 퇴장이 먼저 온 경우
+      }
+      if (watchSet.has(id)) wlPresence(code === 8 ? 'mute' : 'kick', id);
+    }
+    if (kickedAt.size > 500) for (const [kk, t] of kickedAt) if (now - t > 60000) kickedAt.delete(kk);
   }
   if (code === 12) {
     // 권한 변경: flag | 아이디 | 닉네임 | 0 | 0 | flag (바뀌기 전·후 flag 두 개)
@@ -332,23 +362,39 @@ function onPacket({ code, parts }) {
       if (parts[i] === '-1' || !parts[i]) continue;
       if (!viewers.has(parts[i])) {
         viewers.set(parts[i], { id: normId(parts[i]), nick: parts[i + 1], joinedAt: 0, flag: flag1(parts[i + 2]) });
+        connAdd(normId(parts[i]));
+        departed.delete(normId(parts[i]));
         if (parts[i + 1]) nickNow.set(normId(parts[i]), parts[i + 1]);
         if (isManager(parts[i + 2])) managerIds.add(normId(parts[i]));
       }
     }
   } else if (parts[0] === '1' && parts[1]) {
     // 입장: 1 | 아이디 | 닉네임 | flag
-    // 주의 시청자일 때만 확인한다 (모든 입장마다 참여자 전체를 훑으면 시청자가 많을 때 서버가 멈춘다)
     const nid = normId(parts[1]);
-    const wasIn = watchSet.has(nid) && idPresent(nid); // 같은 아이디로 또 접속("abc(2)")이면 새 입장이 아님
-    viewers.set(parts[1], { id: normId(parts[1]), nick: parts[2] || '', joinedAt: Date.now(), flag: flag1(parts[3]) });
-    if (watchSet.has(nid) && !wasIn) wlPresence('join', nid, parts[2]);
-    if (parts[2]) nickNow.set(normId(parts[1]), parts[2]);
-    if (isManager(parts[3])) managerIds.add(normId(parts[1])); // 표시가 없이 들어와도 매니저 목록에서 빼지는 않는다
+    const fresh = !viewers.has(parts[1]);
+    viewers.set(parts[1], { id: nid, nick: parts[2] || '', joinedAt: Date.now(), flag: flag1(parts[3]) });
+    const n = fresh ? connAdd(nid) : (conns.get(nid) || 1);
+    if (n === 1 && fresh) { // 같은 아이디로 또 접속("abc(2)")한 건 새 입장이 아님
+      if (departed.delete(nid)) departedDirty = true;
+      kickedAt.delete(nid);
+      if (watchSet.has(nid)) wlPresence('join', nid, parts[2]);
+    }
+    if (parts[2]) nickNow.set(nid, parts[2]);
+    if (isManager(parts[3])) managerIds.add(nid); // 표시가 없이 들어와도 매니저 목록에서 빼지는 않는다
   } else if (parts[0] === '-1' && parts[1]) {
-    viewers.delete(parts[1]); // 일반 퇴장·강퇴 모두
+    // 퇴장 (일반 퇴장·강퇴 모두)
+    const v = viewers.get(parts[1]);
+    if (!viewers.delete(parts[1])) return;
     const lid = normId(parts[1]);
-    if (watchSet.has(lid) && !idPresent(lid)) wlPresence('leave', lid, parts[2]); // 마지막 접속까지 나갔을 때만
+    if (connRemove(lid) > 0) return; // 다른 접속이 남아 있음
+    const now = Date.now();
+    const k = kickedAt.get(lid);
+    departed.delete(lid); // 순서를 최신으로
+    departed.set(lid, { nick: (v && v.nick) || parts[2] || '', joinedAt: (v && v.joinedAt) || 0, leftAt: now, kicked: Boolean(k && now - k < 15000) });
+    kickedAt.delete(lid);
+    departedDirty = true;
+    if (departed.size > DEPARTED_MAX + 1000) departedPrune();
+    if (watchSet.has(lid)) wlPresence('leave', lid, parts[2]);
   }
 }
 
@@ -449,11 +495,11 @@ function onChat(c) {
 }
 
 function startChat() {
-  viewers.clear();
+  viewers.clear(); conns.clear();
   chat = new SoopChat(STREAMER).start();
   chat.on('status', (s) => {
     // 끊겼다가 다시 들어가면 참여자 목록을 처음부터 다시 받는다.
-    if (s.state !== 'live') { viewers.clear(); managerIds = new Set(); }
+    if (s.state !== 'live') { viewers.clear(); conns.clear(); managerIds = new Set(); }
     else connectedAt = Date.now();
     chatStatus = { state: s.state, message: s.message, title: s.title || '' };
     console.log(`[watch] ${STREAMER}: ${s.state} - ${s.message}`);
@@ -465,7 +511,8 @@ function startChat() {
   keepAwake.acquire('watch');
   setInterval(resyncManagers, RESYNC_MS);
   setInterval(chatSave, 2 * 60 * 1000);
-  for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { chatSave().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 5000); });
+  setInterval(departedSave, 5 * 60 * 1000);
+  for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { Promise.all([chatSave(), departedSave()]).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 5000); });
   // 트래키파이 제재 기록 갱신은 끔 (TRACKIFY_OFF)
   if (!TRACKIFY_OFF) { setInterval(syncSanctions, SYNC_EVERY_MS); syncSanctions(); }
 }
@@ -551,6 +598,9 @@ function ensureLoaded() {
       if (wc && typeof wc === 'object') wlChats = wc;
       const bw = await getState(BW_KEY, []);
       if (Array.isArray(bw)) bannedWords = bw;
+      const dh = await getState(DEPARTED_KEY, []);
+      if (Array.isArray(dh)) for (const r of dh) if (Array.isArray(r) && r[0]) departed.set(r[0], { nick: r[1] || '', joinedAt: r[2] || 0, leftAt: r[3] || 0, kicked: Boolean(r[4]) });
+      departedPrune();
       const cl = await getState(CHAT_KEY, []);
       if (Array.isArray(cl)) { chatLog = cl.concat(chatLog).sort((a, b) => a[0] - b[0]); chatTrim(); }
       const saved = await getState(SANCTIONS_KEY, null);
@@ -950,44 +1000,51 @@ function mount(app) {
 
   // 지금 방송 참여자를 아이디·닉네임으로 찾기 (참여자 검색 페이지).
   // 정확히 같은 것 → 앞부분이 같은 것 → 들어 있는 것 순서, 최대 100명.
+  // 1 시청자 검색: 지금 방송에 있는 시청자 + 최근 24시간 안에 들어왔다 나간(강퇴 포함) 시청자를 아이디·닉네임으로.
+  // 정확히 같은 것 → 앞부분이 같은 것 → 들어 있는 것, 그 안에서 참여 중이 먼저. 최대 100명. 채팅 기록(7일) 줄 수도 같이.
   app.get('/api/viewers/search', async (req, res) => {
     await ensureLoaded();
     const q = String(req.query.q || '').trim().toLowerCase();
     const live = chatStatus.state === 'live';
     const present = live ? presentUsers() : new Map();
-    const out = { status: chatStatus, viewerCount: present.size, q, total: 0, list: [] };
+    departedPrune();
+    const out = { status: chatStatus, viewerCount: present.size, departedCount: departed.size, q, total: 0, list: [] };
     if (!q) return res.json(out);
-    const since90 = kstString(-KEEP_DAYS);
+    const scoreOf = (id, nick) => {
+      const lid = id.toLowerCase(), lnick = String(nick || '').toLowerCase();
+      if (lid === q || lnick === q) return 0;
+      if (lid.startsWith(q) || lnick.startsWith(q)) return 1;
+      if (lid.includes(q) || lnick.includes(q)) return 2;
+      return -1;
+    };
     const hits = [];
-    for (const [id, v] of present) {
-      const lid = id.toLowerCase(), lnick = String(v.nick || '').toLowerCase();
-      let score = -1;
-      if (lid === q || lnick === q) score = 0;
-      else if (lid.startsWith(q) || lnick.startsWith(q)) score = 1;
-      else if (lid.includes(q) || lnick.includes(q)) score = 2;
-      if (score < 0) continue;
-      hits.push({ id, v, score });
-    }
-    hits.sort((a, b) => a.score - b.score || (a.v.nick || '').localeCompare(b.v.nick || ''));
+    for (const [id, v] of present) { const sc = scoreOf(id, v.nick); if (sc >= 0) hits.push({ id, v, score: sc, here: true }); }
+    for (const [id, d] of departed) { if (present.has(id)) continue; const sc = scoreOf(id, d.nick); if (sc >= 0) hits.push({ id, d, score: sc, here: false }); }
+    hits.sort((a, b) => a.score - b.score || (b.here - a.here) || (a.here ? (a.v.nick || '').localeCompare(b.v.nick || '') : b.d.leftAt - a.d.leftAt));
     out.total = hits.length;
-    out.list = hits.slice(0, 100).map(({ id, v }) => {
-      let k90 = 0, m90 = 0, kAll = 0, mAll = 0;
-      for (const it of byUser.get(id) || []) {
-        if (it[2] === 'K') kAll++; else mAll++;
-        if (it[3] >= since90) { if (it[2] === 'K') k90++; else m90++; }
-      }
-      const f = v.flag || 0;
+    const shown = hits.slice(0, 100);
+    // 보여줄 사람들의 채팅 줄 수 (채팅 기록을 한 번만 훑는다)
+    const want = new Set(shown.map((h) => h.id));
+    const chatN = new Map();
+    for (const r of chatLog) if (want.has(r[1])) chatN.set(r[1], (chatN.get(r[1]) || 0) + 1);
+    out.list = shown.map(({ id, v, d, here }) => {
+      const f = (v && v.flag) || 0;
+      const nick = here ? (v.nick || id) : (nickNow.get(id) || d.nick || id);
       return {
         id,
-        nick: v.nick || id,
-        prevNick: nickInfo(id, v.nick).prev,
-        joinedAt: v.joinedAt,
+        nick,
+        prevNick: nickInfo(id, nick).prev,
+        inRoom: here,
+        joinedAt: here ? v.joinedAt : d.joinedAt,
+        leftAt: here ? 0 : d.leftAt,
+        kicked: !here && Boolean(d.kicked),
         manager: managerIds.has(id),
         fanclub: Boolean(f & FLAG_FANCLUB),
         topfan: Boolean(f & FLAG_TOPFAN),
         subscriber: Boolean(f & FLAG_SUBSCRIBER),
-        sanctions90: { total: k90 + m90, kicks: k90, mutes: m90 },
-        sanctionsAll: { total: kAll + mAll, kicks: kAll, mutes: mAll },
+        watched: watchSet.has(id),
+        chats: chatN.get(id) || 0,
+        sanctionsAll: { total: 0, kicks: 0, mutes: 0 }, // 트래키파이 꺼짐
       };
     });
     res.json(out);
