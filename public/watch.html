@@ -174,6 +174,10 @@
   .feed-row .t{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--text-dim);flex:none;}
   .feed-row .who{font-weight:800;flex:none;}
   .feed-row .msg{word-break:break-word;}
+  .feed-row.ev .msg{color:var(--text-dim);font-weight:700;}
+  .feed-row.ev-join .msg{color:var(--ok);}
+  .feed-row.ev-kick .msg, .feed-row.ev-mute .msg{color:var(--danger);}
+  .tag.out{color:var(--text-dim);}
   .feed-row.fresh{background:var(--warm-soft);border-radius:8px;}
   .feed-row .msg{flex:1;}
   .feed-x{flex:none;font:inherit;font-size:13px;line-height:1;background:none;border:none;color:var(--text-dim);cursor:pointer;padding:2px 6px;border-radius:6px;}
@@ -395,8 +399,9 @@
 
     <section class="card">
       <h2>주의 시청자 <span class="badge" id="wlBadge">0명</span></h2>
+      <div class="stats" id="wlSummary" style="margin:-4px 0 10px"></div>
       <div class="vlist" id="wlList"><div class="vempty">불러오는 중…</div></div>
-      <div class="hint">목록은 매니저 모두가 같이 써요. 메모를 누르면 고칠 수 있고, 💬로 그 시청자의 최근 채팅을 볼 수 있어요.</div>
+      <div class="hint">목록은 매니저 모두가 같이 써요. 지금 참여 중인 사람이 위에 오고, 오늘 들어왔다 나간·강퇴된 사람은 시각이 보여요. 입장·퇴장·강퇴도 아래 채팅 알림에 남아요 (퇴장은 소리 없이). 주의 시청자의 채팅은 사람마다 최근 1000줄까지 따로 저장돼서 💬로 볼 수 있어요. 메모를 누르면 고칠 수 있어요.</div>
     </section>
 
     <section class="card">
@@ -1103,7 +1108,7 @@
   }
   function feedHTML(a, fresh){
     var d = new Date(a.ts);
-    return '<div class="feed-row' + (fresh ? ' fresh' : '') + '"><span class="t">' + pad(d.getMonth()+1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '</span>' +
+    return '<div class="feed-row' + (fresh ? ' fresh' : '') + (a.kind ? ' ev ev-' + a.kind : '') + '"><span class="t">' + pad(d.getMonth()+1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '</span>' +
       '<span class="who">' + esc(a.nick) + ' <span class="uid">(' + esc(a.id) + ')</span></span><span class="msg">' + esc(a.message) + '</span>' +
       '<button type="button" class="feed-x" data-feed-del="' + a.seq + '" title="이 알림 지우기" aria-label="이 알림 지우기">✕</button></div>';
   }
@@ -1112,17 +1117,32 @@
     $('feedClear').hidden = !wlFeed.length;
     $('wlFeed').innerHTML = wlFeed.length ? wlFeed.slice(0, 100).map(function(a){ return feedHTML(a, freshFrom && a.seq > freshFrom); }).join('') : '<div class="vempty">아직 알림이 없어요.</div>';
   }
+  // 주의 시청자 상태: 참여 중 / 오늘 들어왔다 나감 / 강퇴 / 채금
+  function wlToday(ts){ return ts && new Date(ts).toDateString() === new Date().toDateString(); }
+  function wlStatus(w){
+    if (w.inRoom) return { order: 0, html: '<span class="tag in" title="지금 방송에 있어요">🟢 참여 중' + (w.joinedAt ? ' · ' + hm(w.joinedAt) + ' 입장' : '') + '</span>' };
+    var kicked = w.lastKickAt && (!w.lastJoinAt || w.lastKickAt >= w.lastJoinAt);
+    if (kicked && wlToday(w.lastKickAt)) return { order: 1, html: '<span class="tag k" title="강퇴된 시각">🚫 강퇴 ' + hm(w.lastKickAt) + '</span>' };
+    if (w.lastLeftAt && wlToday(w.lastLeftAt)) return { order: 2, html: '<span class="tag out" title="오늘 들어왔다가 나간 시각">⚪ 나감 ' + (w.lastJoinAt && wlToday(w.lastJoinAt) ? hm(w.lastJoinAt) + '~' : '') + hm(w.lastLeftAt) + '</span>' };
+    return { order: 3, html: '' };
+  }
   function renderWatchlist(list){
     wlIds = new Set(list.map(function(w){ return w.id; }));
     $('wlBadge').textContent = list.length + '명';
+    list = list.slice().sort(function(a, b){ return wlStatus(a).order - wlStatus(b).order; });
+    var nIn = list.filter(function(w){ return w.inRoom; }).length;
+    var nLeft = list.filter(function(w){ var o = wlStatus(w).order; return o === 1 || o === 2; }).length;
+    $('wlSummary').innerHTML = list.length ? '<span>지금 참여 중 <b>' + nIn + '</b>명</span><span>오늘 들어왔다 나감·강퇴 <b>' + nLeft + '</b>명</span>' : '';
     $('wlList').innerHTML = list.length ? list.map(function(w){
       var nick = w.nick || w.id;
       return '<div class="wl-row">' +
         '<button type="button" class="copy vname" data-copy="' + esc(nick) + '" title="닉네임 복사">' + esc(nick) + '</button>' +
         (w.id !== nick ? '<span class="uid">(<button type="button" class="copy" data-copy="' + esc(w.id) + '" title="아이디 복사">' + esc(w.id) + '</button>)</span>' : '') +
         oldNickHTML({ oldNick: w.prevNick }) +
-        (w.inRoom ? '<span class="tag in">참여 중</span>' : '') +
+        wlStatus(w).html +
+        (w.lastMuteAt && wlToday(w.lastMuteAt) ? '<span class="tag k" title="채팅 금지된 시각">🔇 채금 ' + hm(w.lastMuteAt) + '</span>' : '') +
         (w.lastChatAt ? '<span class="tag" title="마지막으로 채팅 친 시각">마지막 채팅 ' + ago(w.lastChatAt) + '</span>' : '') +
+        (w.chatCount ? '<span class="tag" title="따로 저장된 채팅 (💬 로 보기)">저장 채팅 ' + w.chatCount + '줄</span>' : '') +
         '<button type="button" class="wl-memo" data-wl-memo="' + esc(w.id) + '" title="메모 고치기">' + (w.memo ? '📝 ' + esc(w.memo) : '+ 메모') + '</button>' +
         '<span class="right">' + magBtn(w.id, nick, 'all') + '<button type="button" class="wl-del" data-wl-del="' + esc(w.id) + '">빼기</button></span>' +
       '</div>';
@@ -1149,11 +1169,12 @@
           wlFeed = d.alerts.concat(wlFeed).slice(0, 100);
           if (currentPage === '5') { renderFeed(before); loadWatchlist(); }
           else { wlUnread += d.alerts.length; paintUnread(); }
+          var loud = d.alerts.filter(function(x){ return x.kind !== 'leave'; }); // 퇴장은 소리·알림 없이 목록에만
           var a = d.alerts[0];
-          toast('⚠️ ' + a.nick + ': ' + a.message.slice(0, 40));
-          if (wlSoundOn) beep();
-          if (wlNotifyOn && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
-            d.alerts.slice(0, 3).forEach(function(x){ try { new Notification('주의 시청자 채팅 · ' + x.nick, { body: x.message, tag: 'wl-' + x.seq }); } catch(e) {} });
+          toast((a.kind ? '' : '⚠️ ') + a.nick + (a.kind ? ' ' : ': ') + a.message.slice(0, 40));
+          if (loud.length && wlSoundOn) beep();
+          if (loud.length && wlNotifyOn && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
+            loud.slice(0, 3).forEach(function(x){ try { new Notification((x.kind ? '주의 시청자 ' : '주의 시청자 채팅 · ') + x.nick + (x.kind ? ' ' + x.message : ''), { body: x.kind ? '' : x.message, tag: 'wl-' + x.seq }); } catch(e) {} });
           }
         } else if (d.seq < wlSeqSeen) wlSeqSeen = d.seq; // 서버 기록이 처음부터 다시 시작된 경우
       }

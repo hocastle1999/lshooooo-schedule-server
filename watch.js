@@ -307,6 +307,11 @@ function resyncManagers() {
 }
 
 function onPacket({ code, parts }) {
+  // 강퇴(11, 76)·채금(8): 패킷 안에 주의 시청자 아이디가 있으면 기록 (필드 위치가 확실하지 않아 아이디가 들어 있는지로 찾는다)
+  if ((code === 11 || code === 76 || code === 8) && watchSet.size) {
+    const hit = parts.map(normId).find((p) => watchSet.has(p));
+    if (hit) wlPresence(code === 8 ? 'mute' : 'kick', hit);
+  }
   if (code === 12) {
     // 권한 변경: flag | 아이디 | 닉네임 | 0 | 0 | flag (바뀌기 전·후 flag 두 개)
     // 방송 도중 들어온 매니저는 입장 알림에 매니저 표시가 없고, 이 알림으로 나중에 붙는다.
@@ -327,11 +332,14 @@ function onPacket({ code, parts }) {
     }
   } else if (parts[0] === '1' && parts[1]) {
     // 입장: 1 | 아이디 | 닉네임 | flag
+    const wasIn = presentUsers().has(normId(parts[1])); // 같은 아이디로 또 접속("abc(2)")이면 새 입장이 아님
     viewers.set(parts[1], { id: normId(parts[1]), nick: parts[2] || '', joinedAt: Date.now(), flag: flag1(parts[3]) });
+    if (!wasIn) wlPresence('join', normId(parts[1]), parts[2]);
     if (parts[2]) nickNow.set(normId(parts[1]), parts[2]);
     if (isManager(parts[3])) managerIds.add(normId(parts[1])); // 표시가 없이 들어와도 매니저 목록에서 빼지는 않는다
   } else if (parts[0] === '-1' && parts[1]) {
     viewers.delete(parts[1]); // 일반 퇴장·강퇴 모두
+    if (!presentUsers().has(normId(parts[1]))) wlPresence('leave', normId(parts[1]), parts[2]); // 마지막 접속까지 나갔을 때만
   }
 }
 
@@ -354,6 +362,7 @@ function wlSaveSoon() {
     try {
       await setState(WL_KEY, watchlist);
       await setState(WL_ALERTS_KEY, { seq: wlSeq, alerts: wlAlerts.slice(-WL_MAX_ALERTS) });
+      await setState(WL_CHATS_KEY, wlChats);
     } catch (e) { console.error('[watch] 주의 시청자 저장 실패:', e.message); }
   }, 3000);
 }
@@ -385,6 +394,35 @@ const BW_KEY = 'bannedWords';
 let bannedWords = []; // [{ w, at }]
 const bwNorm = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
 
+// 주의 시청자 입장·퇴장·강퇴·채금: 목록에 마지막 시각을 남기고, 채팅 알림 목록에도 한 줄 넣는다.
+const PRESENCE_TEXT = { join: '🟢 입장', leave: '⚪ 퇴장', kick: '🚫 강퇴', mute: '🔇 채팅 금지' };
+function wlPresence(kind, id, nick) {
+  if (!id || !watchSet.has(id)) return;
+  const w = watchlist.find((x) => x.id === id);
+  if (!w) return;
+  const now = Date.now();
+  // 강퇴되면 바로 퇴장도 온다 → 강퇴 직후(10초 안) 퇴장은 따로 남기지 않는다
+  if (kind === 'leave' && w.lastKickAt && now - w.lastKickAt < 10000) { w.lastLeftAt = now; wlSaveSoon(); return; }
+  if (kind === 'join') w.lastJoinAt = now;
+  if (kind === 'leave') w.lastLeftAt = now;
+  if (kind === 'kick') { w.lastKickAt = now; w.lastLeftAt = now; }
+  if (kind === 'mute') w.lastMuteAt = now;
+  if (nick) w.nick = nick;
+  wlAlerts.push({ seq: ++wlSeq, ts: now, id, nick: nick || w.nick || id, message: PRESENCE_TEXT[kind], kind });
+  if (wlAlerts.length > WL_MAX_ALERTS) wlAlerts = wlAlerts.slice(-WL_MAX_ALERTS);
+  wlSaveSoon();
+}
+
+// 주의 시청자 채팅은 7일·2만 줄 채팅 기록과 따로, 사람마다 최근 1000줄을 기간 제한 없이 저장한다 (💬 에서 같이 보인다)
+const WL_CHATS_KEY = 'watchChats';
+const WL_CHATS_MAX = 1000;
+let wlChats = {}; // id → [[ts, nick, message]] 오래된 → 최신
+function wlChatAdd(c) {
+  const arr = wlChats[c.userId] || (wlChats[c.userId] = []);
+  arr.push([c.ts || Date.now(), c.nickname || '', String(c.message || '').slice(0, 300)]);
+  if (arr.length > WL_CHATS_MAX) wlChats[c.userId] = arr.slice(-WL_CHATS_MAX);
+}
+
 function onChat(c) {
   if (c.userId && c.nickname) nickNow.set(c.userId, c.nickname);
   if (c.userId && c.message) {
@@ -395,6 +433,7 @@ function onChat(c) {
   if (!watchSet.has(c.userId)) return;
   const w = watchlist.find((x) => x.id === c.userId);
   if (w) { w.lastChatAt = c.ts; if (c.nickname) w.nick = c.nickname; }
+  if (c.message) wlChatAdd(c);
   wlAlerts.push({ seq: ++wlSeq, ts: c.ts, id: c.userId, nick: c.nickname || c.userId, message: String(c.message || '').slice(0, 300) });
   if (wlAlerts.length > WL_MAX_ALERTS) wlAlerts = wlAlerts.slice(-WL_MAX_ALERTS);
   wlSaveSoon();
@@ -499,6 +538,8 @@ function ensureLoaded() {
       if (Array.isArray(wl)) { watchlist = wl; wlRebuild(); }
       const wa = await getState(WL_ALERTS_KEY, null);
       if (wa && Array.isArray(wa.alerts)) { wlAlerts = wa.alerts; wlSeq = wa.seq || 0; }
+      const wc = await getState(WL_CHATS_KEY, {});
+      if (wc && typeof wc === 'object') wlChats = wc;
       const bw = await getState(BW_KEY, []);
       if (Array.isArray(bw)) bannedWords = bw;
       const cl = await getState(CHAT_KEY, []);
@@ -826,7 +867,9 @@ function mount(app) {
     const present = chatStatus.state === 'live' ? presentUsers() : new Map();
     return watchlist.map((w) => {
       const ni = nickInfo(w.id, w.nick);
-      return { ...w, nick: ni.nick, prevNick: ni.prev, inRoom: present.has(w.id) };
+      const inRoom = present.has(w.id);
+      return { ...w, nick: ni.nick, prevNick: ni.prev, inRoom, chatCount: (wlChats[w.id] || []).length,
+        joinedAt: inRoom ? ((present.get(w.id) || {}).joinedAt || w.lastJoinAt || 0) : 0 };
     });
   }
   app.get('/api/watchlist', async (req, res) => {
@@ -954,14 +997,14 @@ function mount(app) {
     await ensureLoaded();
     const id = normId(String(req.query.id || '').trim());
     if (!id) return res.status(400).json({ error: '아이디가 필요해요' });
-    const list = [];
-    let total = 0;
-    for (let i = chatLog.length - 1; i >= 0; i--) {
-      const r = chatLog[i];
-      if (r[1] !== id) continue;
-      total++;
-      if (list.length < 500) list.push({ ts: r[0], nick: r[2] || id, message: r[3] });
-    }
+    // 채팅 기록(7일) + 주의 시청자 채팅(기간 제한 없이 최근 1000줄)을 합쳐 최신순, 겹치는 줄은 하나로
+    const seen = new Set();
+    const all = [];
+    for (const r of chatLog) if (r[1] === id) { const k = r[0] + '|' + r[3]; if (!seen.has(k)) { seen.add(k); all.push({ ts: r[0], nick: r[2] || id, message: r[3] }); } }
+    for (const r of wlChats[id] || []) { const k = r[0] + '|' + r[2]; if (!seen.has(k)) { seen.add(k); all.push({ ts: r[0], nick: r[1] || id, message: r[2] }); } }
+    all.sort((a, b) => b.ts - a.ts);
+    const total = all.length;
+    const list = all.slice(0, 500);
     const ni = nickInfo(id, list[0] && list[0].nick);
     const present = chatStatus.state === 'live' ? presentUsers() : new Map();
     res.json({
@@ -1077,4 +1120,4 @@ async function reloadWatchlist() {
   bannedWords = Array.isArray(bw) ? bw : [];
 }
 
-module.exports = { mount, resume, managers, onPacket, resyncManagers, reloadWatchlist };
+module.exports = { mount, resume, managers, onPacket, resyncManagers, reloadWatchlist, _onChat: (c) => onChat(c) };
