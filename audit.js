@@ -51,7 +51,7 @@ async function describe(req) {
   const p = req.path;
   const m = req.method;
   let x;
-  if (m === 'POST' && p === '/api/events') return [b.id ? '일정 수정' : '일정 추가', `${b.dateKey} ${short(b.title)}`];
+  if (m === 'POST' && p === '/api/events') return [b.id ? '일정 수정' : '일정 추가', `${b.dateKey}${b.end && b.end > b.dateKey ? '~' + b.end : ''} ${short(b.title)}`];
   if (m === 'DELETE' && (x = p.match(/^\/api\/events\/([^/]+)\/([^/]+)$/))) {
     const ev = ((await getState('events', {}))[x[1]] || []).find((e) => e.id === x[2]);
     return ['일정 삭제', `${x[1]} ${short(ev && ev.title)}`];

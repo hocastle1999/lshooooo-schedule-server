@@ -320,23 +320,40 @@ app.post('/api/unscheduled/:id/schedule', async (req, res) => {
   res.json({ ok: true, events, unscheduled: next });
 });
 
+// 여러 날 일정: 시작 날짜(dateKey) 칸에 끝나는 날(end)을 붙여 한 개로 저장한다. 화면이 시작~끝 날짜 칸마다 펼쳐 보여준다.
+const EVENT_MAX_DAYS = 62;
+function eventEnd(dateKey, end) {
+  if (!end || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end <= dateKey) return ''; // 하루짜리
+  const days = (Date.parse(end + 'T00:00:00Z') - Date.parse(dateKey + 'T00:00:00Z')) / 86400000;
+  if (!(days > 0)) return '';
+  if (days >= EVENT_MAX_DAYS) throw new Error(`여러 날 일정은 ${EVENT_MAX_DAYS}일까지 정할 수 있어요`);
+  return end;
+}
+
 app.post('/api/events', async (req, res) => {
   const { dateKey, id, time, title, memo } = req.body || {};
   if (!dateKey || !title || !String(title).trim()) {
     return res.status(400).json({ error: 'dateKey, title은 필수입니다' });
   }
+  let end;
+  try { end = eventEnd(dateKey, req.body.end); } catch (e) { return res.status(400).json({ error: e.message }); }
   const events = await getState('events', {});
   if (!events[dateKey]) events[dateKey] = [];
+  const fields = (e) => {
+    const out = { ...e, time: time || '', title: title.trim(), memo: (memo || '').trim() };
+    if (end) out.end = end; else delete out.end;
+    return out;
+  };
   if (id) {
     let found = false;
     events[dateKey] = events[dateKey].map((e) => {
-      if (e.id === id) { found = true; return { ...e, time: time || '', title: title.trim(), memo: (memo || '').trim() }; }
+      if (e.id === id) { found = true; return fields(e); }
       return e;
     });
     if (!found) return res.status(404).json({ error: '해당 일정을 찾을 수 없습니다' });
   } else {
     const newId = 'ev' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-    events[dateKey].push({ id: newId, time: time || '', title: title.trim(), memo: (memo || '').trim() });
+    events[dateKey].push(fields({ id: newId }));
   }
   events[dateKey].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
   await setState('events', events);

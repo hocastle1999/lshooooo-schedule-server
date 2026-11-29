@@ -94,6 +94,15 @@
   .pill{background:var(--accent-soft);color:var(--accent-ink);border-radius:6px;padding:3px 6px;font-size:11.5px;line-height:1.3;min-width:0;flex:none;}
   .pill .pt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;white-space:normal;word-break:break-all;}
   .pill.more{background:transparent;color:var(--text-dim);padding:2px 5px 0;}
+  /* 여러 날 일정: 주황 띠, 첫날·끝날만 둥글게 */
+  .pill.multi{background:var(--warm-soft);color:var(--text);border-left:3px solid var(--warm);border-radius:0;}
+  .pill.multi:not(.first){border-left-color:transparent;}
+  .pill.multi.first{border-top-left-radius:6px;border-bottom-left-radius:6px;}
+  .pill.multi.last{border-top-right-radius:6px;border-bottom-right-radius:6px;}
+  .day .dots i.m{background:var(--warm);}
+  .ag-ev.multi b{color:var(--warm);}
+  .day-event-row.multi{border-left:3px solid var(--warm);}
+  .day-event-row.multi .t{color:var(--warm);}
   /* 모바일 달력: 칸 안은 점, 일정은 달력 아래 목록으로 (PC는 그대로) */
   .day .dots, .agenda{display:none;}
   @media (max-width:600px){
@@ -382,6 +391,40 @@
     render();
   }
 
+  // ---- 여러 날 일정 ----
+  // 시작 날짜 칸에 end(끝나는 날)를 붙여 한 개로 저장한다. 화면에서는 시작~끝 날짜 칸마다 펼쳐 보여주려고
+  // 날짜 → [{ e: 일정, start: 시작 날짜, i: 며칠째(0부터), total: 전체 일수 }] 목록을 만든다 (STATE.events 가 바뀔 때만 다시).
+  function addDayKey(key, n){ var p=key.split('-'); var d=new Date(+p[0], +p[1]-1, +p[2]+n); return dateKey(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function spanDays(a, b){ var p=a.split('-'), q=b.split('-'); return Math.round((Date.UTC(+q[0],+q[1]-1,+q[2]) - Date.UTC(+p[0],+p[1]-1,+p[2])) / 86400000); }
+  function shortMD(key){ var p=key.split('-'); return Number(p[1])+'/'+Number(p[2]); }
+  var EV_IDX = null, EV_IDX_SRC = null;
+  function eventIndex(){
+    if(EV_IDX && EV_IDX_SRC === STATE.events) return EV_IDX;
+    var idx = {};
+    Object.keys(STATE.events||{}).forEach(function(sk){
+      (STATE.events[sk]||[]).forEach(function(e){
+        var total = (e.end && e.end > sk) ? Math.min(spanDays(sk, e.end) + 1, 62) : 1;
+        for(var i=0; i<total; i++){
+          var k = i===0 ? sk : addDayKey(sk, i);
+          (idx[k] || (idx[k] = [])).push({ e: e, start: sk, i: i, total: total });
+        }
+      });
+    });
+    // 여러 날 일정이 위로 (시작이 빠른 순), 그 아래 하루 일정 (시간순)
+    Object.keys(idx).forEach(function(k){
+      idx[k].sort(function(a, b){
+        var am = a.total > 1, bm = b.total > 1;
+        if(am !== bm) return am ? -1 : 1;
+        if(am) return a.start < b.start ? -1 : a.start > b.start ? 1 : 0;
+        return (a.e.time||'99:99').localeCompare(b.e.time||'99:99');
+      });
+    });
+    EV_IDX = idx; EV_IDX_SRC = STATE.events;
+    return idx;
+  }
+  function eventsOn(key){ return eventIndex()[key] || []; }
+  function rangeText(x){ return shortMD(x.start)+'~'+shortMD(x.e.end); }
+
   function calendarHTML(){
     var y=view.y, m=view.m;
     var first=new Date(y,m,1);
@@ -404,16 +447,22 @@
     bcWanted = { from: cells[0].key, to: cells[cells.length-1].key };
     var bc = BC[bcWanted.from+'~'+bcWanted.to];
     var cellsHtml=cells.map(function(c){
-      var evs=STATE.events[c.key]||[];
+      var evs=eventsOn(c.key);
       var pillsHtml='';
       if(evs.length){
-        var shown=evs.slice(0,2).map(function(e){
+        var shown=evs.slice(0,2).map(function(x){
+          var e=x.e;
+          if(x.total>1){
+            // 여러 날 일정: 첫날은 제목, 이어지는 날은 ↳ 제목. 첫날·끝날만 둥글게 해서 이어진 띠처럼
+            return '<span class="pill multi'+(x.i===0?' first':'')+(x.i===x.total-1?' last':'')+'" title="'+esc(rangeText(x)+' '+e.title)+'">'+
+              '<span class="pt">'+(x.i===0?(e.time?esc(e.time)+' ':''):'↳ ')+esc(e.title)+'</span></span>';
+          }
           return '<span class="pill"><span class="pt">'+(e.time?esc(e.time)+' ':'')+esc(e.title)+'</span></span>';
         }).join('');
         var more=evs.length>2 ? '<span class="pill more">+'+(evs.length-2)+'</span>' : '';
         pillsHtml='<div class="pills">'+shown+more+'</div>'+
-          // 모바일(좁은 화면)에서만 보이는 점 표시: 일정 수만큼 점 (3개 넘으면 +N)
-          '<div class="dots">'+evs.slice(0,3).map(function(){ return '<i></i>'; }).join('')+(evs.length>3?'<b>+'+(evs.length-3)+'</b>':'')+'</div>';
+          // 모바일(좁은 화면)에서만 보이는 점 표시: 일정 수만큼 점 (3개 넘으면 +N), 여러 날 일정은 주황 점
+          '<div class="dots">'+evs.slice(0,3).map(function(x){ return x.total>1 ? '<i class="m"></i>' : '<i></i>'; }).join('')+(evs.length>3?'<b>+'+(evs.length-3)+'</b>':'')+'</div>';
       }
       var cls='day'+(c.outside?' outside':'')+(c.key===tKey?' today':'');
       return '<button type="button" class="'+cls+'" data-action="open-day" data-key="'+c.key+'">'+
@@ -438,12 +487,15 @@
     var days=new Date(y,m+1,0).getDate(), rows='';
     var W=['일','월','화','수','목','금','토'];
     for(var d=1; d<=days; d++){
-      var key=dateKey(y,m,d), evs=STATE.events[key]||[];
+      // 여러 날 일정은 시작하는 날(지난달에 시작했으면 1일)에 한 번만, 기간과 함께
+      var key=dateKey(y,m,d), evs=eventsOn(key).filter(function(x){ return x.i===0 || d===1; });
       if(!evs.length) continue;
       var w=new Date(y,m,d).getDay();
       rows+='<button type="button" class="ag-day'+(key<tKey?' past':'')+(key===tKey?' today':'')+'" data-action="open-day" data-key="'+key+'">'+
         '<span class="ag-date'+(w===0?' sun':(w===6?' sat':''))+'">'+d+'<small>'+W[w]+'</small></span>'+
-        '<span class="ag-list">'+evs.map(function(e){
+        '<span class="ag-list">'+evs.map(function(x){
+          var e=x.e;
+          if(x.total>1) return '<span class="ag-ev multi"><b>'+rangeText(x)+'</b> '+(e.time?esc(e.time)+' ':'')+esc(e.title)+'</span>';
           return '<span class="ag-ev">'+(e.time?'<b>'+esc(e.time)+'</b> ':'')+esc(e.title)+'</span>';
         }).join('')+'</span></button>';
     }
@@ -986,19 +1038,23 @@
   }
 
   function openDayModal(key, prefill){
-    var evs=(STATE.events[key]||[]).slice();
-    var rows = evs.map(function(e){
-      return '<div class="day-event-row">'+
-        '<div class="txt">'+(e.time?'<span class="t">'+esc(e.time)+'</span>':'')+'<span class="n">'+esc(e.title)+'</span>'+(e.memo?'<span class="m">'+esc(e.memo)+'</span>':'')+'</div>'+
+    var evs=eventsOn(key);
+    // 여러 날 일정은 어느 날에서 열어도 시작 날짜 기준으로 고치고 지운다 (data-key = 시작 날짜)
+    var rows = evs.map(function(x){
+      var e=x.e, multi=x.total>1;
+      var when = multi ? '<span class="t">📆 '+rangeText(x)+' ('+x.total+'일 중 '+(x.i+1)+'일째)'+(e.time?' · '+esc(e.time):'')+'</span>' : (e.time?'<span class="t">'+esc(e.time)+'</span>':'');
+      return '<div class="day-event-row'+(multi?' multi':'')+'">'+
+        '<div class="txt">'+when+'<span class="n">'+esc(e.title)+'</span>'+(e.memo?'<span class="m">'+esc(e.memo)+'</span>':'')+'</div>'+
         '<div style="display:flex;gap:4px;">'+
-          '<button type="button" class="icon-btn" data-action="edit-event" data-key="'+key+'" data-id="'+esc(e.id)+'" aria-label="수정">✎</button>'+
-          '<button type="button" class="icon-btn" data-action="delete-event" data-key="'+key+'" data-id="'+esc(e.id)+'" aria-label="삭제">✕</button>'+
+          '<button type="button" class="icon-btn" data-action="edit-event" data-key="'+x.start+'" data-id="'+esc(e.id)+'" aria-label="수정"'+(multi?' title="여러 날 일정 수정 (시작 날짜 '+shortMD(x.start)+' 창에서)"':'')+'>✎</button>'+
+          '<button type="button" class="icon-btn" data-action="delete-event" data-key="'+x.start+'" data-id="'+esc(e.id)+'" aria-label="삭제"'+(multi?' data-range="'+rangeText(x)+'" title="여러 날 일정 전체 삭제"':'')+'>✕</button>'+
         '</div></div>';
     }).join('') || '<div class="empty">등록된 일정이 없습니다</div>';
 
     var f = prefill || {time:'',title:'',memo:''};
     var formHtml = '<form id="event-form" class="field" style="gap:10px;border-top:1px solid var(--border);padding-top:12px;">'+
       '<div class="field"><label>시간 (선택)</label><input type="time" name="time" value="'+esc(f.time)+'"></div>'+
+      '<div class="field"><label>끝나는 날 (선택 · 여러 날 일정이면)</label><input type="date" name="end" min="'+key+'" value="'+esc(f.end||'')+'"></div>'+
       '<div class="field"><label>제목</label><input type="text" name="title" value="'+esc(f.title)+'" placeholder="예: 6시 FCL 와일드카드전" required></div>'+
       '<div class="field"><label>메모 (선택)</label><textarea name="memo" placeholder="메모">'+esc(f.memo)+'</textarea></div>'+
       '<div class="modal-actions" style="justify-content:flex-end;"><button type="submit" class="btn primary">'+(f.id?'수정 저장':'일정 추가')+'</button></div>'+
@@ -1444,7 +1500,11 @@
       if(e) openDayModal(key, e);
       return;
     }
-    if(action==='delete-event'){ removeEvent(el.getAttribute('data-key'), el.getAttribute('data-id')); return; }
+    if(action==='delete-event'){
+      var rg=el.getAttribute('data-range');
+      if(rg && !confirm('여러 날 일정이에요. '+rg+' 전체를 지울까요?')) return;
+      removeEvent(el.getAttribute('data-key'), el.getAttribute('data-id')); return;
+    }
     if(action==='add-from-notice'){
       var n = STATE.notices.find(function(x){return x.id===el.getAttribute('data-nid');});
       if(n) openDayModal(n.dateKey, {time:'', title:n.title, memo:n.preview});
@@ -1489,8 +1549,10 @@
       ev.preventDefault();
       var fd = new FormData(eventForm);
       var key = document.querySelector('.overlay').getAttribute('data-key');
+      var endKey = fd.get('end')||'';
+      if(endKey && endKey < key){ alert('끝나는 날은 '+fmtKDate(key)+'보다 뒤로 정해 주세요.'); return; }
       closeModal();
-      saveEvent(key, { id: fd.get('id')||null, time: fd.get('time')||'', title: (fd.get('title')||'').trim(), memo: (fd.get('memo')||'').trim() });
+      saveEvent(key, { id: fd.get('id')||null, time: fd.get('time')||'', end: endKey > key ? endKey : '', title: (fd.get('title')||'').trim(), memo: (fd.get('memo')||'').trim() });
       return;
     }
     var tbdForm = ev.target.closest('#tbd-form');

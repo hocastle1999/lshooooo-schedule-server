@@ -85,7 +85,9 @@ async function onStatus(s) {
       if (String(s.bno) === String(last.bno)) return; // 같은 방송: 재연결·재시작
       last = { bno: String(s.bno), title: s.title || '', startedAt: Date.now(), ended: false };
       await saveLast();
-      const events = (await getState('events', {}))[kstToday()] || [];
+      // 오늘 일정 + 오늘에 걸쳐 있는 여러 날 일정 (시작 날짜 칸에 end 를 붙여 저장)
+      const all = await getState('events', {}), td = kstToday();
+      const events = Object.keys(all).sort().flatMap((k) => (all[k] || []).filter((e) => k === td || (e.end && k < td && td <= e.end)));
       const today = events.map((e) => (e.time ? e.time + ' ' : '') + e.title).join(' · ');
       await send('start', {
         title: '🔴 이상호 방송 시작',
