@@ -333,8 +333,8 @@ async function departedSave() {
 }
 
 function onPacket({ code, parts }) {
-  // 강퇴(11, 76)·채금(8): 패킷 안에 주의 시청자 아이디가 있으면 기록 (필드 위치가 확실하지 않아 아이디가 들어 있는지로 찾는다)
-  if (code === 11 || code === 76 || code === 8) {
+  // 강퇴(11, 76)·블라인드 강퇴(25)·채금(8): 패킷 안에 주의 시청자 아이디가 있으면 기록 (필드 위치가 확실하지 않아 아이디가 들어 있는지로 찾는다)
+  if (code === 11 || code === 76 || code === 25 || code === 8) {
     const now = Date.now();
     for (const p of parts) {
       const id = normId(p);
@@ -382,19 +382,28 @@ function onPacket({ code, parts }) {
     if (parts[2]) nickNow.set(nid, parts[2]);
     if (isManager(parts[3])) managerIds.add(nid); // 표시가 없이 들어와도 매니저 목록에서 빼지는 않는다
   } else if (parts[0] === '-1' && parts[1]) {
-    // 퇴장 (일반 퇴장·강퇴 모두)
+    // 퇴장 (일반 퇴장·강퇴 모두): -1 | 아이디 | 닉네임 | 퇴장 사유 | - | flag
+    // 퇴장 사유 1 = 그냥 나감, 2 = 강퇴, 6 = 운영자 강퇴.
+    // 강퇴 알림(11·76)은 일반 시청자 연결에는 안 올 때가 있어서, 퇴장 사유로도 강퇴를 알아본다.
+    const byKick = parts[3] === '2' || parts[3] === '6';
+    const lid = normId(parts[1]);
+    if (byKick) console.log(`[watch] 강퇴 퇴장: ${lid} (사유 ${parts[3]})`);
     const v = viewers.get(parts[1]);
     if (!viewers.delete(parts[1])) return;
-    const lid = normId(parts[1]);
     if (connRemove(lid) > 0) return; // 다른 접속이 남아 있음
     const now = Date.now();
     const k = kickedAt.get(lid);
+    const kicked = byKick || Boolean(k && now - k < 15000);
     departed.delete(lid); // 순서를 최신으로
-    departed.set(lid, { nick: (v && v.nick) || parts[2] || '', joinedAt: (v && v.joinedAt) || 0, leftAt: now, kicked: Boolean(k && now - k < 15000) });
+    departed.set(lid, { nick: (v && v.nick) || parts[2] || '', joinedAt: (v && v.joinedAt) || 0, leftAt: now, kicked });
     kickedAt.delete(lid);
     departedDirty = true;
     if (departed.size > DEPARTED_MAX + 1000) departedPrune();
-    if (watchSet.has(lid)) wlPresence('leave', lid, parts[2]);
+    if (watchSet.has(lid)) {
+      if (!byKick) console.log(`[watch] 주의 시청자 퇴장: ${lid} (사유 ${parts[3] || '없음'})`); // 강퇴인데 사유가 다르게 오는지 확인용
+      // 강퇴 알림(11·76)을 이미 받았으면 그쪽에서 강퇴로 남겼으니 퇴장만 (wlPresence 가 알아서 합친다)
+      wlPresence(byKick && !(k && now - k < 15000) ? 'kick' : 'leave', lid, parts[2]);
+    }
   }
 }
 
