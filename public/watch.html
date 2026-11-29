@@ -1134,6 +1134,24 @@
     if (w.lastLeftAt && wlToday(w.lastLeftAt)) return { order: 2, html: '<span class="tag out" title="오늘 들어왔다가 나간 시각">⚪ 나감 ' + (w.lastJoinAt && wlToday(w.lastJoinAt) ? hm(w.lastJoinAt) + '~' : '') + hm(w.lastLeftAt) + '</span>' };
     return { order: 3, html: '' };
   }
+  // 가장 최근 제재 (강퇴·채금 중 늦은 것). 날짜가 지나도 계속 보인다.
+  // 이 사이트가 채팅방에서 직접 본 것만 (주의 시청자로 등록한 뒤부터 기록).
+  function wlLastSanction(w){
+    var k = w.lastKickAt || 0, m = w.lastMuteAt || 0;
+    if (!k && !m) return null;
+    return k >= m ? { icon: '🚫', kind: '강퇴', at: k } : { icon: '🔇', kind: '채금', at: m };
+  }
+  function wlWhen(ts){
+    if (wlToday(ts)) return '오늘 ' + hm(ts);
+    var d = new Date(ts);
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm(ts);
+  }
+  function wlSanctionHTML(w){
+    var s = wlLastSanction(w);
+    if (!s) return '';
+    if (s.kind === '강퇴' && wlStatus(w).order === 1) return ''; // 바로 옆 '🚫 강퇴' 상태 표시와 같은 내용
+    return '<span class="tag k" title="가장 최근 제재 (' + ago(s.at) + ') · 이 사이트가 채팅방에서 본 것만, 주의 시청자로 등록한 뒤부터 기록">최근 제재 ' + s.icon + ' ' + s.kind + ' ' + wlWhen(s.at) + '</span>';
+  }
   function renderWatchlist(list){
     wlIds = new Set(list.map(function(w){ return w.id; }));
     $('wlBadge').textContent = list.length + '명';
@@ -1148,7 +1166,7 @@
         (w.id !== nick ? '<span class="uid">(<button type="button" class="copy" data-copy="' + esc(w.id) + '" title="아이디 복사">' + esc(w.id) + '</button>)</span>' : '') +
         oldNickHTML({ oldNick: w.prevNick }) +
         wlStatus(w).html +
-        (w.lastMuteAt && wlToday(w.lastMuteAt) ? '<span class="tag k" title="채팅 금지된 시각">🔇 채금 ' + hm(w.lastMuteAt) + '</span>' : '') +
+        wlSanctionHTML(w) +
         (w.lastChatAt ? '<span class="tag" title="마지막으로 채팅 친 시각">마지막 채팅 ' + ago(w.lastChatAt) + '</span>' : '') +
         (w.chatCount ? '<span class="tag" title="따로 저장된 채팅 (💬 로 보기)">저장 채팅 ' + w.chatCount + '줄</span>' : '') +
         '<button type="button" class="wl-memo" data-wl-memo="' + esc(w.id) + '" title="메모 고치기">' + (w.memo ? '📝 ' + esc(w.memo) : '+ 메모') + '</button>' +
