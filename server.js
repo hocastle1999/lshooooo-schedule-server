@@ -341,9 +341,12 @@ app.post('/api/events', async (req, res) => {
   try { end = eventEnd(dateKey, req.body.end); } catch (e) { return res.status(400).json({ error: e.message }); }
   const events = await getState('events', {});
   if (!events[dateKey]) events[dateKey] = [];
+  // 일정 색: 기본(초록, 여러 날 일정은 주황) · 빨강 · 파랑
+  const color = ['red', 'blue'].includes(req.body.color) ? req.body.color : '';
   const fields = (e) => {
     const out = { ...e, time: time || '', title: title.trim(), memo: (memo || '').trim() };
     if (end) out.end = end; else delete out.end;
+    if (color) out.color = color; else delete out.color;
     return out;
   };
   if (id) {

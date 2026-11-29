@@ -26,6 +26,9 @@
     --danger:#C24545;
     --sun:#D93838;
     --sat:#2F6FDB;
+    /* 일정 색 (빨강·파랑). 기본은 --accent, 여러 날 일정 기본은 --warm */
+    --ev-red:#D93838; --ev-red-soft:#FBE0E0; --ev-red-ink:#5E1111;
+    --ev-blue:#2F6FDB; --ev-blue-soft:#DDE8FB; --ev-blue-ink:#0F2F66;
     --shadow: 0 1px 2px rgba(20,24,22,.06), 0 8px 24px -12px rgba(20,24,22,.18);
     color-scheme: light;
   }
@@ -34,6 +37,8 @@
       --bg:#12151A; --surface:#191E24; --surface-2:#20262E; --border:#2B333C;
       --text:#EDF1F4; --text-dim:#8D99A6; --accent:#33D9C2; --accent-ink:#C9FBF3;
       --accent-soft:#173A36; --warm:#F0A94E; --warm-soft:#3A2A14; --danger:#E17777; --sun:#F07272; --sat:#6AA5FF;
+      --ev-red:#F07272; --ev-red-soft:#3D1E22; --ev-red-ink:#FFD9D9;
+      --ev-blue:#6AA5FF; --ev-blue-soft:#1A2B45; --ev-blue-ink:#D6E6FF;
       --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 28px -14px rgba(0,0,0,.6);
       color-scheme: dark;
     }
@@ -103,6 +108,31 @@
   .ag-ev.multi b{color:var(--warm);}
   .day-event-row.multi{border-left:3px solid var(--warm);}
   .day-event-row.multi .t{color:var(--warm);}
+  /* 일정 색 (고른 일정만). 여러 날 일정도 고른 색으로 */
+  .pill.c-red, .pill.multi.c-red{background:var(--ev-red-soft);color:var(--ev-red-ink);}
+  .pill.c-blue, .pill.multi.c-blue{background:var(--ev-blue-soft);color:var(--ev-blue-ink);}
+  .pill.multi.first.c-red{border-left-color:var(--ev-red);}
+  .pill.multi.first.c-blue{border-left-color:var(--ev-blue);}
+  .day .dots i.c-red{background:var(--ev-red);}
+  .day .dots i.c-blue{background:var(--ev-blue);}
+  .ag-ev .ev-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;}
+  .ag-ev.c-red b{color:var(--ev-red);}
+  .ag-ev.c-red .ev-dot{background:var(--ev-red);}
+  .ag-ev.c-blue b{color:var(--ev-blue);}
+  .ag-ev.c-blue .ev-dot{background:var(--ev-blue);}
+  .day-event-row.c-red{border-left:3px solid var(--ev-red);}
+  .day-event-row.c-red .t{color:var(--ev-red);}
+  .day-event-row.c-blue{border-left:3px solid var(--ev-blue);}
+  .day-event-row.c-blue .t{color:var(--ev-blue);}
+  /* 일정 창의 색 고르기 */
+  .ev-colors{display:flex;gap:6px;flex-wrap:wrap;}
+  .field .ev-c{position:relative;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid var(--border);border-radius:999px;cursor:pointer;font-size:12.5px;color:var(--text);background:var(--surface);}
+  .ev-c input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;}
+  .ev-c:has(input:checked){border-color:var(--accent);background:var(--surface-2);font-weight:700;}
+  .ev-c:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px;}
+  .ev-c .sw{width:11px;height:11px;border-radius:50%;background:var(--accent);flex:none;}
+  .ev-c.red .sw{background:var(--ev-red);}
+  .ev-c.blue .sw{background:var(--ev-blue);}
   /* 모바일 달력: 칸 안은 점, 일정은 달력 아래 목록으로 (PC는 그대로) */
   .day .dots, .agenda{display:none;}
   @media (max-width:600px){
@@ -424,6 +454,9 @@
   }
   function eventsOn(key){ return eventIndex()[key] || []; }
   function rangeText(x){ return shortMD(x.start)+'~'+shortMD(x.e.end); }
+  // 일정 색: 기본(빈 값) · 빨강 · 파랑 → CSS 클래스
+  var EV_COLORS = [['', '기본'], ['red', '빨강'], ['blue', '파랑']];
+  function colorCls(e){ return e.color==='red' ? ' c-red' : e.color==='blue' ? ' c-blue' : ''; }
 
   function calendarHTML(){
     var y=view.y, m=view.m;
@@ -454,15 +487,15 @@
           var e=x.e;
           if(x.total>1){
             // 여러 날 일정: 첫날은 제목, 이어지는 날은 ↳ 제목. 첫날·끝날만 둥글게 해서 이어진 띠처럼
-            return '<span class="pill multi'+(x.i===0?' first':'')+(x.i===x.total-1?' last':'')+'" title="'+esc(rangeText(x)+' '+e.title)+'">'+
+            return '<span class="pill multi'+(x.i===0?' first':'')+(x.i===x.total-1?' last':'')+colorCls(e)+'" title="'+esc(rangeText(x)+' '+e.title)+'">'+
               '<span class="pt">'+(x.i===0?(e.time?esc(e.time)+' ':''):'↳ ')+esc(e.title)+'</span></span>';
           }
-          return '<span class="pill"><span class="pt">'+(e.time?esc(e.time)+' ':'')+esc(e.title)+'</span></span>';
+          return '<span class="pill'+colorCls(e)+'"><span class="pt">'+(e.time?esc(e.time)+' ':'')+esc(e.title)+'</span></span>';
         }).join('');
         var more=evs.length>2 ? '<span class="pill more">+'+(evs.length-2)+'</span>' : '';
         pillsHtml='<div class="pills">'+shown+more+'</div>'+
           // 모바일(좁은 화면)에서만 보이는 점 표시: 일정 수만큼 점 (3개 넘으면 +N), 여러 날 일정은 주황 점
-          '<div class="dots">'+evs.slice(0,3).map(function(x){ return x.total>1 ? '<i class="m"></i>' : '<i></i>'; }).join('')+(evs.length>3?'<b>+'+(evs.length-3)+'</b>':'')+'</div>';
+          '<div class="dots">'+evs.slice(0,3).map(function(x){ return '<i class="'+(x.total>1?'m':'')+colorCls(x.e)+'"></i>'; }).join('')+(evs.length>3?'<b>+'+(evs.length-3)+'</b>':'')+'</div>';
       }
       var cls='day'+(c.outside?' outside':'')+(c.key===tKey?' today':'');
       return '<button type="button" class="'+cls+'" data-action="open-day" data-key="'+c.key+'">'+
@@ -495,8 +528,9 @@
         '<span class="ag-date'+(w===0?' sun':(w===6?' sat':''))+'">'+d+'<small>'+W[w]+'</small></span>'+
         '<span class="ag-list">'+evs.map(function(x){
           var e=x.e;
-          if(x.total>1) return '<span class="ag-ev multi"><b>'+rangeText(x)+'</b> '+(e.time?esc(e.time)+' ':'')+esc(e.title)+'</span>';
-          return '<span class="ag-ev">'+(e.time?'<b>'+esc(e.time)+'</b> ':'')+esc(e.title)+'</span>';
+          var dot = e.color ? '<i class="ev-dot"></i>' : '';
+          if(x.total>1) return '<span class="ag-ev multi'+colorCls(e)+'">'+dot+'<b>'+rangeText(x)+'</b> '+(e.time?esc(e.time)+' ':'')+esc(e.title)+'</span>';
+          return '<span class="ag-ev'+colorCls(e)+'">'+dot+(e.time?'<b>'+esc(e.time)+'</b> ':'')+esc(e.title)+'</span>';
         }).join('')+'</span></button>';
     }
     return '<div class="agenda"><div class="ag-head">'+(m+1)+'월 일정</div>'+(rows||'<div class="ag-empty">이 달에는 일정이 없어요.</div>')+'</div>';
@@ -1051,7 +1085,7 @@
     var rows = evs.map(function(x){
       var e=x.e, multi=x.total>1;
       var when = multi ? '<span class="t">📆 '+rangeText(x)+' ('+x.total+'일 중 '+(x.i+1)+'일째)'+(e.time?' · '+esc(e.time):'')+'</span>' : (e.time?'<span class="t">'+esc(e.time)+'</span>':'');
-      return '<div class="day-event-row'+(multi?' multi':'')+'">'+
+      return '<div class="day-event-row'+(multi?' multi':'')+colorCls(e)+'">'+
         '<div class="txt">'+when+'<span class="n">'+esc(e.title)+'</span>'+(e.memo?'<span class="m">'+esc(e.memo)+'</span>':'')+'</div>'+
         '<div style="display:flex;gap:4px;">'+
           '<button type="button" class="icon-btn" data-action="edit-event" data-key="'+x.start+'" data-id="'+esc(e.id)+'" aria-label="수정"'+(multi?' title="여러 날 일정 수정 (시작 날짜 '+shortMD(x.start)+' 창에서)"':'')+'>✎</button>'+
@@ -1063,6 +1097,11 @@
     var formHtml = '<form id="event-form" class="field" style="gap:10px;border-top:1px solid var(--border);padding-top:12px;">'+
       '<div class="field"><label>시간 (선택)</label><input type="time" name="time" value="'+esc(f.time)+'"></div>'+
       '<div class="field"><label>끝나는 날 (선택 · 여러 날 일정이면)</label><input type="date" name="end" min="'+key+'" value="'+esc(f.end||'')+'"></div>'+
+      '<div class="field"><label>색 (기본: 초록, 여러 날 일정은 주황)</label><div class="ev-colors">'+
+        EV_COLORS.map(function(c){
+          return '<label class="ev-c'+(c[0]?' '+c[0]:'')+'"><input type="radio" name="color" value="'+c[0]+'"'+((f.color||'')===c[0]?' checked':'')+'><i class="sw"></i>'+c[1]+'</label>';
+        }).join('')+
+      '</div></div>'+
       '<div class="field"><label>제목</label><input type="text" name="title" value="'+esc(f.title)+'" placeholder="예: 6시 FCL 와일드카드전" required></div>'+
       '<div class="field"><label>메모 (선택)</label><textarea name="memo" placeholder="메모">'+esc(f.memo)+'</textarea></div>'+
       '<div class="modal-actions" style="justify-content:flex-end;"><button type="submit" class="btn primary">'+(f.id?'수정 저장':'일정 추가')+'</button></div>'+
@@ -1561,7 +1600,7 @@
       var endKey = fd.get('end')||'';
       if(endKey && endKey < key){ alert('끝나는 날은 '+fmtKDate(key)+'보다 뒤로 정해 주세요.'); return; }
       closeModal();
-      saveEvent(key, { id: fd.get('id')||null, time: fd.get('time')||'', end: endKey > key ? endKey : '', title: (fd.get('title')||'').trim(), memo: (fd.get('memo')||'').trim() });
+      saveEvent(key, { id: fd.get('id')||null, time: fd.get('time')||'', end: endKey > key ? endKey : '', color: fd.get('color')||'', title: (fd.get('title')||'').trim(), memo: (fd.get('memo')||'').trim() });
       return;
     }
     var tbdForm = ev.target.closest('#tbd-form');
