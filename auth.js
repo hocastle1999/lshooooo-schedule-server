@@ -31,9 +31,11 @@ function makeToken(name, ttl = TTL_MS) {
 
 // SOOP 방송 화면의 '채팅 참여 인원' 검색칸(Tampermonkey 스크립트)용 열쇠.
 // 다른 사이트(play.sooplive.com)에서 부르니 쿠키 대신 X-Soop-Token 헤더로 보낸다.
-// 'soop:이름' 으로 서명해서 쿠키로는 못 쓰고, 검색 한 곳(SOOP_PATH)에서만 통한다. 1년 뒤 만료(설치 다시).
+// 'soop:이름' 으로 서명해서 쿠키로는 못 쓰고, 스크립트가 쓰는 곳(SOOP_PATHS)에서만 통한다. 1년 뒤 만료.
+// 스크립트 자동 업데이트(/soop-search.user.js?k=열쇠)도 이 열쇠로 받는다 → 받을 때마다 새 1년 열쇠로 바뀐다.
 const SOOP_PREFIX = 'soop:';
-const SOOP_PATH = '/api/soop/search';
+const SOOP_PATHS = ['/api/soop/search', '/api/soop/watchlist'];
+const SOOP_SCRIPT = '/soop-search.user.js';
 const SOOP_TTL_MS = 365 * 24 * 3600 * 1000;
 function soopToken(name) {
   return makeToken(SOOP_PREFIX + name, SOOP_TTL_MS);
@@ -77,8 +79,8 @@ function mount(app) {
     if (!enabled()) return next();
     const name = readToken(cookieOf(req, COOKIE));
     if (name && !name.startsWith(SOOP_PREFIX)) { req.manager = name; return next(); }
-    if (req.path === SOOP_PATH) {
-      const s = readToken(req.headers['x-soop-token']);
+    if (SOOP_PATHS.includes(req.path) || req.path === SOOP_SCRIPT) {
+      const s = readToken(req.path === SOOP_SCRIPT ? req.query.k : req.headers['x-soop-token']);
       if (s.startsWith(SOOP_PREFIX)) { req.manager = s.slice(SOOP_PREFIX.length); return next(); }
     }
     if (OPEN_PATHS.includes(req.path) || OPEN_PREFIXES.some((p) => req.path.startsWith(p))) return next();

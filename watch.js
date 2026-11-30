@@ -1098,6 +1098,12 @@ function mount(app) {
     res.json(out);
   });
 
+  // 같은 스크립트가 1분마다 부른다: 주의 시청자 아이디·닉네임·메모 (SOOP 채팅창에서 그 사람 채팅에 ⭐ 표시)
+  app.get('/api/soop/watchlist', async (req, res) => {
+    await ensureLoaded();
+    res.json({ list: watchlist.map((w) => ({ id: w.id, nick: nickInfo(w.id, w.nick).nick || w.nick || w.id, memo: w.memo || '' })) });
+  });
+
   // 채팅 기록 안내 (참여자 검색 페이지의 ! 버튼): 저장 기간·최대 줄 수·지금 모인 양
   function chatInfo() {
     return { keepDays: Math.round(CHAT_KEEP_MS / 86400000), max: CHAT_MAX, stored: chatLog.length, since: chatLog.length ? chatLog[0][0] : 0, status: chatStatus };

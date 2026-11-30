@@ -1,16 +1,18 @@
 // ==UserScript==
 // @name         이상호 매니저 작업실 · 채팅 참여 인원 검색
 // @namespace    lshooooo-schedule-server
-// @version      1.0
-// @description  SOOP '채팅 참여 인원' 창 위에 검색칸을 붙인다. 작업실이 아는 참여자 목록에서 찾고, 결과를 누르면 SOOP 원래 메뉴(강퇴 등)가 뜬다.
+// @version      1.1
+// @description  SOOP '채팅 참여 인원' 창 위에 검색칸을 붙이고(누르면 SOOP 원래 메뉴), 작업실 주의 시청자의 채팅에 ⭐ 표시를 한다.
 // @author       __NAME__
 // @match        https://play.sooplive.com/*
 // @grant        GM_xmlhttpRequest
 // @connect      __HOST__
+// @updateURL    __ORIGIN__/soop-search.user.js?k=__TOKEN__
+// @downloadURL  __ORIGIN__/soop-search.user.js?k=__TOKEN__
 // @noframes
 // ==/UserScript==
 
-// 작업실(/soop-search.user.js)이 설치하는 사람마다 만들어 주는 파일이다. 맨 아래 TOKEN 은 이 검색에만 쓰는 열쇠(1년).
+// 작업실(/soop-search.user.js)이 설치하는 사람마다 만들어 주는 파일이다. 아래 TOKEN 은 이 스크립트에만 쓰는 열쇠(1년, 자동 업데이트 때 새로 바뀜).
 // SOOP 의 '채팅 참여 인원' 목록은 화면에 보이는 몇 줄만 그려서 그 안에서는 찾을 수 없다.
 // 그래서 작업실 서버(채팅방에 항상 붙어 있어 참여자 전체를 안다)에 물어보고, 결과를 SOOP 목록 줄과 같은 모양
 // (.effective_list > div > a[user_id][grade])으로 그린다. SOOP 은 이 모양의 줄을 누르면 자기 메뉴를 띄운다.
@@ -34,7 +36,12 @@
     '#lsq-box .lsq-b{font-size:10.5px;font-weight:700;border-radius:4px;padding:0 4px;line-height:16px;color:#fff;background:#888;}' +
     '#lsq-box .lsq-b.manager{background:#2F6FDB;}#lsq-box .lsq-b.topfan{background:#D93838;}#lsq-box .lsq-b.gudok{background:#8A4FD8;}#lsq-box .lsq-b.fan{background:#E08A2C;}#lsq-box .lsq-b.bj{background:#0E9C8A;}' +
     '#lsq-box .lsq-w{font-size:12px;}' +
-    '#lsq-box .lsq-id{opacity:.65;}';
+    '#lsq-box .lsq-id{opacity:.65;}' +
+    // 주의 시청자 채팅: 노란 띠 + 닉네임 앞 ⭐ + 메모
+    '.chatting-list-item.lsq-watch{background:rgba(240,169,78,.16) !important;box-shadow:inset 3px 0 0 #F0A94E;border-radius:4px;}' +
+    // SOOP 이 닉네임 칸의 글자 크기를 0으로 두고 안쪽만 따로 키워서, 우리 것도 크기를 꼭 정해 준다
+    '.chatting-list-item .lsq-star{display:inline-block !important;margin-right:3px;font-size:12px !important;line-height:16px !important;cursor:help;}' +
+    '.chatting-list-item .lsq-memo{display:inline-block !important;margin-left:4px;padding:0 5px;border-radius:4px;font-size:11px !important;line-height:16px !important;font-weight:600;color:#7A4A0E !important;background:#FBE7CE;vertical-align:1px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}';
   document.head.appendChild(css);
 
   var BADGE = { bj: '스트리머', manager: 'M', topfan: '열혈', gudok: '구독', fan: '팬' };
@@ -104,4 +111,80 @@
   }
   attach();
   setInterval(attach, 1500);
+
+  // ---- 주의 시청자 채팅 표시 ----
+  // 작업실 주의 시청자 목록(1분마다 새로)에 있는 사람이 채팅하면 SOOP 채팅창 그 줄에 노란 띠·⭐·메모를 붙인다.
+  // 채팅 한 줄: .chatting-list-item > .message-container > .username > button[user_id] > .author
+  var watch = {}; // 아이디 → { nick, memo }
+  function realId(id) { return String(id || '').replace(/\(\d+\)$/, ''); }
+  function markItem(item) {
+    if (!item || !item.querySelector) return;
+    var btn = item.querySelector('.username button[user_id]');
+    if (!btn) return;
+    var w = watch[realId(btn.getAttribute('user_id'))];
+    var had = item.classList.contains('lsq-watch');
+    if (!w) { // 목록에서 빠진 사람: 표시 지우기
+      if (had) { item.classList.remove('lsq-watch'); item.querySelectorAll('.lsq-star,.lsq-memo').forEach(function (e) { e.remove(); }); }
+      return;
+    }
+    if (had) return;
+    item.classList.add('lsq-watch');
+    var tip = '작업실 주의 시청자' + (w.memo ? ' · ' + w.memo : '');
+    var star = document.createElement('span');
+    star.className = 'lsq-star'; star.textContent = '⭐'; star.title = tip;
+    btn.insertBefore(star, btn.querySelector('.author') || btn.firstChild);
+    if (w.memo) {
+      var memo = document.createElement('span');
+      memo.className = 'lsq-memo'; memo.textContent = w.memo; memo.title = tip;
+      btn.parentNode.appendChild(memo);
+    }
+  }
+  function markAll() {
+    var area = document.getElementById('chat_area');
+    if (!area) return;
+    var items = area.querySelectorAll('.chatting-list-item');
+    for (var i = Math.max(0, items.length - 400); i < items.length; i++) markItem(items[i]); // 최근 400줄만
+  }
+  function loadWatch() {
+    GM_xmlhttpRequest({
+      method: 'GET',
+      url: ORIGIN + '/api/soop/watchlist',
+      headers: { 'X-Soop-Token': TOKEN },
+      timeout: 15000,
+      onload: function (r) {
+        if (r.status !== 200) return;
+        try {
+          var d = JSON.parse(r.responseText), next = {};
+          d.list.forEach(function (w) { next[w.id] = { nick: w.nick, memo: w.memo }; });
+          watch = next;
+          markAll();
+        } catch (e) {}
+      },
+    });
+  }
+  // 새 채팅이 붙을 때마다 그 줄만 본다. 채팅창이 다시 만들어지면 다시 붙인다.
+  var observed = null;
+  var mo = new MutationObserver(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      var added = list[i].addedNodes;
+      for (var j = 0; j < added.length; j++) {
+        var n = added[j];
+        if (n.nodeType !== 1) continue;
+        if (n.classList.contains('chatting-list-item')) markItem(n);
+        else if (n.querySelectorAll) n.querySelectorAll('.chatting-list-item').forEach(markItem);
+      }
+    }
+  });
+  function watchChat() {
+    var area = document.getElementById('chat_area');
+    if (!area || area === observed) return;
+    mo.disconnect();
+    mo.observe(area, { childList: true, subtree: true });
+    observed = area;
+    markAll();
+  }
+  loadWatch();
+  setInterval(loadWatch, 60 * 1000);
+  watchChat();
+  setInterval(watchChat, 2000);
 })();

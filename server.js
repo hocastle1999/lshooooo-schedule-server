@@ -48,7 +48,8 @@ app.get('/soop-search.user.js', (req, res) => {
     .replace(/__HOST__/g, host.split(':')[0])
     .replace(/__TOKEN__/g, token)
     .replace(/__NAME__/g, (name || '매니저').replace(/[\r\n]/g, ''));
-  if (name) audit.record(name, 'SOOP 검색칸 설치', '열쇠 1년').catch(() => {});
+  // 사람이 설치 버튼을 누른 것만 변경 기록에 (Tampermonkey 자동 업데이트(?k=열쇠)는 남기지 않음)
+  if (name && !req.query.k) audit.record(name, 'SOOP 검색칸 설치', '열쇠 1년').catch(() => {});
   res.set('Cache-Control', 'no-store');
   res.type('text/javascript; charset=utf-8').send(out);
 });
