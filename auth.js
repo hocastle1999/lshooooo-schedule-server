@@ -34,7 +34,7 @@ function makeToken(name, ttl = TTL_MS) {
 // 'soop:이름' 으로 서명해서 쿠키로는 못 쓰고, 스크립트가 쓰는 곳(SOOP_PATHS)에서만 통한다. 1년 뒤 만료.
 // 스크립트 자동 업데이트(/soop-search.user.js?k=열쇠)도 이 열쇠로 받는다 → 받을 때마다 새 1년 열쇠로 바뀐다.
 const SOOP_PREFIX = 'soop:';
-const SOOP_PATHS = ['/api/soop/search', '/api/soop/watchlist'];
+const SOOP_PATHS = ['/api/soop/search', '/api/soop/watchlist', '/api/soop/macro'];
 const SOOP_SCRIPTS = ['/soop-search.user.js', '/soop-watch.user.js']; // 검색칸 · 주의 시청자 채팅 표시
 const SOOP_TTL_MS = 365 * 24 * 3600 * 1000;
 function soopToken(name) {

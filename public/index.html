@@ -66,6 +66,9 @@
   .mgr-chips{display:inline-flex;gap:5px;flex-wrap:wrap;}
   .mgr-chip{font-size:12px;font-weight:600;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:3px 9px;white-space:nowrap;}
   .mgr-chip.more{color:var(--text-dim);}
+  /* 매크로 돌리는 매니저 (최근 채팅으로 서버가 찾음) */
+  .mgr-chip.macro{border-color:var(--warm);background:var(--warm-soft);cursor:help;}
+  .mgr-chip .mac{font-size:11px;font-weight:700;color:var(--warm);margin-left:4px;}
   .brand p{margin:0;color:var(--text-dim);font-size:13px;}
   .status-pill{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);font-size:12.5px;color:var(--text-dim);white-space:nowrap;}
   .refresh-btn{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:7px 14px;font-size:12.5px;cursor:pointer;box-shadow:var(--shadow);}
@@ -922,6 +925,11 @@
     // 몇 명이든 모두 보여준다 (넘치면 다음 줄로)
     var chips = m.list.map(function(u){
       var tip = u.id + (u.joinedAt ? ' · ' + new Date(u.joinedAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}) + ' 부터' : '');
+      // 🤖 매크로: 서버가 최근 채팅으로 찾은 매크로 돌리는 매니저 (공지 매크로·같은 문구 반복·명령어 자동 답변)
+      if(u.macro){
+        tip += '\n🤖 매크로 돌리는 중 (' + u.macro.reason + ', ' + new Date(u.macro.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}) + ')\n' + (u.macro.sample || '');
+        return '<span class="mgr-chip macro" title="'+esc(tip)+'">'+esc(u.nick || u.id)+'<span class="mac">🤖 매크로</span></span>';
+      }
       return '<span class="mgr-chip" title="'+esc(tip)+'">'+esc(u.nick || u.id)+'</span>';
     }).join('');
     return '<div class="mgr"><span class="mgr-dot"></span><span class="mgr-count">방송 참여 중 매니저 <b>'+m.list.length+'</b>명</span>'+(chips?'<span class="mgr-chips">'+chips+'</span>':'')+'</div>';

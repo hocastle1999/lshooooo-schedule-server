@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         이상호 매니저 작업실 · 채팅 참여 인원 검색
 // @namespace    lshooooo-schedule-server
-// @version      1.2
-// @description  SOOP '채팅 참여 인원' 창 위에 검색칸을 붙인다. 작업실이 아는 참여자 목록에서 찾고, 결과를 누르면 SOOP 원래 메뉴(강퇴 등)가 뜬다. (주의 시청자 채팅 표시는 따로: 주의 시청자 채팅 표시 스크립트)
+// @version      1.3
+// @description  SOOP '채팅 참여 인원' 창 위에 검색칸을 붙인다. 작업실이 아는 참여자 목록에서 찾고, 결과를 누르면 SOOP 원래 메뉴(강퇴 등)가 뜬다. 매크로 돌리는 매니저에 🤖 표시. (주의 시청자 채팅 표시는 따로: 주의 시청자 채팅 표시 스크립트)
 // @author       __NAME__
 // @match        https://play.sooplive.com/*
 // @grant        GM_xmlhttpRequest
@@ -36,7 +36,9 @@
     '#lsq-box .lsq-b{font-size:10.5px;font-weight:700;border-radius:4px;padding:0 4px;line-height:16px;color:#fff;background:#888;}' +
     '#lsq-box .lsq-b.manager{background:#2F6FDB;}#lsq-box .lsq-b.topfan{background:#D93838;}#lsq-box .lsq-b.gudok{background:#8A4FD8;}#lsq-box .lsq-b.fan{background:#E08A2C;}#lsq-box .lsq-b.bj{background:#0E9C8A;}' +
     '#lsq-box .lsq-w{font-size:12px;}' +
-    '#lsq-box .lsq-id{opacity:.65;}';
+    '#lsq-box .lsq-id{opacity:.65;}' +
+    // 매크로 돌리는 매니저 🤖 (SOOP 이 줄 안 글자 크기를 따로 정해서, 우리 것도 크기를 꼭 정해 준다)
+    '#list_viewer .lsq-mac{display:inline-block !important;margin-left:5px;padding:0 5px;border-radius:4px;font-size:11px !important;line-height:16px !important;font-weight:700;color:#7A4A0E !important;background:#FBE7CE;vertical-align:1px;cursor:help;}';
   document.head.appendChild(css);
 
   var BADGE = { bj: '스트리머', manager: 'M', topfan: '열혈', gudok: '구독', fan: '팬' };
@@ -106,4 +108,56 @@
   }
   attach();
   setInterval(attach, 1500);
+
+  // ---- 매크로 돌리는 매니저 🤖 ----
+  // 작업실이 최근 채팅으로 찾은 '매크로 돌리는 매니저'(공지 매크로·같은 문구 반복·명령어 자동 답변)를
+  // '채팅 참여 인원' 창의 매니저 줄에 🤖 매크로 로 표시한다. 창이 열려 있을 때만 30초마다 받아 온다.
+  // SOOP 목록은 스크롤할 때마다 줄을 다시 그려서, 줄이 바뀔 때마다 다시 붙인다.
+  var macro = {}; // 아이디 → { reason, at, sample }
+  function realId(id) { return String(id || '').replace(/\(\d+\)$/, ''); }
+  function markMacro() {
+    var ul = document.getElementById('userList');
+    if (!ul) return;
+    ul.querySelectorAll('a[user_id]').forEach(function (a) {
+      var m = macro[realId(a.getAttribute('user_id'))];
+      var tag = a.querySelector('.lsq-mac');
+      if (!m) { if (tag) tag.remove(); return; }
+      var tip = '매크로 돌리는 중 (' + m.reason + ', ' + new Date(m.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ')' + (m.sample ? '\n' + m.sample : '');
+      if (!tag) { tag = document.createElement('span'); tag.className = 'lsq-mac'; tag.textContent = '🤖 매크로'; a.appendChild(tag); }
+      tag.title = tip;
+    });
+  }
+  function panelOpen() {
+    var lv = document.getElementById('list_viewer');
+    return Boolean(lv && lv.classList.contains('on'));
+  }
+  function loadMacro() {
+    if (!panelOpen()) return;
+    GM_xmlhttpRequest({
+      method: 'GET',
+      url: ORIGIN + '/api/soop/macro',
+      headers: { 'X-Soop-Token': TOKEN },
+      timeout: 15000,
+      onload: function (r) {
+        if (r.status !== 200) return;
+        try {
+          var next = {};
+          JSON.parse(r.responseText).list.forEach(function (m) { next[m.id] = m; });
+          macro = next;
+          markMacro();
+        } catch (e) {}
+      },
+    });
+  }
+  var macroObserved = null;
+  var macroMo = new MutationObserver(function () { markMacro(); });
+  var wasOpen = false;
+  setInterval(function () {
+    var ul = document.getElementById('userList');
+    if (ul && ul !== macroObserved) { macroMo.disconnect(); macroMo.observe(ul, { childList: true, subtree: true }); macroObserved = ul; }
+    var open = panelOpen();
+    if (open && !wasOpen) loadMacro(); // 창을 열면 바로 한 번
+    wasOpen = open;
+  }, 1000);
+  setInterval(loadMacro, 30 * 1000);
 })();

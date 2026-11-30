@@ -519,6 +519,7 @@ function startChat() {
   chat.on('packet', onPacket);
   keepAwake.acquire('watch');
   setInterval(resyncManagers, RESYNC_MS);
+  setInterval(macroScan, 20 * 1000); // 매크로 돌리는 매니저 찾기
   setInterval(chatSave, 2 * 60 * 1000);
   setInterval(departedSave, 5 * 60 * 1000);
   for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { Promise.all([chatSave(), departedSave()]).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 5000); });
@@ -538,6 +539,64 @@ function presentUsers() {
     }
   }
   return present;
+}
+
+// ---- 매크로 돌리는 매니저 ----
+// 20초마다 최근 채팅(chatLog)을 보고, 지금 매니저 중 매크로를 돌리는 사람을 찾는다.
+//   · 채팅 공지 매크로: 최근 3분 안에 매니저들이 돌리는 공지(매장 대상 · 중계 채팅 공지 · 시네티 채팅 공지)의
+//     문구를 친 매니저. 공지는 150~250초마다 돌아서 같은 문구 반복으로는 3분 안에 못 잡는다.
+//   · 같은 문구 반복: 최근 10분 안에 같은 긴 문구(짧은 웃음·감탄 빼고)를 2번 이상
+//   · 명령어 자동 답변: 시청자가 !명령어를 친 뒤 3초 안에 답을 침 (사람 손으로는 거의 불가능)
+// 한 번 잡히면 15분 동안 표시한다 (매크로 간격 사이에 깜빡이지 않게).
+const MACRO_WINDOW_MS = 3 * 60 * 1000;
+const MACRO_REPEAT_MS = 10 * 60 * 1000;
+const MACRO_KEEP_MS = 15 * 60 * 1000;
+const MACRO_REPLY_MS = 3000;
+// 매니저들이 돌리는 공지 매크로의 특징 문구 (띄어쓰기·기호를 빼고 비교)
+const MACRO_PHRASES = ['매장대상', '중계채팅공지', '시네티채팅공지', '1채팅35반응', '중계시제재기준이높습니다', '영화감상에방해되는채팅', '매니저가아닌분들의채팅관리'];
+const macroSeen = new Map(); // 아이디 → { reason, at, sample }
+function macroNorm(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+function macroKey(s) { return String(s || '').replace(/[^0-9A-Za-z가-힣]/g, ''); }
+function macroIgnorable(t) { return t.length < 6 || /^[ㅋㅎㅠㅜㄷㄱㅇ?!~.^;,\s]+$/.test(t); }
+function macroScan(force) {
+  if ((!force && chatStatus.state !== 'live') || !managerIds.size) return;
+  const now = Date.now(), from = now - MACRO_REPEAT_MS;
+  let i = chatLog.length - 1;
+  while (i >= 0 && chatLog[i][0] >= from) i--;
+  const recent = chatLog.slice(i + 1);
+  const counts = new Map(); // 아이디 → Map(문구 → 횟수)
+  for (let k = 0; k < recent.length; k++) {
+    const [ts, id, , msg] = recent[k];
+    if (!managerIds.has(id) || id === STREAMER) continue;
+    const t = macroNorm(msg);
+    // 채팅 공지 매크로 (최근 3분)
+    if (ts >= now - MACRO_WINDOW_MS) {
+      const key = macroKey(msg);
+      if (MACRO_PHRASES.some((p) => key.includes(p))) macroSeen.set(id, { reason: '채팅 공지 매크로', at: ts, sample: String(msg).replace(/\s+/g, ' ').slice(0, 80) });
+    }
+    // 명령어 자동 답변: 바로 앞 3초 안에 다른 사람이 친 !명령어가 있으면 (웃음·감탄 같은 짧은 채팅은 답으로 안 침)
+    if (!t.startsWith('!') && !macroIgnorable(t)) {
+      for (let j = k - 1; j >= 0 && ts - recent[j][0] <= MACRO_REPLY_MS; j--) {
+        const prev = recent[j];
+        if (prev[0] <= ts && prev[1] !== id && String(prev[3]).trim().startsWith('!')) {
+          macroSeen.set(id, { reason: '명령어 자동 답변', at: ts, sample: String(prev[3]).trim().slice(0, 30) + ' → ' + String(msg).slice(0, 60) });
+          break;
+        }
+      }
+    }
+    if (macroIgnorable(t)) continue;
+    let m = counts.get(id);
+    if (!m) counts.set(id, (m = new Map()));
+    const n = (m.get(t) || 0) + 1;
+    m.set(t, n);
+    if (n >= 2 && !MACRO_PHRASES.some((p) => macroKey(msg).includes(p))) macroSeen.set(id, { reason: '같은 문구 반복', at: ts, sample: String(msg).slice(0, 80) });
+  }
+  for (const [id, v] of macroSeen) if (now - v.at > MACRO_KEEP_MS) macroSeen.delete(id);
+}
+// 지금 매크로로 보이는 매니저 (작업실 매니저 줄 · SOOP 채팅 참여 인원 창 표시용)
+function macroOf(id) {
+  const v = macroSeen.get(id);
+  return v && Date.now() - v.at <= MACRO_KEEP_MS ? v : null;
 }
 
 // ---- 결과 ----
@@ -590,7 +649,7 @@ function snapshot(days, min) {
 function managers() {
   const list = [];
   for (const [id, v] of presentUsers()) {
-    if (managerIds.has(id)) list.push({ id, nick: v.nick, joinedAt: v.joinedAt || connectedAt });
+    if (managerIds.has(id)) list.push({ id, nick: v.nick, joinedAt: v.joinedAt || connectedAt, macro: macroOf(id) });
   }
   list.sort((a, b) => a.joinedAt - b.joinedAt);
   return { live: chatStatus.state === 'live', state: chatStatus.state, list, checkedAt: lastResync.at, checkOk: lastResync.ok };
@@ -1098,6 +1157,16 @@ function mount(app) {
     res.json(out);
   });
 
+  // 검색칸 스크립트가 30초마다 부른다: 지금 매크로로 보이는 매니저 (SOOP '채팅 참여 인원' 창 매니저 줄에 🤖 표시)
+  app.get('/api/soop/macro', async (req, res) => {
+    const list = [];
+    for (const id of managerIds) {
+      const m = macroOf(id);
+      if (m) list.push({ id, nick: nickNow.get(id) || id, reason: m.reason, at: m.at, sample: m.sample });
+    }
+    res.json({ list });
+  });
+
   // 같은 스크립트가 1분마다 부른다: 주의 시청자 아이디·닉네임·메모 (SOOP 채팅창에서 그 사람 채팅에 ⭐ 표시)
   app.get('/api/soop/watchlist', async (req, res) => {
     await ensureLoaded();
@@ -1240,4 +1309,4 @@ async function reloadWatchlist() {
   bannedWords = Array.isArray(bw) ? bw : [];
 }
 
-module.exports = { mount, resume, managers, onPacket, resyncManagers, reloadWatchlist, _onChat: (c) => onChat(c) };
+module.exports = { mount, resume, managers, onPacket, resyncManagers, reloadWatchlist, _onChat: (c) => onChat(c), _macroScan: () => macroScan(true) };
