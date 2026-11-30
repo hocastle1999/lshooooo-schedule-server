@@ -1071,6 +1071,33 @@ function mount(app) {
     res.json(out);
   });
 
+  // SOOP 방송 화면 '채팅 참여 인원' 창에 붙는 검색칸(soop-search.user.js)이 부른다.
+  // SOOP 목록은 보이는 줄만 그려서 찾을 수 없으니, 이 서버가 아는 지금 채팅방 참여자에서 찾는다.
+  // grade 는 SOOP 목록과 같은 이름(bj·manager·topfan·gudok·fan·user): 결과를 누르면 SOOP 원래 메뉴(강퇴 등)가 뜨게.
+  app.get('/api/soop/search', async (req, res) => {
+    await ensureLoaded();
+    const q = String(req.query.q || '').trim().toLowerCase().slice(0, 40);
+    const live = chatStatus.state === 'live';
+    const present = live ? presentUsers() : new Map();
+    const out = { live, viewerCount: present.size, q, total: 0, list: [] };
+    if (!q) return res.json(out);
+    const hits = [];
+    for (const [id, v] of present) {
+      const lid = id.toLowerCase(), lnick = String(v.nick || '').toLowerCase();
+      const sc = lid === q || lnick === q ? 0 : lid.startsWith(q) || lnick.startsWith(q) ? 1 : lid.includes(q) || lnick.includes(q) ? 2 : -1;
+      if (sc >= 0) hits.push({ id, v, sc });
+    }
+    hits.sort((a, b) => a.sc - b.sc || String(a.v.nick || '').localeCompare(String(b.v.nick || '')));
+    out.total = hits.length;
+    out.list = hits.slice(0, 30).map(({ id, v }) => {
+      const f = v.flag || 0;
+      const grade = id === STREAMER ? 'bj' : managerIds.has(id) ? 'manager' : f & FLAG_TOPFAN ? 'topfan'
+        : f & FLAG_SUBSCRIBER ? 'gudok' : f & FLAG_FANCLUB ? 'fan' : 'user';
+      return { id, nick: v.nick || id, grade, watched: watchSet.has(id), joinedAt: v.joinedAt || 0 };
+    });
+    res.json(out);
+  });
+
   // 채팅 기록 안내 (참여자 검색 페이지의 ! 버튼): 저장 기간·최대 줄 수·지금 모인 양
   function chatInfo() {
     return { keepDays: Math.round(CHAT_KEEP_MS / 86400000), max: CHAT_MAX, stored: chatLog.length, since: chatLog.length ? chatLog[0][0] : 0, status: chatStatus };

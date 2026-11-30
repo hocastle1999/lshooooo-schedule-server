@@ -34,6 +34,25 @@ auth.mount(app);
 audit.mount(app);
 backup.mount(app);
 app.use(express.static(path.join(__dirname, 'public')));
+
+// 🔎 SOOP '채팅 참여 인원' 검색칸 (Tampermonkey 스크립트). 로그인한 매니저가 열면 그 사람 전용 열쇠를 넣어 내려준다.
+// 주소가 .user.js 로 끝나서 Tampermonkey 가 설치 화면을 띄운다. 설치 방법은 /soop-search.html
+app.get('/soop-search.user.js', (req, res) => {
+  const tpl = require('fs').readFileSync(path.join(__dirname, 'soop-search.user.js'), 'utf8');
+  const host = req.get('host');
+  const origin = (req.secure || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http') + '://' + host;
+  const name = auth.who(req);
+  const token = auth.enabled() ? auth.soopToken(name || '매니저') : '';
+  const out = tpl
+    .replace(/__ORIGIN__/g, origin)
+    .replace(/__HOST__/g, host.split(':')[0])
+    .replace(/__TOKEN__/g, token)
+    .replace(/__NAME__/g, (name || '매니저').replace(/[\r\n]/g, ''));
+  if (name) audit.record(name, 'SOOP 검색칸 설치', '열쇠 1년').catch(() => {});
+  res.set('Cache-Control', 'no-store');
+  res.type('text/javascript; charset=utf-8').send(out);
+});
+
 keepAwake.mount(app);
 roulette.mount(app);
 watch.mount(app);

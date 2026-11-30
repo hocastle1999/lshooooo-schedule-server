@@ -24,9 +24,19 @@ const b64 = (s) => Buffer.from(s, 'utf8').toString('base64url');
 const unb64 = (s) => Buffer.from(s, 'base64url').toString('utf8');
 const sign = (data) => crypto.createHmac('sha256', key()).update(data).digest('base64url');
 
-function makeToken(name) {
-  const data = b64(name) + '.' + (Date.now() + TTL_MS);
+function makeToken(name, ttl = TTL_MS) {
+  const data = b64(name) + '.' + (Date.now() + ttl);
   return data + '.' + sign(data);
+}
+
+// SOOP 방송 화면의 '채팅 참여 인원' 검색칸(Tampermonkey 스크립트)용 열쇠.
+// 다른 사이트(play.sooplive.com)에서 부르니 쿠키 대신 X-Soop-Token 헤더로 보낸다.
+// 'soop:이름' 으로 서명해서 쿠키로는 못 쓰고, 검색 한 곳(SOOP_PATH)에서만 통한다. 1년 뒤 만료(설치 다시).
+const SOOP_PREFIX = 'soop:';
+const SOOP_PATH = '/api/soop/search';
+const SOOP_TTL_MS = 365 * 24 * 3600 * 1000;
+function soopToken(name) {
+  return makeToken(SOOP_PREFIX + name, SOOP_TTL_MS);
 }
 
 // 쿠키 → 이름 (잘못됐거나 만료면 '')
@@ -66,7 +76,11 @@ function mount(app) {
   app.use((req, res, next) => {
     if (!enabled()) return next();
     const name = readToken(cookieOf(req, COOKIE));
-    if (name) { req.manager = name; return next(); }
+    if (name && !name.startsWith(SOOP_PREFIX)) { req.manager = name; return next(); }
+    if (req.path === SOOP_PATH) {
+      const s = readToken(req.headers['x-soop-token']);
+      if (s.startsWith(SOOP_PREFIX)) { req.manager = s.slice(SOOP_PREFIX.length); return next(); }
+    }
     if (OPEN_PATHS.includes(req.path) || OPEN_PREFIXES.some((p) => req.path.startsWith(p))) return next();
     if (req.path.startsWith('/api/')) return res.status(401).json({ error: '로그인이 필요해요', login: true });
     const nextUrl = req.originalUrl && req.originalUrl !== '/' ? '?next=' + encodeURIComponent(req.originalUrl) : '';
@@ -79,6 +93,7 @@ function mount(app) {
     const name = String((req.body || {}).name || '').replace(/\s+/g, ' ').trim().slice(0, 20);
     const pw = String((req.body || {}).password || '');
     if (!name) return res.status(400).json({ error: '이름(매니저 닉네임)을 입력해주세요' });
+    if (name.startsWith(SOOP_PREFIX)) return res.status(400).json({ error: '이름은 "soop:"으로 시작할 수 없어요' });
     const a = Buffer.from(crypto.createHash('sha256').update(pw).digest('hex'));
     const b = Buffer.from(crypto.createHash('sha256').update(password()).digest('hex'));
     if (!crypto.timingSafeEqual(a, b)) {
@@ -100,4 +115,4 @@ function mount(app) {
   app.get('/api/me', (req, res) => res.json({ name: who(req), loginEnabled: enabled() }));
 }
 
-module.exports = { mount, who, enabled };
+module.exports = { mount, who, enabled, soopToken };

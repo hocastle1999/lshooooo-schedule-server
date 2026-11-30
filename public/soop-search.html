@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOOP 참여 인원 검색칸</title>
+<link rel="icon" type="image/png" href="/icons/icon-schedule.png">
+<style>
+  :root{--bg:#F4F5F3;--surface:#FFFFFF;--surface-2:#EBEDEA;--border:#DADDD8;--text:#161A17;--text-dim:#5B655E;--accent:#0E9C8A;--warm:#E08A2C;--warm-soft:#FBE7CE;--shadow:0 1px 2px rgba(20,24,22,.06),0 8px 24px -12px rgba(20,24,22,.18);color-scheme:light;}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){--bg:#12151A;--surface:#191E24;--surface-2:#20262E;--border:#2B333C;--text:#EDF1F4;--text-dim:#8D99A6;--accent:#33D9C2;--warm:#F0A94E;--warm-soft:#3A2A14;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 28px -14px rgba(0,0,0,.6);color-scheme:dark;}
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--bg);color:var(--text);}
+  body{font-family:"Gothic A1","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;padding:24px 16px 48px;}
+  main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:18px 20px;}
+  h1{margin:0 0 4px;font-size:21px;font-weight:800;}
+  h2{margin:0 0 10px;font-size:15px;font-weight:800;}
+  p, li{font-size:14px;line-height:1.7;}
+  p{margin:6px 0;}
+  .dim{color:var(--text-dim);}
+  ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;}
+  code{background:var(--surface-2);border-radius:6px;padding:1px 6px;font-size:13px;}
+  a{color:var(--accent);}
+  .btn{display:inline-block;margin-top:6px;padding:10px 16px;border-radius:10px;background:var(--accent);color:#fff;font-weight:800;text-decoration:none;font-size:14.5px;}
+  .note{background:var(--warm-soft);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.7;}
+  .back{font-size:13px;}
+</style>
+</head>
+<body>
+<main>
+  <div class="back"><a href="/watch.html#search">← 시청자 검색으로</a></div>
+  <section class="card">
+    <h1>🔎 SOOP 채팅 참여 인원 검색칸</h1>
+    <p class="dim">SOOP 방송 화면에서 <b>채팅 참여 인원</b> 창을 열면 맨 위에 검색칸이 생겨요. 닉네임이나 아이디를 치면 작업실이 아는 참여자 목록에서 바로 찾아 주고, 결과를 누르면 SOOP 원래 메뉴(강퇴·채팅 금지 등)가 떠요.</p>
+    <p class="dim">강퇴·채금은 SOOP 메뉴에서 직접 누르는 거예요. 검색칸이 대신 강퇴하지는 않아요. PC 크롬에서만 써요.</p>
+  </section>
+
+  <section class="card">
+    <h2>설치 (한 번만)</h2>
+    <ol>
+      <li>크롬에 <b>Tampermonkey</b> 확장 프로그램을 설치해요.<br>
+        <a href="https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo" target="_blank" rel="noopener">크롬 웹 스토어에서 Tampermonkey 열기</a></li>
+      <li>크롬 주소창에 <code>chrome://extensions</code> 를 치고 들어가서 Tampermonkey의 <b>세부정보</b>를 눌러요.
+        <b>사용자 스크립트 허용</b>을 켜요. 이 항목이 안 보이는 크롬이면 오른쪽 위 <b>개발자 모드</b>를 켜요.</li>
+      <li>아래 버튼을 누르면 Tampermonkey 설치 화면이 떠요. <b>설치</b>를 눌러요.<br>
+        <a class="btn" href="/soop-search.user.js">검색칸 설치하기</a></li>
+      <li>SOOP 방송 화면을 새로고침하고, 채팅 창 위의 <b>채팅 참여 인원</b>을 눌러요. 맨 위에 <b>🔎 닉네임·아이디 검색</b> 칸이 보이면 끝이에요.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>알아 두세요</h2>
+    <div class="note">
+      · 설치 파일에는 <b>내 이름으로 된 검색 전용 열쇠</b>가 들어 있어요. 다른 사람에게 파일을 보내지 말고, 각자 이 페이지에서 설치해 주세요.<br>
+      · 열쇠는 1년 동안 쓸 수 있어요. "열쇠가 만료됐어요"가 뜨면 여기서 다시 설치하면 돼요.<br>
+      · 지금 채팅방에 있는 사람만 찾아요. 작업실이 채팅방에 붙어 있을 때(방송 중) 결과가 나와요.<br>
+      · 작업실이 잠들어 있으면 첫 검색이 조금 느릴 수 있어요.<br>
+      · SOOP이 화면 구조를 바꾸면 검색칸이 안 보이거나 메뉴가 안 뜰 수 있어요. 그때 알려 주세요.
+    </div>
+  </section>
+</main>
+</body>
+</html>
