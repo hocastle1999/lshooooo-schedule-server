@@ -35,7 +35,7 @@ function makeToken(name, ttl = TTL_MS) {
 // 스크립트 자동 업데이트(/soop-search.user.js?k=열쇠)도 이 열쇠로 받는다 → 받을 때마다 새 1년 열쇠로 바뀐다.
 const SOOP_PREFIX = 'soop:';
 const SOOP_PATHS = ['/api/soop/search', '/api/soop/watchlist'];
-const SOOP_SCRIPT = '/soop-search.user.js';
+const SOOP_SCRIPTS = ['/soop-search.user.js', '/soop-watch.user.js']; // 검색칸 · 주의 시청자 채팅 표시
 const SOOP_TTL_MS = 365 * 24 * 3600 * 1000;
 function soopToken(name) {
   return makeToken(SOOP_PREFIX + name, SOOP_TTL_MS);
@@ -79,8 +79,9 @@ function mount(app) {
     if (!enabled()) return next();
     const name = readToken(cookieOf(req, COOKIE));
     if (name && !name.startsWith(SOOP_PREFIX)) { req.manager = name; return next(); }
-    if (SOOP_PATHS.includes(req.path) || req.path === SOOP_SCRIPT) {
-      const s = readToken(req.path === SOOP_SCRIPT ? req.query.k : req.headers['x-soop-token']);
+    const isScript = SOOP_SCRIPTS.includes(req.path);
+    if (SOOP_PATHS.includes(req.path) || isScript) {
+      const s = readToken(isScript ? req.query.k : req.headers['x-soop-token']);
       if (s.startsWith(SOOP_PREFIX)) { req.manager = s.slice(SOOP_PREFIX.length); return next(); }
     }
     if (OPEN_PATHS.includes(req.path) || OPEN_PREFIXES.some((p) => req.path.startsWith(p))) return next();

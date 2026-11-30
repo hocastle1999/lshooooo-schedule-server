@@ -38,11 +38,17 @@
 </head>
 <body>
 <main>
-  <div class="back"><a href="/watch.html#search">← 시청자 검색으로</a></div>
-  <section class="card">
+  <div class="back only-search"><a href="/watch.html#search">← 시청자 검색으로</a></div>
+  <div class="back only-watch"><a href="/watch.html#watch">← 주의 시청자로</a></div>
+  <section class="card only-search">
     <h1>🔎 SOOP 채팅 참여 인원 검색칸</h1>
     <p class="dim">SOOP 방송 화면에서 <b>채팅 참여 인원</b> 창을 열면 맨 위에 검색칸이 생겨요. 닉네임이나 아이디를 치면 작업실이 아는 참여자 목록에서 바로 찾아 주고, 결과를 누르면 SOOP 원래 메뉴(강퇴·채팅 금지 등)가 떠요.</p>
     <p class="dim">강퇴·채금은 SOOP 메뉴에서 직접 누르는 거예요. 검색칸이 대신 강퇴하지는 않아요. PC 크롬에서만 써요.</p>
+  </section>
+  <section class="card only-watch">
+    <h1>⭐ SOOP 채팅창 주의 시청자 표시</h1>
+    <p class="dim">작업실 <b>주의 시청자</b>가 SOOP 방송 채팅창에 채팅하면, 그 줄에 <b>노란 띠</b>와 닉네임 앞 <b>⭐</b>, 작업실 <b>메모</b>가 붙어요. 주의 시청자 목록은 매니저 모두가 같이 쓰고, 추가·삭제하면 1분 안에 반영돼요.</p>
+    <p class="dim">표시만 해요. 강퇴·채금 같은 건 아무것도 대신 하지 않아요. PC 크롬에서만 써요. (검색칸과 따로 설치해요)</p>
   </section>
 
   <section class="card">
@@ -63,7 +69,7 @@
       <li>크롬 주소창에 <code>chrome://extensions</code> 를 치고 들어가서 Tampermonkey의 <b>세부정보</b>를 눌러요.
         <b>사용자 스크립트 허용</b>을 켜요. 이 항목이 안 보이는 크롬이면 오른쪽 위 <b>개발자 모드</b>를 켜요.</li>
       <li>아래 버튼을 누르면 Tampermonkey 설치 화면이 떠요. <b>설치</b>를 눌러요.<br>
-        <a class="btn" href="/soop-search.user.js">검색칸 설치하기</a>
+        <a class="btn" id="installBtn" href="/soop-search.user.js">설치하기</a>
         <div class="alt">
           <b>설치 화면이 안 뜨거나 아무 반응이 없으면</b> (코드 붙여넣기로 설치)<br>
           ① <button type="button" class="btn2" id="copyBtn">설치 코드 복사</button> <span id="copyMsg" class="dim"></span><br>
@@ -72,22 +78,32 @@
           ④ <b>Ctrl+S</b>로 저장 (또는 위쪽 메뉴의 파일 → 저장)
           <textarea id="codeBox" readonly hidden></textarea>
         </div></li>
-      <li>SOOP 방송 화면을 새로고침하고, 채팅 창 위의 <b>채팅 참여 인원</b>을 눌러요. 맨 위에 <b>🔎 닉네임·아이디 검색</b> 칸이 보이면 끝이에요.</li>
+      <li class="only-search">SOOP 방송 화면을 새로고침하고, 채팅 창 위의 <b>채팅 참여 인원</b>을 눌러요. 맨 위에 <b>🔎 닉네임·아이디 검색</b> 칸이 보이면 끝이에요.</li>
+      <li class="only-watch">SOOP 방송 화면을 새로고침해요. 주의 시청자가 채팅하면 그 줄에 <b>⭐</b>와 노란 띠가 보여요.</li>
     </ol>
   </section>
 
   <section class="card">
     <h2>알아 두세요</h2>
     <div class="note">
-      · 설치 파일에는 <b>내 이름으로 된 검색 전용 열쇠</b>가 들어 있어요. 다른 사람에게 파일을 보내지 말고, 각자 이 페이지에서 설치해 주세요.<br>
-      · 열쇠는 1년 동안 쓸 수 있어요. "열쇠가 만료됐어요"가 뜨면 여기서 다시 설치하면 돼요.<br>
-      · 지금 채팅방에 있는 사람만 찾아요. 작업실이 채팅방에 붙어 있을 때(방송 중) 결과가 나와요.<br>
+      · 설치 파일에는 <b>내 이름으로 된 전용 열쇠</b>가 들어 있어요. 다른 사람에게 파일을 보내지 말고, 각자 이 페이지에서 설치해 주세요.<br>
+      · 열쇠는 1년 동안 쓸 수 있고, Tampermonkey가 새 버전을 받을 때마다 새로 바뀌어요. 그래도 "열쇠가 만료됐어요"가 뜨면 여기서 다시 설치하면 돼요.<br>
+      <span class="only-search">· 지금 채팅방에 있는 사람만 찾아요. 작업실이 채팅방에 붙어 있을 때(방송 중) 결과가 나와요.<br>
       · 작업실이 잠들어 있으면 첫 검색이 조금 느릴 수 있어요.<br>
-      · SOOP이 화면 구조를 바꾸면 검색칸이 안 보이거나 메뉴가 안 뜰 수 있어요. 그때 알려 주세요.
+      · SOOP이 화면 구조를 바꾸면 검색칸이 안 보이거나 메뉴가 안 뜰 수 있어요. 그때 알려 주세요.</span>
+      <span class="only-watch">· 표시는 새로 올라오는 채팅과 화면에 남아 있는 최근 채팅에 붙어요.<br>
+      · SOOP이 채팅창 구조를 바꾸면 표시가 안 붙을 수 있어요. 그때 알려 주세요.</span>
     </div>
   </section>
 </main>
 <script>
+// 이 페이지는 두 스크립트의 설치 안내를 같이 한다: 기본 = 🔎 검색칸, ?t=watch = ⭐ 주의 시청자 채팅 표시
+var MODE = new URLSearchParams(location.search).get('t') === 'watch' ? 'watch' : 'search';
+var SCRIPT = MODE === 'watch' ? '/soop-watch.user.js' : '/soop-search.user.js';
+document.querySelectorAll(MODE === 'watch' ? '.only-search' : '.only-watch').forEach(function (e) { e.remove(); });
+document.getElementById('installBtn').href = SCRIPT;
+document.getElementById('installBtn').textContent = MODE === 'watch' ? '주의 시청자 표시 설치하기' : '검색칸 설치하기';
+if (MODE === 'watch') document.title = 'SOOP 주의 시청자 표시';
 // 설치 화면이 안 뜰 때: 내 열쇠가 든 설치 코드를 받아 복사한다 (Tampermonkey '새 스크립트 만들기'에 붙여넣기)
 // ! 버튼: 설치가 안 되는 원인 펼치기/접기
 (function () {
@@ -102,7 +118,7 @@
   btn.addEventListener('click', async function () {
     msg.textContent = '받는 중…';
     try {
-      var r = await fetch('/soop-search.user.js', { cache: 'no-store' });
+      var r = await fetch(SCRIPT, { cache: 'no-store' });
       var code = await r.text();
       if (!r.ok || code.indexOf('==UserScript==') < 0) throw new Error('작업실에 다시 로그인한 뒤 눌러 주세요');
       try {

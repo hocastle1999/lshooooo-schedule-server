@@ -35,10 +35,14 @@ audit.mount(app);
 backup.mount(app);
 app.use(express.static(path.join(__dirname, 'public')));
 
-// 🔎 SOOP '채팅 참여 인원' 검색칸 (Tampermonkey 스크립트). 로그인한 매니저가 열면 그 사람 전용 열쇠를 넣어 내려준다.
-// 주소가 .user.js 로 끝나서 Tampermonkey 가 설치 화면을 띄운다. 설치 방법은 /soop-search.html
-app.get('/soop-search.user.js', (req, res) => {
-  const tpl = require('fs').readFileSync(path.join(__dirname, 'soop-search.user.js'), 'utf8');
+// SOOP 방송 화면용 Tampermonkey 스크립트 두 가지. 로그인한 매니저가 열면 그 사람 전용 열쇠를 넣어 내려준다.
+//   /soop-search.user.js : 🔎 '채팅 참여 인원' 검색칸 (설치 안내 /soop-search.html)
+//   /soop-watch.user.js  : ⭐ 주의 시청자 채팅 표시 (설치 안내 /soop-search.html?t=watch)
+// 주소가 .user.js 로 끝나서 Tampermonkey 가 설치 화면을 띄운다.
+const SOOP_SCRIPT_LABEL = { 'soop-search.user.js': 'SOOP 검색칸 설치', 'soop-watch.user.js': 'SOOP 주의 시청자 표시 설치' };
+app.get(['/soop-search.user.js', '/soop-watch.user.js'], (req, res) => {
+  const file = req.path.slice(1);
+  const tpl = require('fs').readFileSync(path.join(__dirname, file), 'utf8');
   const host = req.get('host');
   const origin = (req.secure || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http') + '://' + host;
   const name = auth.who(req);
@@ -49,7 +53,7 @@ app.get('/soop-search.user.js', (req, res) => {
     .replace(/__TOKEN__/g, token)
     .replace(/__NAME__/g, (name || '매니저').replace(/[\r\n]/g, ''));
   // 사람이 설치 버튼을 누른 것만 변경 기록에 (Tampermonkey 자동 업데이트(?k=열쇠)는 남기지 않음)
-  if (name && !req.query.k) audit.record(name, 'SOOP 검색칸 설치', '열쇠 1년').catch(() => {});
+  if (name && !req.query.k) audit.record(name, SOOP_SCRIPT_LABEL[file], '열쇠 1년').catch(() => {});
   res.set('Cache-Control', 'no-store');
   res.type('text/javascript; charset=utf-8').send(out);
 });
