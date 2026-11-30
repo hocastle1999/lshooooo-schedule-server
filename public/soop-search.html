@@ -28,6 +28,11 @@
   .back{font-size:13px;}
   .alt{margin-top:12px;padding:10px 12px;border:1px dashed var(--border);border-radius:10px;font-size:13px;line-height:1.9;}
   .btn2{font:inherit;font-size:13px;font-weight:700;padding:4px 12px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;}
+  .why-btn{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--warm);background:transparent;color:var(--warm);font:inherit;font-size:13px;font-weight:800;line-height:1;cursor:pointer;padding:0;}
+  .why-btn[aria-expanded="true"]{background:var(--warm);color:#fff;}
+  .why{background:var(--warm-soft);border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:13.5px;line-height:1.7;}
+  .why ol{margin:6px 0;gap:6px;}
+  .why li{font-size:13.5px;}
   #codeBox{width:100%;height:120px;margin-top:8px;font:12px/1.4 monospace;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:8px;}
 </style>
 </head>
@@ -41,7 +46,17 @@
   </section>
 
   <section class="card">
-    <h2>설치 (한 번만)</h2>
+    <h2 style="display:flex;align-items:center;gap:8px;">설치 (한 번만)
+      <button type="button" class="why-btn" id="whyBtn" aria-expanded="false" aria-controls="whyBox" title="설치가 안 되는 원인">!</button></h2>
+    <div class="why" id="whyBox" hidden>
+      <b>설치가 안 되는 원인</b> (설치 버튼을 눌러도 Tampermonkey 설치 화면이 안 뜰 때)
+      <ol>
+        <li><b>다른 창이나 브라우저에서 눌렀어요.</b> Tampermonkey를 설치한 크롬의 <b>일반 창</b>에서 눌러야 해요.
+          작업실을 <b>홈 화면 앱(바탕화면 아이콘)</b>으로 연 창, 웨일·엣지 같은 <b>다른 브라우저</b>, <b>다른 크롬 프로필</b>에서는 Tampermonkey가 동작하지 않아요.</li>
+        <li><b>사용자 스크립트 허용이 꺼져 있어요.</b> 주소창에 <code>chrome://extensions</code> → Tampermonkey <b>세부정보</b> → <b>사용자 스크립트 허용</b>을 켜고, 크롬을 껐다 켠 뒤 다시 눌러 주세요.</li>
+      </ol>
+      둘 다 맞는데도 안 되면, 아래 <b>설치 코드 복사</b>로 붙여넣어 설치하면 돼요.
+    </div>
     <ol>
       <li>크롬에 <b>Tampermonkey</b> 확장 프로그램을 설치해요.<br>
         <a href="https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo" target="_blank" rel="noopener">크롬 웹 스토어에서 Tampermonkey 열기</a></li>
@@ -74,6 +89,14 @@
 </main>
 <script>
 // 설치 화면이 안 뜰 때: 내 열쇠가 든 설치 코드를 받아 복사한다 (Tampermonkey '새 스크립트 만들기'에 붙여넣기)
+// ! 버튼: 설치가 안 되는 원인 펼치기/접기
+(function () {
+  var b = document.getElementById('whyBtn'), box = document.getElementById('whyBox');
+  b.addEventListener('click', function () {
+    box.hidden = !box.hidden;
+    b.setAttribute('aria-expanded', String(!box.hidden));
+  });
+})();
 (function () {
   var btn = document.getElementById('copyBtn'), msg = document.getElementById('copyMsg'), box = document.getElementById('codeBox');
   btn.addEventListener('click', async function () {
