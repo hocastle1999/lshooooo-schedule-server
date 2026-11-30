@@ -58,13 +58,23 @@ SOOP 스트리머 **이상호(lshooooo)** 방송 매니저들이 같이 쓰는 �
 - 탭 줄 오른쪽 **!** → 채팅 기록 안내 (저장 기간·최대 줄 수·지금 모인 양)
 - `참여 중` = 지금 방송에 있는 사람, ⭐ = 주의 시청자, 닉네임·아이디를 누르면 복사
 
-### 🔌 SOOP 채팅 참여 인원 검색칸 (`/soop-search.html`)
+### 🔌 SOOP 방송 화면 스크립트 (크롬 Tampermonkey, 설치 안내 `/soop-search.html`)
 
-- SOOP 방송 화면의 **채팅 참여 인원** 창 맨 위에 **🔎 닉네임·아이디 검색** 칸을 붙이는 크롬 **Tampermonkey** 스크립트.
+SOOP 방송 화면에 붙는 Tampermonkey 스크립트 두 가지. 매니저마다 필요한 것만 따로 설치합니다. 둘 다 표시·검색만 하고 강퇴·채금·채팅을 대신 보내지 않습니다.
+
+**🔎 채팅 참여 인원 검색칸** (`/soop-search.user.js`, 시청자 검색 탭 → 검색칸 설치하기)
+- SOOP **채팅 참여 인원** 창 맨 위에 **닉네임·아이디 검색** 칸.
 - SOOP 목록은 화면에 보이는 몇 줄만 그려서 그 안에서는 찾을 수 없으므로, 작업실이 아는 **지금 채팅방 참여자 전체**에서 찾아 최대 30명을 보여줌 (매니저·열혈·구독·팬 표시, 주의 시청자 ⭐).
-- 결과를 누르면 **SOOP 원래 메뉴**(채팅금지·강제퇴장 등)가 뜸. 강퇴는 그 메뉴에서 매니저가 직접 누름 (스크립트가 대신 보내는 것 없음).
-- 설치: 시청자 검색 탭의 **검색칸 설치하기** → 설치 안내(`/soop-search.html`) → Tampermonkey 설치 · **사용자 스크립트 허용** 켜기 → `/soop-search.user.js` 설치.
-- 설치 파일에는 설치한 매니저 이름으로 된 **검색 전용 열쇠**(1년, `X-Soop-Token` 헤더)가 들어감. 이 열쇠로는 `/api/soop/search` 만 열리고 쿠키로도 못 씀. 만료되면 다시 설치.
+- 결과를 누르면 **SOOP 원래 메뉴**(채팅금지·강제퇴장 등)가 뜸. 강퇴는 그 메뉴에서 매니저가 직접 누름.
+
+**⭐ 주의 시청자 채팅 표시** (`/soop-watch.user.js`, 주의 시청자 탭 → 주의 시청자 표시 설치하기, 안내 `/soop-search.html?t=watch`)
+- 작업실 주의 시청자가 SOOP 채팅창에 채팅하면 그 줄에 **노란 띠 · 닉네임 앞 ⭐ · 작업실 메모**. 같은 아이디의 다른 접속(`abc(2)`)도 표시.
+- 주의 시청자 목록은 1분마다 새로 받음 (매니저 모두가 같이 쓰는 목록, 추가·삭제가 1분 안에 반영).
+
+공통:
+- 설치: Tampermonkey 설치 · **사용자 스크립트 허용** 켜기 → 설치 안내의 설치 버튼. 설치 화면이 안 뜨면 **설치 코드 복사** → Tampermonkey **새 스크립트 만들기**에 붙여넣기. 안내 페이지 **!** 에 설치가 안 되는 원인(다른 창·브라우저, 사용자 스크립트 허용).
+- 설치 파일에는 설치한 매니저 이름으로 된 **전용 열쇠**(1년, `X-Soop-Token` 헤더)가 들어감. 이 열쇠로는 `/api/soop/search`·`/api/soop/watchlist` 와 스크립트 자동 업데이트(`?k=열쇠`)만 열리고 쿠키로도 못 씀.
+- Tampermonkey **자동 업데이트**로 새 버전을 받고, 받을 때마다 열쇠도 새 1년으로 바뀜. 사람이 설치한 것만 변경 기록에 남음.
 
 ### 🔔 방송 알림 (웹 푸시)
 
@@ -138,6 +148,7 @@ soop-chat.js     SOOP 채팅 클라이언트 (getCurrentThread/soopapi 프로토
 soop-ws.js       최소 WebSocket 클라이언트
 keepawake.js     Render 잠들기 방지
 soop-search.user.js  SOOP 채팅 참여 인원 검색칸 스크립트 틀 (/soop-search.user.js 가 열쇠를 넣어 내려줌)
+soop-watch.user.js   SOOP 채팅창 주의 시청자 표시 스크립트 틀 (/soop-watch.user.js)
 public/
   index.html           매니저 작업실
   login.html           로그인
@@ -149,7 +160,7 @@ public/
   unicode.js           🔤 글자 변환
   roulette.html        후원 룰렛 명단
   watch.html           시청자 검색 · 주의 시청자 · 금지 단어
-  soop-search.html     SOOP 채팅 참여 인원 검색칸 설치 안내
+  soop-search.html     SOOP 스크립트 설치 안내 (기본 = 검색칸, ?t=watch = 주의 시청자 표시)
   viewers.html         예전 주소 → watch.html 로 이동
   icons/               탭 아이콘
 ```
@@ -169,7 +180,8 @@ public/
 | `GET /api/roulette` · `POST /api/roulette/start·stop·filter·reset` · `GET /api/roulette/log.csv` | 후원 룰렛 |
 | `POST /api/roulette/secretary` · `POST /api/roulette/secretary/clear` | 전자비서 설정 · 비우기 |
 | `GET /api/viewers/search?q` | 시청자 검색 (참여 중·나감·강퇴·채팅만 남은 시청자) |
-| `GET /api/soop/search?q` · `GET /soop-search.user.js` | SOOP 채팅 참여 인원 검색칸 (지금 채팅방 참여자, `X-Soop-Token`) · 열쇠를 넣은 설치 파일 |
+| `GET /api/soop/search?q` · `GET /api/soop/watchlist` | SOOP 스크립트용: 지금 채팅방 참여자 검색 · 주의 시청자 아이디·닉네임·메모 (`X-Soop-Token`) |
+| `GET /soop-search.user.js` · `GET /soop-watch.user.js` | 열쇠를 넣은 설치 파일 (로그인 또는 `?k=열쇠` 자동 업데이트) |
 | `GET·POST·DELETE /api/watchlist` · `GET /api/watchlist/alerts?since` | 주의 시청자 · 채팅 알림 |
 | `GET /api/banned-words?word` · `POST /api/banned-words` · `DELETE /api/banned-words/:word` | 금지 단어 · 그 단어가 들어간 채팅 |
 | `GET /api/chat/user?id` · `GET /api/chat/info` | 💬 시청자별 최근 채팅 · ! 채팅 기록 안내 |
