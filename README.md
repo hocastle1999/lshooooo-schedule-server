@@ -58,6 +58,14 @@ SOOP 스트리머 **이상호(lshooooo)** 방송 매니저들이 같이 쓰는 �
 - 탭 줄 오른쪽 **!** → 채팅 기록 안내 (저장 기간·최대 줄 수·지금 모인 양)
 - `참여 중` = 지금 방송에 있는 사람, ⭐ = 주의 시청자, 닉네임·아이디를 누르면 복사
 
+### 🔌 SOOP 채팅 참여 인원 검색칸 (`/soop-search.html`)
+
+- SOOP 방송 화면의 **채팅 참여 인원** 창 맨 위에 **🔎 닉네임·아이디 검색** 칸을 붙이는 크롬 **Tampermonkey** 스크립트.
+- SOOP 목록은 화면에 보이는 몇 줄만 그려서 그 안에서는 찾을 수 없으므로, 작업실이 아는 **지금 채팅방 참여자 전체**에서 찾아 최대 30명을 보여줌 (매니저·열혈·구독·팬 표시, 주의 시청자 ⭐).
+- 결과를 누르면 **SOOP 원래 메뉴**(채팅금지·강제퇴장 등)가 뜸. 강퇴는 그 메뉴에서 매니저가 직접 누름 (스크립트가 대신 보내는 것 없음).
+- 설치: 시청자 검색 탭의 **검색칸 설치하기** → 설치 안내(`/soop-search.html`) → Tampermonkey 설치 · **사용자 스크립트 허용** 켜기 → `/soop-search.user.js` 설치.
+- 설치 파일에는 설치한 매니저 이름으로 된 **검색 전용 열쇠**(1년, `X-Soop-Token` 헤더)가 들어감. 이 열쇠로는 `/api/soop/search` 만 열리고 쿠키로도 못 씀. 만료되면 다시 설치.
+
 ### 🔔 방송 알림 (웹 푸시)
 
 - 작업실 **🔔 방송 알림 → 이 기기에서 알림 켜기**. 기기(폰·PC 브라우저)마다 따로 켭니다.
@@ -129,6 +137,7 @@ watch.js         참여자 목록·매니저 표시·시청자 검색·주의 �
 soop-chat.js     SOOP 채팅 클라이언트 (getCurrentThread/soopapi 프로토콜을 Node.js로)
 soop-ws.js       최소 WebSocket 클라이언트
 keepawake.js     Render 잠들기 방지
+soop-search.user.js  SOOP 채팅 참여 인원 검색칸 스크립트 틀 (/soop-search.user.js 가 열쇠를 넣어 내려줌)
 public/
   index.html           매니저 작업실
   login.html           로그인
@@ -140,6 +149,7 @@ public/
   unicode.js           🔤 글자 변환
   roulette.html        후원 룰렛 명단
   watch.html           시청자 검색 · 주의 시청자 · 금지 단어
+  soop-search.html     SOOP 채팅 참여 인원 검색칸 설치 안내
   viewers.html         예전 주소 → watch.html 로 이동
   icons/               탭 아이콘
 ```
@@ -159,6 +169,7 @@ public/
 | `GET /api/roulette` · `POST /api/roulette/start·stop·filter·reset` · `GET /api/roulette/log.csv` | 후원 룰렛 |
 | `POST /api/roulette/secretary` · `POST /api/roulette/secretary/clear` | 전자비서 설정 · 비우기 |
 | `GET /api/viewers/search?q` | 시청자 검색 (참여 중·나감·강퇴·채팅만 남은 시청자) |
+| `GET /api/soop/search?q` · `GET /soop-search.user.js` | SOOP 채팅 참여 인원 검색칸 (지금 채팅방 참여자, `X-Soop-Token`) · 열쇠를 넣은 설치 파일 |
 | `GET·POST·DELETE /api/watchlist` · `GET /api/watchlist/alerts?since` | 주의 시청자 · 채팅 알림 |
 | `GET /api/banned-words?word` · `POST /api/banned-words` · `DELETE /api/banned-words/:word` | 금지 단어 · 그 단어가 들어간 채팅 |
 | `GET /api/chat/user?id` · `GET /api/chat/info` | 💬 시청자별 최근 채팅 · ! 채팅 기록 안내 |
