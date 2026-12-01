@@ -547,6 +547,7 @@ function presentUsers() {
 //     문구를 친 매니저. 공지는 150~250초마다 돌아서 같은 문구 반복으로는 3분 안에 못 잡는다.
 //   · 같은 문구 반복: 최근 10분 안에 같은 긴 문구(짧은 웃음·감탄 빼고)를 2번 이상
 //   · 명령어 자동 답변: 시청자가 !명령어를 친 뒤 3초 안에 답을 침 (사람 손으로는 거의 불가능)
+// 매니저가 친 채팅 중 '!' 이 들어간 것(명령어)은 셋 다 보지 않는다.
 // 한 번 잡히면 15분 동안 표시한다 (매크로 간격 사이에 깜빡이지 않게).
 const MACRO_WINDOW_MS = 3 * 60 * 1000;
 const MACRO_REPEAT_MS = 10 * 60 * 1000;
@@ -568,6 +569,8 @@ function macroScan(force) {
   for (let k = 0; k < recent.length; k++) {
     const [ts, id, , msg] = recent[k];
     if (!managerIds.has(id) || id === STREAMER) continue;
+    // '!' 이 들어간 채팅은 명령어라서 매크로로 보지 않는다
+    if (/[!！]/.test(String(msg))) continue;
     const t = macroNorm(msg);
     // 채팅 공지 매크로 (최근 3분)
     if (ts >= now - MACRO_WINDOW_MS) {
@@ -575,7 +578,7 @@ function macroScan(force) {
       if (MACRO_PHRASES.some((p) => key.includes(p))) macroSeen.set(id, { reason: '채팅 공지 매크로', at: ts, sample: String(msg).replace(/\s+/g, ' ').slice(0, 80) });
     }
     // 명령어 자동 답변: 바로 앞 3초 안에 다른 사람이 친 !명령어가 있으면 (웃음·감탄 같은 짧은 채팅은 답으로 안 침)
-    if (!t.startsWith('!') && !macroIgnorable(t)) {
+    if (!macroIgnorable(t)) {
       for (let j = k - 1; j >= 0 && ts - recent[j][0] <= MACRO_REPLY_MS; j--) {
         const prev = recent[j];
         if (prev[0] <= ts && prev[1] !== id && String(prev[3]).trim().startsWith('!')) {
