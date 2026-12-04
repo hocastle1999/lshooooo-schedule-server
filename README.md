@@ -204,6 +204,7 @@ GitHub `main` 브랜치에 push하면 Render가 자동으로 다시 배포합니
 환경변수:
 
 - `MANAGER_PASSWORD` — 매니저 공용 비밀번호 (비우면 로그인 없이 열림)
+- `NEXON_API_KEY` — 넥슨 Open API 열쇠 (숲뿌리그 선수 창의 선발·최근 공식경기·역대 최고 등급을 넥슨에서 직접 받음. 비우면 asdfc.kr 정보만)
 - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` — 데이터 저장 (없으면 `data/*.json` 파일에 저장)
 - `PLAYWRIGHT_BROWSERS_PATH=0` — 크롤러용 Chromium을 node_modules 안에 받기
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` — (선택) 방송 알림 서명 열쇠. 없으면 처음 켤 때 만들어 저장소(`vapidKeys`)에 저장해서 계속 씀

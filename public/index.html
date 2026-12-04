@@ -339,6 +339,7 @@
   .lg-pf-stat .v{display:flex;align-items:center;gap:6px;font-size:14.5px;font-weight:800;margin-top:2px;}
   .lg-pf-stat .v img{width:24px;height:24px;object-fit:contain;}
   .lg-pf-stat .s{font-size:11px;color:var(--text-dim);margin-top:1px;}
+  .lg-src{font-size:9.5px;font-weight:700;color:var(--text-dim);border:1px solid var(--border);border-radius:4px;padding:0 4px;vertical-align:1px;}
   .lg-pf h4{font-size:13px;margin:12px 0 6px;display:flex;align-items:baseline;gap:6px;}
   .lg-pf h4 small{font-weight:500;color:var(--text-dim);font-size:11px;}
   .lg-sq{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:5px;}
@@ -697,7 +698,12 @@
     }
     if(!document.querySelector('#modal-slot .lg-pf')) return; // 그새 창을 닫음
     var av = 'https://profile.img.sooplive.com/LOGO/'+encodeURIComponent(slug.slice(0,2))+'/'+encodeURIComponent(slug)+'/'+encodeURIComponent(slug)+'.jpg';
-    var g = d.grade, bg = d.bestGrade, sm = d.official.summary;
+    // 넥슨 Open API 가 켜져 있으면 선발 · 최근 공식경기 · 역대 최고 등급은 넥슨 것, 나머지(지금 등급 · 넥슨 순위 · SSR · 전체 전적)는 asdfc.kr 것
+    var nx = d.nexon && !d.nexon.error ? d.nexon : null;
+    var g = d.grade, bg = (nx && nx.bestGrade) ? { name: nx.bestGrade.name, imageUrl: (d.bestGrade && d.bestGrade.name===nx.bestGrade.name) ? d.bestGrade.imageUrl : '' } : d.bestGrade, sm = d.official.summary;
+    var sq = (nx && nx.squad) ? nx.squad : d.squad, sqSrc = (nx && nx.squad) ? '넥슨' : 'asdfc.kr';
+    var of = (nx && nx.official.items.length) ? nx.official : d.official, ofSrc = (nx && nx.official.items.length) ? '넥슨' : 'asdfc.kr';
+    var src = function(x){ return ' <span class="lg-src">'+x+'</span>'; };
     var stat = function(k, v, sub){ return '<div class="lg-pf-stat"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(sub?'<div class="s">'+sub+'</div>':'')+'</div>'; };
     var html =
       '<div class="lg-pf-top"><img class="av" src="'+av+'" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">'+
@@ -705,22 +711,25 @@
         '<p>'+(d.nickname?'FC 닉네임 <b>'+esc(d.nickname)+'</b>':'')+(d.controller?' · '+esc(d.controller):'')+
           (d.channelUrl?' · <a href="'+esc(d.channelUrl)+'" target="_blank" rel="noopener" style="color:var(--accent)">SOOP 채널 ↗</a>':'')+'</p></div></div>'+
       '<div class="lg-pf-stats">'+
-        stat('공식 등급', g ? (g.imageUrl?'<img src="'+esc(g.imageUrl)+'" alt="">':'')+esc(g.name) : '확인 안 됨', g && g.at ? esc(g.at)+' 기준' : '')+
-        stat('넥슨 순위', d.nexonRank ? d.nexonRank.toLocaleString()+'위' : '—', d.nexonScore!=null ? d.nexonScore.toLocaleString(undefined,{maximumFractionDigits:0})+'점' : '')+
-        stat('역대 최고 등급', bg ? (bg.imageUrl?'<img src="'+esc(bg.imageUrl)+'" alt="">':'')+esc(bg.name) : '—', '')+
-        stat('공식경기 전적', sm ? sm.win+'승 '+sm.draw+'무 '+sm.loss+'패' : '—', d.official.total ? '확인된 '+d.official.total+'경기' : '')+
-        (d.elo ? stat('맞대결 랭킹 (SSR)', esc(d.elo.rating), d.elo.rank+'위 · 스트리머끼리') : '')+
+        stat('공식 등급'+src('asdfc.kr'), g ? (g.imageUrl?'<img src="'+esc(g.imageUrl)+'" alt="">':'')+esc(g.name) : '확인 안 됨', g && g.at ? esc(g.at)+' 기준' : '')+
+        stat('넥슨 순위'+src('asdfc.kr'), d.nexonRank ? d.nexonRank.toLocaleString()+'위' : '—', d.nexonScore!=null ? d.nexonScore.toLocaleString(undefined,{maximumFractionDigits:0})+'점' : '')+
+        stat('역대 최고 등급'+src(nx && nx.bestGrade ? '넥슨' : 'asdfc.kr'), bg ? (bg.imageUrl?'<img src="'+esc(bg.imageUrl)+'" alt="">':'')+esc(bg.name) : '—', nx && nx.bestGrade && nx.bestGrade.at ? esc(nx.bestGrade.at)+' 달성' : '')+
+        stat('공식경기 전적'+src('asdfc.kr'), sm ? sm.win+'승 '+sm.draw+'무 '+sm.loss+'패' : '—', d.official.total ? '확인된 '+d.official.total+'경기' : '')+
+        (d.elo ? stat('맞대결 랭킹 (SSR)'+src('asdfc.kr'), esc(d.elo.rating), d.elo.rank+'위 · 스트리머끼리') : '')+
       '</div>';
-    var st = d.squad.starters;
-    html += '<h4>⚽ 선발 11명 <small>'+(d.squad.at ? esc(d.squad.at)+' 경기에서 확인' : '')+'</small></h4>'+
+    var st = sq.starters;
+    html += '<h4>⚽ 선발 11명'+src(sqSrc)+' <small>'+(sq.at ? esc(sq.at)+(sqSrc==='넥슨'?' 공식경기':' 경기')+'에서 확인' : '')+'</small></h4>'+
       (st.length ? '<div class="lg-sq">'+st.map(function(p){
         return '<div><span class="pos '+lgPosCls(p.position)+'">'+esc(p.position)+'</span><span class="nm">'+esc(p.name)+'</span><span class="se">'+esc(p.season)+'</span>'+(p.grade?'<span class="gr">+'+p.grade+'</span>':'')+'</div>';
       }).join('')+'</div>' : '<p class="hint">확인된 스쿼드가 없어요.</p>');
-    html += '<h4>📋 최근 공식경기 <small>최근 '+d.official.items.length+'경기</small></h4>'+
-      (d.official.items.length ? '<div class="lg-of">'+d.official.items.map(function(m){
-        return '<div><span class="t">'+esc(m.at.slice(5))+'</span>'+lgWL(m.result)+'<span class="scr">'+esc(m.score)+(m.shootOut?' <span class="t">(승부차기)</span>':'')+(m.forfeit?' <span class="t">(몰수)</span>':'')+'</span><span class="op">vs '+esc(m.opponent||'?')+'</span></div>';
+    html += '<h4>📋 최근 공식경기'+src(ofSrc)+' <small>최근 '+of.items.length+'경기</small></h4>'+
+      (of.items.length ? '<div class="lg-of">'+of.items.map(function(m){
+        return '<div><span class="t">'+esc(m.at.slice(5))+'</span>'+lgWL(m.result)+'<span class="scr">'+esc(m.score)+(m.shootOut?' <span class="t">(승부차기'+(m.shootOut.length===2?' '+m.shootOut[0]+':'+m.shootOut[1]:'')+')</span>':'')+(m.forfeit?' <span class="t">(몰수)</span>':'')+'</span><span class="op">vs '+esc(m.opponent||'?')+'</span></div>';
       }).join('')+'</div>' : '<p class="hint">최근 공식경기 기록이 없어요.</p>');
-    html += '<p class="hint" style="margin-top:10px;">FC CREATOR RANK(asdfc.kr) 기록이에요. 선발은 특정 경기에서 확인한 11명이라 지금 스쿼드와 다를 수 있어요.'+(d.stale?' (asdfc.kr 연결이 안 돼서 전에 받은 내용을 보여줘요)':'')+'</p>';
+    html += '<p class="hint" style="margin-top:10px;">'+(nx ? '선발 · 최근 공식경기 · 역대 최고 등급: Data based on NEXON Open API (매시 정각에 두 시간 전 경기까지 올라와요). 나머지: FC CREATOR RANK(asdfc.kr). ' : 'FC CREATOR RANK(asdfc.kr) 기록이에요. ')+
+      '선발은 가장 최근 경기에서 확인한 11명이라 지금 스쿼드와 다를 수 있어요.'+
+      (d.nexon && d.nexon.error ? ' (넥슨 API: '+esc(d.nexon.error)+' → asdfc.kr 기록으로 보여줘요)' : '')+
+      (d.stale?' (asdfc.kr 연결이 안 돼서 전에 받은 내용을 보여줘요)':'')+'</p>';
     showModal(shell(html), '');
     document.querySelector('#modal-slot .modal').classList.add('wide');
   }

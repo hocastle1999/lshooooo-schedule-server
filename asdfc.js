@@ -3,6 +3,9 @@
 // asdfc.kr 스트리머 창이 쓰는 공개 API(/api/streamers/{아이디})를 그대로 부른다.
 // 매니저가 이름을 눌렀을 때만 한 번 받고 30분 동안 기억한다 (매니저 모두 같이 씀) (같은 사람을 여러 번 눌러도 다시 묻지 않음).
 // 창에 필요한 것(공식 등급 · 넥슨 순위 · 최근 공식경기 · 선발 11명)만 골라 보낸다.
+// NEXON_API_KEY 가 있으면 선발 · 최근 공식경기 · 역대 최고 등급은 넥슨 Open API(nexon.js)에서 받아 data.nexon 에 같이 넣는다.
+
+const nexon = require('./nexon');
 
 const API = 'https://asdfc.kr/api/streamers/';
 const CACHE_MS = 30 * 60 * 1000;
@@ -59,6 +62,11 @@ async function load(slug) {
       if (res.status === 404) throw Object.assign(new Error('asdfc.kr 에 등록되지 않은 스트리머예요'), { status: 404 });
       if (!res.ok) throw new Error('asdfc.kr 응답 ' + res.status);
       const data = slim(await res.json(), slug);
+      // 넥슨 Open API 열쇠가 있으면 선발 · 최근 공식경기 · 역대 최고 등급은 넥슨에서 직접 (FC 닉네임은 asdfc.kr 이 알려 줌)
+      if (nexon.enabled() && data.nickname) {
+        try { data.nexon = await nexon.playerInfo(data.nickname); }
+        catch (e) { data.nexon = { error: e.message || '넥슨 API 실패' }; }
+      }
       cache.set(slug, { at: Date.now(), data });
       return data;
     } finally {
