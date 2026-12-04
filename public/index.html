@@ -325,6 +325,34 @@
   .lg-p .rec b{color:var(--text);}
   .lg-p .rk{display:inline-block;width:14px;font-size:10.5px;font-weight:800;color:var(--text-dim);}
   .lg-g .lg-head{display:flex;justify-content:space-between;font-size:10px;color:var(--text-dim);margin:-2px 0 3px;}
+  .lg-name{font:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;}
+  .lg-name:hover{color:var(--accent);text-decoration:underline;text-underline-offset:2px;}
+  .lg-m .vs,.lg-m .sc{border:1px dashed var(--border);border-radius:6px;padding:1px 6px;}
+  .lg-m:hover .vs,.lg-m:hover .sc{border-color:var(--accent);}
+  .lg-pf-top{display:flex;align-items:center;gap:12px;margin:2px 0 10px;}
+  .lg-pf-top img.av{width:46px;height:46px;border-radius:50%;object-fit:cover;background:var(--surface-2);flex:none;}
+  .lg-pf-top h3{margin:0;font-size:17px;}
+  .lg-pf-top p{margin:2px 0 0;font-size:12px;color:var(--text-dim);}
+  .lg-pf-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px;}
+  .lg-pf-stat{border:1px solid var(--border);background:var(--surface-2);border-radius:10px;padding:8px 10px;min-width:0;}
+  .lg-pf-stat .k{font-size:11px;color:var(--text-dim);}
+  .lg-pf-stat .v{display:flex;align-items:center;gap:6px;font-size:14.5px;font-weight:800;margin-top:2px;}
+  .lg-pf-stat .v img{width:24px;height:24px;object-fit:contain;}
+  .lg-pf-stat .s{font-size:11px;color:var(--text-dim);margin-top:1px;}
+  .lg-pf h4{font-size:13px;margin:12px 0 6px;display:flex;align-items:baseline;gap:6px;}
+  .lg-pf h4 small{font-weight:500;color:var(--text-dim);font-size:11px;}
+  .lg-sq{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:5px;}
+  .lg-sq div{display:flex;align-items:center;gap:7px;border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:5px 8px;font-size:12.5px;min-width:0;}
+  .lg-sq .pos{flex:none;width:34px;text-align:center;font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 0;color:#fff;}
+  .lg-sq .pos.fw{background:#d9534f;}.lg-sq .pos.mf{background:#3e9b4f;}.lg-sq .pos.df{background:#2f6fdb;}.lg-sq .pos.gk{background:#c58a12;}
+  .lg-sq .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;}
+  .lg-sq .se{flex:none;font-size:10.5px;color:var(--text-dim);}
+  .lg-sq .gr{flex:none;font-size:11px;font-weight:800;color:var(--accent);}
+  .lg-of{display:flex;flex-direction:column;gap:4px;}
+  .lg-of div{display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:8px;align-items:center;font-size:12.5px;border-bottom:1px solid var(--border);padding:4px 2px;}
+  .lg-of .t{font-size:11px;color:var(--text-dim);}
+  .lg-of .op{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .lg-of .scr{font-weight:800;}
   .lg-score-form{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;margin:8px 0 4px;}
   .lg-score-form .field input{font-size:22px;font-weight:800;text-align:center;}
   .lg-score-form .colon{font-size:22px;font-weight:900;padding-bottom:8px;}
@@ -599,14 +627,15 @@
     title: '숲뿌리그 2-3 TIER',
     me: '이상호',
     groups: [
-      { name: 'A', players: [['이상호','잉글랜드'],['킴성태','레알'],['마빡','포르투갈'],['으네','첼시']] },
-      { name: 'B', players: [['임유진','프랑스'],['강하리','리버풀'],['박사장','맨시티'],['저라뎃','프랑스']] },
-      { name: 'C', players: [['서도일','뮌헨'],['싸커러리','뮌헨'],['꾸티뉴','아스널'],['카민','한국']] },
-      { name: 'D', players: [['스카우터','26UP'],['벨로드','26UP'],['오아','뮌헨'],['써니','브라질']] },
-      { name: 'E', players: [['클리드','유벤투스'],['정준홍','레알'],['키리쿵','한국'],['준밧드','첼시']] },
-      { name: 'F', players: [['뿌꾸','프랑스'],['믹슈','첼시'],['쪼이','브라질'],['아뚱','바르셀로나']] },
-      { name: 'G', players: [['김민교','AC밀란'],['금강신','리버풀'],['장츄르','한국'],['오메킴','AT마드리드']] },
-      { name: 'H', players: [['스맵','레알'],['봉준','뮌헨'],['빅원','맨시티'],['꿀탱탱','잉글랜드']] }
+      // [이름, 팀·국가 마크, asdfc.kr 아이디(대부분 SOOP 아이디)]
+      { name: 'A', players: [['이상호','잉글랜드','lshooooo'],['킴성태','레알','rrvv17'],['마빡','포르투갈','vbvb1230'],['으네','첼시','seh0305']] },
+      { name: 'B', players: [['임유진','프랑스','hm05082'],['강하리','리버풀','bxw0pal0'],['박사장','맨시티','wnstn0905'],['저라뎃','프랑스','joey1114']] },
+      { name: 'C', players: [['서도일','뮌헨','tjaudtn123'],['싸커러리','뮌헨','billowman'],['꾸티뉴','아스널','aksen7833'],['카민','한국','hjk2898']] },
+      { name: 'D', players: [['스카우터','26UP','dlckdghk1'],['벨로드','26UP','sskss1606'],['오아','뮌헨','legendhyuk'],['써니','브라질','heesunn']] },
+      { name: 'E', players: [['클리드','유벤투스','xoals137'],['정준홍','레알','x2122x'],['키리콩','한국','bug204'],['준밧드','첼시','gksdidqksxn']] },
+      { name: 'F', players: [['뿌꾸','프랑스','galsa'],['믹슈','첼시','galsa-2'],['쪼이','브라질','joyjo2'],['아뚱','바르셀로나','gjstn7637']] },
+      { name: 'G', players: [['김민교','AC밀란','phonics1'],['금강신','리버풀','tlgus9801'],['장츄르','한국','jang2193'],['오메킴','AT마드리드','rlatldgus']] },
+      { name: 'H', players: [['스맵','레알','townboy'],['봉준','뮌헨','khm11903'],['빅윈','맨시티','dstv'],['꿀탱탱','잉글랜드','zkwks4413']] }
     ],
     days: [
       { date: '2026-12-06', title: '1일차', matches: [
@@ -621,6 +650,10 @@
   var LG_OPEN = true;
   try { LG_OPEN = localStorage.getItem('league-open') !== '0'; } catch(e) {}
   var LG_TAB = ''; // '' = 오늘(또는 다음) 일차 · '2026-12-07' 같은 날짜 = 그 일차 · 'group' = 조 편성 (이 화면에서만 기억)
+  function lgSlugOf(name){
+    for (var i=0;i<LEAGUE.groups.length;i++) for (var j=0;j<LEAGUE.groups[i].players.length;j++) if (LEAGUE.groups[i].players[j][0]===name) return LEAGUE.groups[i].players[j][2] || '';
+    return '';
+  }
   function lgGroupOf(name){
     for (var i=0;i<LEAGUE.groups.length;i++) for (var j=0;j<LEAGUE.groups[i].players.length;j++) if (LEAGUE.groups[i].players[j][0]===name) return LEAGUE.groups[i].name;
     return '';
@@ -640,6 +673,56 @@
     }); });
     return Object.keys(rec).map(function(k){ var r=rec[k]; r.pts=r.w*3+r.d; r.gd=r.gf-r.ga; return r; })
       .sort(function(a,b){ return (b.pts-a.pts) || (b.gd-a.gd) || (b.gf-a.gf) || (a.i-b.i); });
+  }
+  // 선수 이름 → asdfc.kr 선발 스쿼드 · 공식경기 창 (서버가 받아서 30분 기억)
+  function lgPosCls(p){ p=String(p||'').toUpperCase(); if(p==='GK') return 'gk'; if(/B$|SW/.test(p)) return 'df'; if(/(S|F|W)$|^ST|^CF/.test(p) && !/M/.test(p)) return 'fw'; return 'mf'; }
+  function lgWL(r){ return r==='win' ? '<span class="lg-wl w">승</span>' : (r==='loss' ? '<span class="lg-wl l">패</span>' : (r==='draw' ? '<span class="lg-wl d">무</span>' : '<span class="lg-wl l">?</span>')); }
+  async function openLeaguePlayer(name){
+    var slug = lgSlugOf(name);
+    if(!slug){ toast(name+' 의 asdfc.kr 아이디를 몰라요'); return; }
+    var group = lgGroupOf(name);
+    var shell = function(body){
+      return '<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button><div class="lg-pf">'+body+'</div>'+
+        '<div class="modal-actions"><a class="btn" href="https://asdfc.kr/?s='+encodeURIComponent(slug)+'&m=overview" target="_blank" rel="noopener" style="text-decoration:none;">asdfc.kr 에서 보기 ↗</a><button type="button" class="btn" data-action="close-modal">닫기</button></div>';
+    };
+    showModal(shell('<h3 style="margin:0">'+esc(name)+'</h3><p class="hint">스쿼드 · 공식경기 불러오는 중…</p>'), '');
+    document.querySelector('#modal-slot .modal').classList.add('wide');
+    var d;
+    try { d = await api('GET', '/api/asdfc/'+encodeURIComponent(slug)); }
+    catch(e){
+      if(!document.querySelector('#modal-slot .lg-pf')) return;
+      showModal(shell('<h3 style="margin:0">'+esc(name)+'</h3><p class="hint" style="color:var(--danger)">'+esc(e.message)+'</p>'), '');
+      document.querySelector('#modal-slot .modal').classList.add('wide');
+      return;
+    }
+    if(!document.querySelector('#modal-slot .lg-pf')) return; // 그새 창을 닫음
+    var av = 'https://profile.img.sooplive.com/LOGO/'+encodeURIComponent(slug.slice(0,2))+'/'+encodeURIComponent(slug)+'/'+encodeURIComponent(slug)+'.jpg';
+    var g = d.grade, bg = d.bestGrade, sm = d.official.summary;
+    var stat = function(k, v, sub){ return '<div class="lg-pf-stat"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(sub?'<div class="s">'+sub+'</div>':'')+'</div>'; };
+    var html =
+      '<div class="lg-pf-top"><img class="av" src="'+av+'" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">'+
+        '<div><h3>'+esc(name)+(group?' <span class="grp" style="font-size:11px;font-weight:800;border:1px solid var(--border);border-radius:5px;padding:0 5px;color:var(--text-dim);vertical-align:2px;">'+esc(group)+'조</span>':'')+'</h3>'+
+        '<p>'+(d.nickname?'FC 닉네임 <b>'+esc(d.nickname)+'</b>':'')+(d.controller?' · '+esc(d.controller):'')+
+          (d.channelUrl?' · <a href="'+esc(d.channelUrl)+'" target="_blank" rel="noopener" style="color:var(--accent)">SOOP 채널 ↗</a>':'')+'</p></div></div>'+
+      '<div class="lg-pf-stats">'+
+        stat('공식 등급', g ? (g.imageUrl?'<img src="'+esc(g.imageUrl)+'" alt="">':'')+esc(g.name) : '확인 안 됨', g && g.at ? esc(g.at)+' 기준' : '')+
+        stat('넥슨 순위', d.nexonRank ? d.nexonRank.toLocaleString()+'위' : '—', d.nexonScore!=null ? d.nexonScore.toLocaleString(undefined,{maximumFractionDigits:0})+'점' : '')+
+        stat('역대 최고 등급', bg ? (bg.imageUrl?'<img src="'+esc(bg.imageUrl)+'" alt="">':'')+esc(bg.name) : '—', '')+
+        stat('공식경기 전적', sm ? sm.win+'승 '+sm.draw+'무 '+sm.loss+'패' : '—', d.official.total ? '확인된 '+d.official.total+'경기' : '')+
+        (d.elo ? stat('맞대결 랭킹 (SSR)', esc(d.elo.rating), d.elo.rank+'위 · 스트리머끼리') : '')+
+      '</div>';
+    var st = d.squad.starters;
+    html += '<h4>⚽ 선발 11명 <small>'+(d.squad.at ? esc(d.squad.at)+' 경기에서 확인' : '')+'</small></h4>'+
+      (st.length ? '<div class="lg-sq">'+st.map(function(p){
+        return '<div><span class="pos '+lgPosCls(p.position)+'">'+esc(p.position)+'</span><span class="nm">'+esc(p.name)+'</span><span class="se">'+esc(p.season)+'</span>'+(p.grade?'<span class="gr">+'+p.grade+'</span>':'')+'</div>';
+      }).join('')+'</div>' : '<p class="hint">확인된 스쿼드가 없어요.</p>');
+    html += '<h4>📋 최근 공식경기 <small>최근 '+d.official.items.length+'경기</small></h4>'+
+      (d.official.items.length ? '<div class="lg-of">'+d.official.items.map(function(m){
+        return '<div><span class="t">'+esc(m.at.slice(5))+'</span>'+lgWL(m.result)+'<span class="scr">'+esc(m.score)+(m.shootOut?' <span class="t">(승부차기)</span>':'')+(m.forfeit?' <span class="t">(몰수)</span>':'')+'</span><span class="op">vs '+esc(m.opponent||'?')+'</span></div>';
+      }).join('')+'</div>' : '<p class="hint">최근 공식경기 기록이 없어요.</p>');
+    html += '<p class="hint" style="margin-top:10px;">FC CREATOR RANK(asdfc.kr) 기록이에요. 선발은 특정 경기에서 확인한 11명이라 지금 스쿼드와 다를 수 있어요.'+(d.stale?' (asdfc.kr 연결이 안 돼서 전에 받은 내용을 보여줘요)':'')+'</p>';
+    showModal(shell(html), '');
+    document.querySelector('#modal-slot .modal').classList.add('wide');
   }
   function openLeagueScore(date, k){
     var day = LEAGUE.days.filter(function(d){ return d.date===date; })[0]; if(!day) return;
@@ -674,7 +757,7 @@
     var head = '<h2 style="font-weight:800;font-size:17px;margin:0 '+(LG_OPEN?'0 3px':'')+';display:flex;align-items:center;gap:6px;">'+
       '<button type="button" data-action="league-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(LG_OPEN?'▾':'▸')+' ⚽ '+esc(LEAGUE.title)+'</button>'+helpBtn('league')+
       (LG_OPEN?'':'<button type="button" class="btn" data-action="league-toggle" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
-      helpText('league', '숲뿌리그 2-3 TIER 조별예선(12/6~12/9)의 조추첨 결과와 일차별 매치업을 공지 이미지에서 옮겨 적은 칸이에요. 처음엔 오늘(또는 다음) 일차가 보이고, 이상호 경기는 초록색으로 표시해요. 경기를 누르면 스코어를 넣을 수 있고(매니저 모두가 같이 봐요), 넣으면 승·패와 조 편성 탭의 순위(승 3점 · 무 1점 → 승점, 득실차, 다득점 순)가 바로 바뀌어요. 제목을 누르면 접고 펼 수 있어요.');
+      helpText('league', '숲뿌리그 2-3 TIER 조별예선(12/6~12/9)의 조추첨 결과와 일차별 매치업을 공지 이미지에서 옮겨 적은 칸이에요. 처음엔 오늘(또는 다음) 일차가 보이고, 이상호 경기는 초록색으로 표시해요. 선수 이름을 누르면 FC CREATOR RANK(asdfc.kr)의 선발 스쿼드와 공식경기 정보가 뜨고, 경기 칸의 다른 곳(VS · 스코어)을 누르면 스코어를 넣을 수 있어요(매니저 모두가 같이 봐요), 넣으면 승·패와 조 편성 탭의 순위(승 3점 · 무 1점 → 승점, 득실차, 다득점 순)가 바로 바뀌어요. 제목을 누르면 접고 펼 수 있어요.');
     if(!LG_OPEN) return '<section class="card">'+head+'</section>';
     var first = LEAGUE.days[0].date, last = LEAGUE.days[LEAGUE.days.length-1].date;
     var sub = '<p class="updated" style="margin:0 0 10px;">조별예선 '+lgDay(first)+' ~ '+lgDay(last)+
@@ -695,7 +778,7 @@
         return '<div class="lg-g'+(mine?' mine':'')+'"><h4>GROUP '+g.name+'</h4>'+
           (played ? '<div class="lg-head"><span>순위</span><span>승 무 패 · 득실 · 승점</span></div>' : '')+
           table.map(function(r, i){
-            return '<div class="lg-p'+(r.name===LEAGUE.me?' mine':'')+'" title="'+esc(r.team)+'"><span>'+(played?'<span class="rk">'+(i+1)+'</span>':'')+esc(r.name)+'</span>'+
+            return '<div class="lg-p'+(r.name===LEAGUE.me?' mine':'')+'"><span>'+(played?'<span class="rk">'+(i+1)+'</span>':'')+'<button type="button" class="lg-name" data-action="league-player" data-name="'+esc(r.name)+'" title="'+esc(r.team)+' · 눌러서 스쿼드 · 공식경기">'+esc(r.name)+'</button></span>'+
               (played ? '<span class="rec">'+r.w+' '+r.d+' '+r.l+' · '+(r.gd>0?'+':'')+r.gd+' · <b>'+r.pts+'</b></span>' : '<span class="tm">'+esc(r.team)+'</span>')+'</div>';
           }).join('')+'</div>';
       }).join('')+'</div>';
@@ -710,11 +793,11 @@
           var tag = function(x){ var r=res(x); return r ? '<span class="lg-wl '+r+'">'+(r==='w'?'승':(r==='l'?'패':'무'))+'</span>' : ''; };
           var pl = function(n, x){
             return '<span class="pl'+(x===0?' r':'')+(n===LEAGUE.me?' mine':'')+(res(x)==='l'?' lose':'')+'">'+
-              (x===1?tag(1):'')+esc(n)+(x===0?tag(0):'')+'</span>';
+              (x===1?tag(1):'')+'<button type="button" class="lg-name" data-action="league-player" data-name="'+esc(n)+'" title="눌러서 스쿼드 · 공식경기">'+esc(n)+'</button>'+(x===0?tag(0):'')+'</span>';
           };
-          return '<div class="lg-m'+(mine?' mine':'')+'" data-action="league-score" data-date="'+day.date+'" data-k="'+i+'" title="눌러서 스코어 넣기">'+
+          return '<div class="lg-m'+(mine?' mine':'')+'" data-action="league-score" data-date="'+day.date+'" data-k="'+i+'" title="이름: 스쿼드 · 공식경기 / 그 밖: 스코어 넣기">'+
             '<span class="no">M'+(i+1)+'</span><span class="grp">'+esc(lgGroupOf(m[0]))+'조</span>'+pl(m[0], 0)+
-            (sc ? '<span class="sc">'+sc[0]+' : '+sc[1]+'</span>' : '<span class="vs">VS</span>')+pl(m[1], 1)+'</div>';
+            (sc ? '<span class="sc" title="눌러서 스코어 고치기">'+sc[0]+' : '+sc[1]+'</span>' : '<span class="vs" title="눌러서 스코어 넣기">VS</span>')+pl(m[1], 1)+'</div>';
         }).join('')+'</div>';
     }
     return '<section class="card">'+head+sub+tabs+body+'</section>';
@@ -1678,6 +1761,7 @@
     if(action==='notices-toggle'){ NOTICE_OPEN=!NOTICE_OPEN; try{ localStorage.setItem('noticesOpen', NOTICE_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='tbd-toggle'){ TBD_OPEN=!TBD_OPEN; try{ localStorage.setItem('tbd-open', TBD_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='league-toggle'){ LG_OPEN=!LG_OPEN; try{ localStorage.setItem('league-open', LG_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
+    if(action==='league-player'){ openLeaguePlayer(el.getAttribute('data-name')); return; }
     if(action==='league-score'){ openLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k')); return; }
     if(action==='league-score-clear'){ if(confirm('이 경기 스코어를 지울까요?')) saveLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k'), null, null); return; }
     if(action==='league-tab'){ LG_TAB=el.getAttribute('data-tab')||''; stashMemoDraft(); render(); return; }
