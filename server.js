@@ -254,7 +254,8 @@ app.post('/api/sanction-rules', async (req, res) => {
 // ---- ⚽ 숲뿌리그 스코어 ----
 // 작업실 숲뿌리그 칸에서 매니저가 넣는 경기 결과. leagueScores = { '2026-12-06|이상호|마빡': [2, 1] }
 // 열쇠는 '경기 날짜|왼쪽 선수|오른쪽 선수'. a·b 를 비우면(null) 그 경기 스코어를 지운다.
-// 연장·승부차기가 있으면 세 번째 칸에 { et: true, pk: { w: 0(왼쪽)|1(오른쪽), s: [왼쪽, 오른쪽] 또는 null } } (승부차기는 동점일 때만)
+// 승부차기가 있으면 세 번째 칸에 { pk: { w: 0(왼쪽)|1(오른쪽), s: [왼쪽, 오른쪽] 또는 null } } (동점일 때만)
+// (예전 기록의 et: true 는 연장 표시 — 지금 화면은 승부차기 체크 칸만 쓴다)
 const LEAGUE_KEY_RE = /^\d{4}-\d{2}-\d{2}\|[^|]{1,20}\|[^|]{1,20}$/;
 app.post('/api/league-score', async (req, res) => {
   const { key, a, b, et, pk } = req.body || {};
@@ -267,7 +268,7 @@ app.post('/api/league-score', async (req, res) => {
     const extra = {};
     if (et) extra.et = true;
     if (pk) {
-      if (a !== b) return res.status(400).json({ error: '승부차기는 동점일 때만 넣을 수 있어요' });
+      if (a !== b) return res.status(400).json({ error: '승부차기는 스코어가 동점일 때만 넣을 수 있어요' });
       if (pk.w !== 0 && pk.w !== 1) return res.status(400).json({ error: '승부차기 승자를 골라주세요' });
       let ps = null;
       if (Array.isArray(pk.s) && pk.s.length === 2) {

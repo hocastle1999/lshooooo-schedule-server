@@ -682,12 +682,12 @@
     var pk = sc[2] && sc[2].pk;
     return pk ? (pk.w===0 ? 1 : -1) : 0;
   }
-  // "1 : 1" 옆 작은 글자: 연장 · PK 4:3
+  // "1 : 1" 옆 작은 글자: 승부차기 4:3 (예전 기록의 연장 표시도 남김)
   function lgExtra(sc){
     var x = sc && sc[2]; if(!x) return '';
     var t = [];
     if(x.et) t.push('연장');
-    if(x.pk) t.push('PK'+(x.pk.s ? ' '+x.pk.s[0]+':'+x.pk.s[1] : ''));
+    if(x.pk) t = ['승부차기'+(x.pk.s ? ' '+x.pk.s[0]+':'+x.pk.s[1] : '')];
     return t.length ? '<small class="lg-ex">'+t.join(' · ')+'</small>' : '';
   }
   // 조 순위: 승 3점 · 무 1점 → 승점, 득실차, 다득점 순 (스코어 넣은 경기만 센다)
@@ -774,11 +774,10 @@
           '<span class="colon">:</span>'+
           '<div class="field"><label>'+esc(m[1])+'</label><input type="number" name="b" min="0" max="99" inputmode="numeric" value="'+(sc?sc[1]:'')+'" required></div>'+
         '</div>'+
-        '<div class="lg-chk"><label><input type="checkbox" name="et"'+(ex.et?' checked':'')+'> 연장</label>'+
-          '<label><input type="checkbox" name="pk" data-action="league-pk-toggle"'+(ex.pk?' checked':'')+'> 승부차기</label></div>'+
-        // 승부차기: 동점일 때 승자를 누르고, 승부차기 스코어는 알면 적기
+        // 승부차기를 체크하면 승자 · 승부차기 스코어 칸이 나온다 (스코어는 동점이어야 함)
+        '<div class="lg-chk"><label><input type="checkbox" name="pk" data-action="league-pk-sync"'+(ex.pk?' checked':'')+'> 승부차기</label></div>'+
         '<div class="lg-pk"'+(ex.pk?'':' hidden')+'>'+
-          '<p class="hint" style="margin:0 0 6px;">승부차기 승자를 눌러 주세요 (스코어가 동점이어야 해요)</p>'+
+          '<p class="hint" style="margin:0 0 6px;">승부차기 승자를 눌러 주세요</p>'+
           '<div class="lg-pk-w">'+
             '<label><input type="radio" name="pkw" value="0"'+(ex.pk&&ex.pk.w===0?' checked':'')+'><span>'+esc(m[0])+' 승</span></label>'+
             '<label><input type="radio" name="pkw" value="1"'+(ex.pk&&ex.pk.w===1?' checked':'')+'><span>'+esc(m[1])+' 승</span></label>'+
@@ -792,13 +791,17 @@
       '</form>', '');
     var inp = document.querySelector('#league-score-form input[name=a]'); if(inp){ inp.focus(); inp.select(); }
   }
+  function lgPkSync(){
+    var f = document.getElementById('league-score-form'); if(!f) return;
+    f.querySelector('.lg-pk').hidden = !f.pk.checked;
+  }
   function saveLeagueScore(date, k, a, b, extra){
     var day = LEAGUE.days.filter(function(d){ return d.date===date; })[0]; if(!day || !day.matches[k]) return;
     var m = day.matches[k];
     extra = extra || {};
-    return api('POST', '/api/league-score', { key: lgKey(day, m), a: a, b: b, et: Boolean(extra.et), pk: extra.pk || null }).then(function(r){
+    return api('POST', '/api/league-score', { key: lgKey(day, m), a: a, b: b, pk: extra.pk || null }).then(function(r){
       STATE.leagueScores = r.leagueScores; closeModal();
-      toast(a===null ? 'M'+(k+1)+' 스코어를 지웠어요' : m[0]+' '+a+' : '+b+' '+m[1]+(extra.et?' (연장)':'')+(extra.pk?' · 승부차기 '+m[extra.pk.w]+' 승':'')+' 저장했어요');
+      toast(a===null ? 'M'+(k+1)+' 스코어를 지웠어요' : m[0]+' '+a+' : '+b+' '+m[1]+(extra.pk?' · 승부차기 '+m[extra.pk.w]+' 승':'')+' 저장했어요');
       stashMemoDraft(); render();
     }).catch(function(e){ toast('저장 실패: '+e.message); });
   }
@@ -1813,7 +1816,7 @@
     if(action==='notices-toggle'){ NOTICE_OPEN=!NOTICE_OPEN; try{ localStorage.setItem('noticesOpen', NOTICE_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='tbd-toggle'){ TBD_OPEN=!TBD_OPEN; try{ localStorage.setItem('tbd-open', TBD_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='league-toggle'){ LG_OPEN=!LG_OPEN; try{ localStorage.setItem('league-open', LG_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
-    if(action==='league-pk-toggle'){ var pkBox=document.querySelector('#league-score-form .lg-pk'); if(pkBox) pkBox.hidden=!el.checked; return; }
+    if(action==='league-pk-sync'){ lgPkSync(); return; }
     if(action==='league-player'){ openLeaguePlayer(el.getAttribute('data-name')); return; }
     if(action==='league-score'){ openLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k')); return; }
     if(action==='league-score-clear'){ if(confirm('이 경기 스코어를 지울까요?')) saveLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k'), null, null); return; }
@@ -1964,8 +1967,8 @@
       ev.preventDefault();
       var fdl = new FormData(lgForm), la = parseInt(fdl.get('a'), 10), lb = parseInt(fdl.get('b'), 10);
       if(isNaN(la) || isNaN(lb)){ toast('두 스코어를 다 넣어주세요'); return; }
-      var lex = { et: Boolean(fdl.get('et')) };
-      if(fdl.get('pk')){
+      var lex = {};
+      if(fdl.get('pk')){ // 승부차기
         if(la!==lb){ toast('승부차기는 스코어가 동점일 때만 넣을 수 있어요'); return; }
         var pa = parseInt(fdl.get('pka'), 10), pb = parseInt(fdl.get('pkb'), 10), pw = fdl.get('pkw');
         var hasS = !isNaN(pa) && !isNaN(pb);
