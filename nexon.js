@@ -60,8 +60,12 @@ async function loadMeta() {
   return meta.loading;
 }
 
-// 넥슨 시각 "2026-12-04T00:16:21" → "2026.12.04 00:16"
-const timeText = (s) => String(s || '').slice(0, 16).replace(/-/g, '.').replace('T', ' ');
+// 넥슨 시각은 UTC ("2026-12-03T15:16:21") → 한국 시간 "2026.12.04 00:16"
+function timeText(s) {
+  const t = Date.parse(String(s || '').replace(/Z?$/, 'Z'));
+  if (isNaN(t)) return '';
+  return new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 16).replace(/-/g, '.').replace('T', ' ');
+}
 
 function squadOf(info, m) {
   return (info.player || [])

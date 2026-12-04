@@ -713,7 +713,7 @@
       '<div class="lg-pf-stats">'+
         stat('공식 등급'+src('asdfc.kr'), g ? (g.imageUrl?'<img src="'+esc(g.imageUrl)+'" alt="">':'')+esc(g.name) : '확인 안 됨', g && g.at ? esc(g.at)+' 기준' : '')+
         stat('넥슨 순위'+src('asdfc.kr'), d.nexonRank ? d.nexonRank.toLocaleString()+'위' : '—', d.nexonScore!=null ? d.nexonScore.toLocaleString(undefined,{maximumFractionDigits:0})+'점' : '')+
-        stat('역대 최고 등급'+src(nx && nx.bestGrade ? '넥슨' : 'asdfc.kr'), bg ? (bg.imageUrl?'<img src="'+esc(bg.imageUrl)+'" alt="">':'')+esc(bg.name) : '—', nx && nx.bestGrade && nx.bestGrade.at ? esc(nx.bestGrade.at)+' 달성' : '')+
+        stat((nx && nx.bestGrade ? '이번 시즌 최고 등급' : '역대 최고 등급')+src(nx && nx.bestGrade ? '넥슨' : 'asdfc.kr'), bg ? (bg.imageUrl?'<img src="'+esc(bg.imageUrl)+'" alt="">':'')+esc(bg.name) : '—', nx && nx.bestGrade && nx.bestGrade.at ? esc(nx.bestGrade.at)+' 달성' : '')+
         stat('공식경기 전적'+src('asdfc.kr'), sm ? sm.win+'승 '+sm.draw+'무 '+sm.loss+'패' : '—', d.official.total ? '확인된 '+d.official.total+'경기' : '')+
         (d.elo ? stat('맞대결 랭킹 (SSR)'+src('asdfc.kr'), esc(d.elo.rating), d.elo.rank+'위 · 스트리머끼리') : '')+
       '</div>';
