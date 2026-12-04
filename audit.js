@@ -82,6 +82,10 @@ async function describe(req) {
   if (m === 'POST' && p === '/api/sanction-rules') return ['제재 기준 수정', '', true];
   if (m === 'POST' && p === '/api/patch-notes') return ['패치 노트 수정', '', true];
   if (m === 'POST' && p === '/api/refresh') return ['공지 새로고침', '', true];
+  if (m === 'POST' && p === '/api/league-score') {
+    const k = String(b.key || '').split('|');
+    return ['숲뿌리그 스코어', b.a === null && b.b === null ? `${k[0]} ${short(k[1], 20)} VS ${short(k[2], 20)} 지움` : `${k[0]} ${short(k[1], 20)} ${b.a} : ${b.b} ${short(k[2], 20)}`];
+  }
   if (m === 'POST' && p === '/api/gggl') return ['대진표 대회 바꾸기', short(b.url, 80)];
   if (m === 'POST' && p === '/api/gggl/refresh') return ['대진표 새로고침', '', true];
   if (m === 'POST' && p === '/api/roulette/start') return ['후원 룰렛 수집 시작', short(b.streamer)];

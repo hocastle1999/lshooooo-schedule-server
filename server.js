@@ -85,7 +85,8 @@ app.get('/api/state', async (req, res) => {
   // (20초마다 이 API를 부르기 때문에 파일 내용을 같이 보내면 안 됩니다).
   const patchNotes = await getState('patchNotes', { text: DEFAULT_PATCH_NOTES, updatedAt: 0 });
   const tournament = await getState(gggl.KEY, null);
-  res.json({ events, notices, unscheduled, memos, meta, files, sanctionRules, patchNotes, tournament, managers: watch.managers() });
+  const leagueScores = await getState('leagueScores', {});
+  res.json({ events, notices, unscheduled, memos, meta, files, sanctionRules, patchNotes, tournament, leagueScores, managers: watch.managers() });
 });
 
 // ---- 메모장 (여러 페이지) ----
@@ -246,6 +247,24 @@ app.post('/api/sanction-rules', async (req, res) => {
   const rules = { text, updatedAt: Date.now() };
   await setState('sanctionRules', rules);
   res.json({ ok: true, sanctionRules: rules });
+});
+
+// ---- ⚽ 숲뿌리그 스코어 ----
+// 작업실 숲뿌리그 칸에서 매니저가 넣는 경기 결과. leagueScores = { '2026-12-06|이상호|마빡': [2, 1] }
+// 열쇠는 '경기 날짜|왼쪽 선수|오른쪽 선수'. a·b 를 비우면(null) 그 경기 스코어를 지운다.
+const LEAGUE_KEY_RE = /^\d{4}-\d{2}-\d{2}\|[^|]{1,20}\|[^|]{1,20}$/;
+app.post('/api/league-score', async (req, res) => {
+  const { key, a, b } = req.body || {};
+  if (typeof key !== 'string' || !LEAGUE_KEY_RE.test(key)) return res.status(400).json({ error: '경기를 찾지 못했어요' });
+  const scores = (await getState('leagueScores', {})) || {};
+  if (a === null && b === null) delete scores[key];
+  else {
+    const ok = (n) => Number.isInteger(n) && n >= 0 && n <= 99;
+    if (!ok(a) || !ok(b)) return res.status(400).json({ error: '스코어는 0~99 숫자로 넣어주세요' });
+    scores[key] = [a, b];
+  }
+  await setState('leagueScores', scores);
+  res.json({ ok: true, leagueScores: scores });
 });
 
 function cleanTitle(t) { return String(t == null ? '' : t).trim().slice(0, 20); }
