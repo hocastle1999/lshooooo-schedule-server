@@ -720,7 +720,8 @@
     var stat = function(k, v, sub){ return '<div class="lg-pf-stat"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(sub?'<div class="s">'+sub+'</div>':'')+'</div>'; };
     var html =
       '<div class="lg-pf-top"><img class="av" src="'+av+'" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">'+
-        '<div><h3>'+esc(name)+(group?' <span class="grp" style="font-size:11px;font-weight:800;border:1px solid var(--border);border-radius:5px;padding:0 5px;color:var(--text-dim);vertical-align:2px;">'+esc(group)+'조</span>':'')+'</h3>'+
+        '<div><h3>'+esc(name)+(group?' <span class="grp" style="font-size:11px;font-weight:800;border:1px solid var(--border);border-radius:5px;padding:0 5px;color:var(--text-dim);vertical-align:2px;">'+esc(group)+'조</span>':'')+
+          '<button type="button" class="help-btn" data-action="league-src" aria-label="데이터 출처 보기" title="데이터 출처 보기">!</button></h3>'+
         '<p>'+(d.nickname?'FC 닉네임 <b>'+esc(d.nickname)+'</b>':'')+(d.controller?' · '+esc(d.controller):'')+
           (d.channelUrl?' · <a href="'+esc(d.channelUrl)+'" target="_blank" rel="noopener" style="color:var(--accent)">SOOP 채널 ↗</a>':'')+'</p></div></div>'+
       '<div class="lg-pf-stats">'+
@@ -739,10 +740,13 @@
       (of.items.length ? '<div class="lg-of">'+of.items.map(function(m){
         return '<div><span class="t">'+esc(m.at.slice(5))+'</span>'+lgWL(m.result)+'<span class="scr">'+esc(m.score)+(m.shootOut?' <span class="t">(승부차기'+(m.shootOut.length===2?' '+m.shootOut[0]+':'+m.shootOut[1]:'')+')</span>':'')+(m.forfeit?' <span class="t">(몰수)</span>':'')+'</span><span class="op">vs '+esc(m.opponent||'?')+'</span></div>';
       }).join('')+'</div>' : '<p class="hint">최근 공식경기 기록이 없어요.</p>');
-    html += '<p class="hint" style="margin-top:10px;">'+(nx ? '선발 · 최근 공식경기 · 역대 최고 등급: Data based on NEXON Open API (매시 정각에 두 시간 전 경기까지 올라와요). 나머지: FC CREATOR RANK(asdfc.kr). ' : 'FC CREATOR RANK(asdfc.kr) 기록이에요. ')+
-      '선발은 가장 최근 경기에서 확인한 11명이라 지금 스쿼드와 다를 수 있어요.'+
-      (d.nexon && d.nexon.error ? ' (넥슨 API: '+esc(d.nexon.error)+' → asdfc.kr 기록으로 보여줘요)' : '')+
-      (d.stale?' (asdfc.kr 연결이 안 돼서 전에 받은 내용을 보여줘요)':'')+'</p>';
+    // 출처 · 기준 안내는 이름 옆 ! 를 눌러야 보인다. 넥슨 실패 · 예전 내용 알림은 늘 보이게
+    html += '<p class="hint lg-src-note" style="margin-top:10px;" hidden>'+(nx ? '선발 · 최근 공식경기 · 역대 최고 등급: Data based on NEXON Open API (매시 정각에 두 시간 전 경기까지 올라와요). 나머지: FC CREATOR RANK(asdfc.kr). ' : 'FC CREATOR RANK(asdfc.kr) 기록이에요. ')+
+      '선발은 가장 최근 경기에서 확인한 11명이라 지금 스쿼드와 다를 수 있어요.</p>';
+    if((d.nexon && d.nexon.error) || d.stale)
+      html += '<p class="hint" style="margin-top:6px;">'+
+        (d.nexon && d.nexon.error ? '넥슨 API: '+esc(d.nexon.error)+' → asdfc.kr 기록으로 보여줘요. ' : '')+
+        (d.stale?'asdfc.kr 연결이 안 돼서 전에 받은 내용을 보여줘요.':'')+'</p>';
     showModal(shell(html), '');
     document.querySelector('#modal-slot .modal').classList.add('wide');
   }
@@ -1831,6 +1835,7 @@
     if(action==='notes-more'){ var nm=document.getElementById('notes-more'); if(nm){ nm.hidden=!nm.hidden; el.textContent = nm.hidden ? el.getAttribute('data-label') : '이전 패치 노트 접기 ▴'; } return; }
     if(action==='edit-notes'){ openNotesModal(true); return; }
     if(action==='edit-rules'){ openRulesModal(true); return; }
+    if(action==='league-src'){ var srcNote=document.querySelector('#modal-slot .lg-src-note'); if(srcNote){ srcNote.hidden=!srcNote.hidden; el.classList.toggle('on', !srcNote.hidden); } return; }
     if(action==='toggle-help'){ var hk=el.getAttribute('data-key'); helpOpen[hk]=!helpOpen[hk]; stashMemoDraft(); render(); return; }
     if(action==='memo-move'){ moveMemo(el.getAttribute('data-id'), Number(el.getAttribute('data-dir'))); return; }
     if(action==='memo-delete'){ deleteMemoPage(el.getAttribute('data-id')); return; }
