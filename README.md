@@ -16,6 +16,7 @@ SOOP 스트리머 **이상호(lshooooo)** 방송 매니저들이 같이 쓰는 �
 | 방송 일정 달력 | 날짜를 눌러 일정 추가·수정·삭제. 일정 메모는 제목 아래에 표시. 일요일 빨강, 토요일 파랑. **여러 날 일정**: 일정 창의 '끝나는 날'로 기간을 정하면(최대 62일) 칸마다 주황 띠로 이어서 표시, 기간 중 어느 날에서든 수정·삭제. **일정 색**: 일정 창에서 기본(초록, 여러 날 일정은 주황)·빨강·파랑 중 고르기. **폰**에서는 칸에 일정 점(● 일정 색대로), 달력 아래에 그 달 일정 목록(여러 날 일정은 시작하는 날에 기간과 함께), 달력 접기 |
 | 날짜 미정 일정 | 날짜가 안 정해진 일정을 적어 두고 📅 버튼으로 달력에 배정 |
 | 🏆 대회 대진표 | SOOP e스포츠(GGGL) 대회 대진표. 단계(예선·본선)·조 선택, 승자/패자 라운드, 점수·승패. 경기를 누르면 **대진 상세**(두 팀 팀원·포지션·팀장). 대진 상세를 띄운 채로 메모장을 쓸 수 있음(대진 창은 메모장 옆으로 비킴). 카드 접기, '대회 바꾸기'로 다른 대회 주소 붙여넣기 |
+| ⚽ 숲뿌리그 2-3 TIER | 조별예선(12/6~12/9) 칸. **일차별 탭**(처음엔 오늘·다음 경기일)에 매치업, 이상호 경기는 초록. 경기 칸(VS · 스코어)을 누르면 **스코어 입력**(매니저 모두가 같이 봄) → 이름 옆 승·패·무. **조 편성** 탭(선수·팀), **순위** 탭(조마다 경기·승·무·패·득실·승점, 승 3 · 무 1 · 패 0 → 승점, 득실차, 다득점 순). **선수 이름**을 누르면 FC온라인 정보 창: 공식 등급 · 넥슨 순위 · 맞대결 랭킹(SSR) · 공식경기 전적은 asdfc.kr, 선발 11명 · 최근 공식경기 10판 · 이번 시즌 최고 등급은 넥슨 Open API(열쇠 없거나 실패하면 asdfc.kr). 출처 안내는 이름 옆 **!**. 카드 접기 |
 | 메모장 | 페이지(탭)별 메모, 자동 저장, 탭 순서 변경. PC 는 오른쪽 칸(원래 자리) 또는 **⧉ 띄워 보기**로 오른쪽에 겹쳐 보기 창 (↙ 원래 자리로). 겹쳐 보기 창은 **⤡ 위치·크기**로 조절을 켜고 끄며, 켜면 위쪽 띠를 끌어 옮기고 ◢ 모서리로 크기 조절, '기본 위치로'(위치·크기는 브라우저마다 기억). 20초 동기화 때도 스크롤·커서 위치를 유지하고, 입력 중이면 다시 그리지 않음. 폰은 화면 안에서 접기/펼치기 |
 | 🔤 글자 변환 | 메모장 제목 옆. 꾸민 글자 30가지로 바꿔 복사, ☆ 즐겨찾기. 창 제목 옆에 '🔗 유니코드 변환' 외부 사이트 링크 |
 | 첨부 파일 | 파일 1개당 5MB까지 올려 두고 같이 내려받기 |
@@ -107,7 +108,9 @@ SOOP 방송 화면에 붙는 Tampermonkey 스크립트 두 가지. 매니저마�
 | 공지 목록 | SOOP 방송국 게시판 크롤링 (Playwright) | 2시간마다 + ⟳ |
 | 공지 전체 본문 · 올린 시각 · 게시물 주소 | 방송국 게시판 공개 API (`api-channel.sooplive.com`) | 공지 가져올 때 같이 |
 | 대회 대진표 · 대진 상세 | SOOP e스포츠 공개 API (`ggglapi.sooplive.com`) | 경기일 [첫 경기 10분 전 ~ 마지막 경기 3시간 뒤]에만 5분마다 + ⟳. 대진 상세는 누를 때 (10분 캐시) |
-| 일정·메모·제재 기준·패치 노트 등 | 매니저가 직접 입력 | — |
+| 숲뿌리그 선수 정보 (등급 · 넥슨 순위 · SSR · 전적) | FC CREATOR RANK 공개 API (`asdfc.kr/api/streamers/{아이디}`, `asdfc.js`) | 이름을 누를 때만, 30분 캐시 (매니저 모두 같이 씀) |
+| 숲뿌리그 선발 11명 · 최근 공식경기 · 최고 등급 | 넥슨 Open API (`nexon.js`, `NEXON_API_KEY`). 요청 사이 250ms, 메타데이터는 하루 한 번. 넥슨은 매시 정각에 약 2시간 전 경기까지 제공 | asdfc.kr 과 같이 받아 30분 캐시 |
+| 일정·메모·제재 기준·패치 노트·숲뿌리그 스코어 등 | 매니저가 직접 입력 | — |
 
 **트래키파이**: 약관(무단 수집·복제, 과도한 자동 요청 금지)에 맞춰 트래키파이에서 데이터를 가져오는 기능은 모두 껐습니다 (`watch.js`의 `TRACKIFY_OFF`). 예전에 저장한 트래키파이 데이터(`sanctions`, `channelCounts`, `userSummaries`, `broadcasts`)와 끝난 롤 월즈 데이터(`worlds`)는 서버가 켜질 때 지웁니다.
 
@@ -190,10 +193,12 @@ public/
 | `GET /api/chat/user?id` · `GET /api/chat/info` | 💬 시청자별 최근 채팅 · ! 채팅 기록 안내 |
 | `GET /api/push/key` · `POST /api/push/subscribe·unsubscribe·me·test` | 🔔 방송 알림 구독 |
 | `POST /api/gggl` · `POST /api/gggl/refresh` · `GET /api/gggl/versus?a&b` | 대진표 대회 바꾸기 · 새로고침 · 대진 상세 |
+| `POST /api/league-score` | 숲뿌리그 스코어 저장·지우기 (`{key, a, b}`, key 는 경기 날짜·왼쪽·오른쪽 선수, a·b 가 null 이면 지움) |
+| `GET /api/asdfc/:slug` | 숲뿌리그 선수 정보 (asdfc.kr + 넥슨 Open API, 30분 캐시) |
 
 ### 저장소 키 (Upstash)
 
-`events`, `unscheduled`, `memos`, `files`·`file_<id>`, `notices`, `meta`, `sanctionRules`, `patchNotes`·`patchNotesAdded`·`patchNotesAddedLines`, `roulette`(전자비서 포함), `roulette_log`, `watchlist`, `watchAlerts`, `bannedWords`, `chatLog`, `auditLog`, `backups`·`backup:<id>`, `pushSubs`, `pushLast`, `vapidKeys`, `gggl`
+`events`, `unscheduled`, `memos`, `files`·`file_<id>`, `notices`, `meta`, `sanctionRules`, `patchNotes`·`patchNotesAdded`·`patchNotesAddedLines`, `roulette`(전자비서 포함), `roulette_log`, `watchlist`, `watchAlerts`, `bannedWords`, `chatLog`, `auditLog`, `backups`·`backup:<id>`, `pushSubs`, `pushLast`, `vapidKeys`, `gggl`, `leagueScores`
 
 ---
 
