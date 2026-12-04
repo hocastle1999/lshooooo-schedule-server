@@ -349,6 +349,13 @@
   .lg-sq .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;}
   .lg-sq .se{flex:none;font-size:10.5px;color:var(--text-dim);}
   .lg-sq .gr{flex:none;font-size:11px;font-weight:800;color:var(--accent);}
+  .modal.wide.lg-wide{max-width:880px;}
+  .lg-2col{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:0 18px;}
+  .lg-of.h2h div{grid-template-columns:auto auto auto minmax(0,1fr) auto;}
+  .lg-of .kd{font-size:9.5px;font-weight:700;color:var(--text-dim);border:1px solid var(--border);border-radius:4px;padding:0 3px;margin-left:4px;vertical-align:1px;}
+  .lg-of .el{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;}
+  .lg-of .el.up{color:var(--accent);}
+  .lg-of .el.dn{color:var(--danger);}
   .lg-of{display:flex;flex-direction:column;gap:4px;}
   .lg-of div{display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:8px;align-items:center;font-size:12.5px;border-bottom:1px solid var(--border);padding:4px 2px;}
   .lg-of .t{font-size:11px;color:var(--text-dim);}
@@ -697,16 +704,16 @@
     var group = lgGroupOf(name);
     var shell = function(body){
       return '<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button><div class="lg-pf">'+body+'</div>'+
-        '<div class="modal-actions"><a class="btn" href="https://asdfc.kr/?s='+encodeURIComponent(slug)+'&m=overview" target="_blank" rel="noopener" style="text-decoration:none;">asdfc.kr 에서 보기 ↗</a><button type="button" class="btn" data-action="close-modal">닫기</button></div>';
+        '<div class="modal-actions"><span></span><button type="button" class="btn" data-action="close-modal">닫기</button></div>';
     };
     showModal(shell('<h3 style="margin:0">'+esc(name)+'</h3><p class="hint">스쿼드 · 공식경기 불러오는 중…</p>'), '');
-    document.querySelector('#modal-slot .modal').classList.add('wide');
+    document.querySelector('#modal-slot .modal').classList.add('wide', 'lg-wide');
     var d;
     try { d = await api('GET', '/api/asdfc/'+encodeURIComponent(slug)); }
     catch(e){
       if(!document.querySelector('#modal-slot .lg-pf')) return;
       showModal(shell('<h3 style="margin:0">'+esc(name)+'</h3><p class="hint" style="color:var(--danger)">'+esc(e.message)+'</p>'), '');
-      document.querySelector('#modal-slot .modal').classList.add('wide');
+      document.querySelector('#modal-slot .modal').classList.add('wide', 'lg-wide');
       return;
     }
     if(!document.querySelector('#modal-slot .lg-pf')) return; // 그새 창을 닫음
@@ -723,7 +730,8 @@
         '<div><h3>'+esc(name)+(group?' <span class="grp" style="font-size:11px;font-weight:800;border:1px solid var(--border);border-radius:5px;padding:0 5px;color:var(--text-dim);vertical-align:2px;">'+esc(group)+'조</span>':'')+
           '<button type="button" class="help-btn" data-action="league-src" aria-label="데이터 출처 보기" title="데이터 출처 보기">!</button></h3>'+
         '<p>'+(d.nickname?'FC 닉네임 <b>'+esc(d.nickname)+'</b>':'')+(d.controller?' · '+esc(d.controller):'')+
-          (d.channelUrl?' · <a href="'+esc(d.channelUrl)+'" target="_blank" rel="noopener" style="color:var(--accent)">SOOP 채널 ↗</a>':'')+'</p></div></div>'+
+          (d.channelUrl?' · <a href="'+esc(d.channelUrl)+'" target="_blank" rel="noopener" style="color:var(--accent)">SOOP 채널 ↗</a>':'')+
+          ' · <a href="https://asdfc.kr/?s='+encodeURIComponent(slug)+'&m=overview" target="_blank" rel="noopener" style="color:var(--accent)">asdfc.kr 에서 보기 ↗</a></p></div></div>'+
       '<div class="lg-pf-stats">'+
         stat('공식 등급'+src('asdfc.kr'), g ? (g.imageUrl?'<img src="'+esc(g.imageUrl)+'" alt="">':'')+esc(g.name) : '확인 안 됨', g && g.at ? esc(g.at)+' 기준' : '')+
         stat('넥슨 순위'+src('asdfc.kr'), d.nexonRank ? d.nexonRank.toLocaleString()+'위' : '—', d.nexonScore!=null ? d.nexonScore.toLocaleString(undefined,{maximumFractionDigits:0})+'점' : '')+
@@ -736,10 +744,21 @@
       (st.length ? '<div class="lg-sq">'+st.map(function(p){
         return '<div><span class="pos '+lgPosCls(p.position)+'">'+esc(p.position)+'</span><span class="nm">'+esc(p.name)+'</span><span class="se">'+esc(p.season)+'</span>'+(p.grade?'<span class="gr">+'+p.grade+'</span>':'')+'</div>';
       }).join('')+'</div>' : '<p class="hint">확인된 스쿼드가 없어요.</p>');
+    html += '<div class="lg-2col"><div>';
     html += '<h4>📋 최근 공식경기'+src(ofSrc)+' <small>최근 '+of.items.length+'경기</small></h4>'+
       (of.items.length ? '<div class="lg-of">'+of.items.map(function(m){
         return '<div><span class="t">'+esc(m.at.slice(5))+'</span>'+lgWL(m.result)+'<span class="scr">'+esc(m.score)+(m.shootOut?' <span class="t">(승부차기'+(m.shootOut.length===2?' '+m.shootOut[0]+':'+m.shootOut[1]:'')+')</span>':'')+(m.forfeit?' <span class="t">(몰수)</span>':'')+'</span><span class="op">vs '+esc(m.opponent||'?')+'</span></div>';
       }).join('')+'</div>' : '<p class="hint">최근 공식경기 기록이 없어요.</p>');
+    // 스트리머 맞대결: 등록 스트리머 · 프로끼리 붙은 공식 · 클래식 1:1 (asdfc.kr). SSR 변화는 스트리머끼리만
+    var hh = d.h2h || { items: [] }, hs = hh.summary;
+    html += '</div><div><h4>⚔️ 스트리머 맞대결'+src('asdfc.kr')+' <small>'+(hs ? hs.win+'승 '+hs.draw+'무 '+hs.loss+'패 · '+hh.total+'경기' : '')+'</small></h4>'+
+      (hh.items.length ? '<div class="lg-of h2h">'+hh.items.map(function(m){
+        var el = m.elo==null ? '<span class="el t" title="SSR 계산에서 빠지는 경기 (프로 · 1티어 상대 등)">—</span>' :
+          '<span class="el '+(m.elo>0?'up':(m.elo<0?'dn':''))+'" title="이 경기로 바뀐 SSR">'+(m.elo>0?'+':'')+m.elo.toFixed(1)+'</span>';
+        return '<div><span class="t">'+esc(m.at.slice(5))+'</span>'+lgWL(m.result)+'<span class="scr">'+esc(m.score)+(m.shootOut?' <span class="t">(승부차기'+(m.shootOut.length===2?' '+m.shootOut[0]+':'+m.shootOut[1]:'')+')</span>':'')+(m.forfeit?' <span class="t">(몰수)</span>':'')+'</span>'+
+          '<span class="op">vs '+esc(m.opponent||'?')+(m.oppTag?'<span class="kd">'+esc(m.oppTag)+'</span>':'')+(m.kind?'<span class="kd">'+esc(m.kind)+'</span>':'')+'</span>'+el+'</div>';
+      }).join('')+'</div>' : '<p class="hint">'+(d.h2h ? '확인된 스트리머 맞대결이 없어요.' : '잠시 뒤 다시 열면 보여요.')+'</p>')+
+      '</div></div>';
     // 출처 · 기준 안내는 이름 옆 ! 를 눌러야 보인다. 넥슨 실패 · 예전 내용 알림은 늘 보이게
     html += '<p class="hint lg-src-note" style="margin-top:10px;" hidden>'+(nx ? '선발 · 최근 공식경기 · 역대 최고 등급: Data based on NEXON Open API (매시 정각에 두 시간 전 경기까지 올라와요). 나머지: FC CREATOR RANK(asdfc.kr). ' : 'FC CREATOR RANK(asdfc.kr) 기록이에요. ')+
       '선발은 가장 최근 경기에서 확인한 11명이라 지금 스쿼드와 다를 수 있어요.</p>';
@@ -748,7 +767,7 @@
         (d.nexon && d.nexon.error ? '넥슨 API: '+esc(d.nexon.error)+' → asdfc.kr 기록으로 보여줘요. ' : '')+
         (d.stale?'asdfc.kr 연결이 안 돼서 전에 받은 내용을 보여줘요.':'')+'</p>';
     showModal(shell(html), '');
-    document.querySelector('#modal-slot .modal').classList.add('wide');
+    document.querySelector('#modal-slot .modal').classList.add('wide', 'lg-wide');
   }
   function openLeagueScore(date, k){
     var day = LEAGUE.days.filter(function(d){ return d.date===date; })[0]; if(!day) return;

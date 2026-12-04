@@ -2,7 +2,7 @@
 //
 // asdfc.kr 스트리머 창이 쓰는 공개 API(/api/streamers/{아이디})를 그대로 부른다.
 // 매니저가 이름을 눌렀을 때만 한 번 받고 30분 동안 기억한다 (매니저 모두 같이 씀) (같은 사람을 여러 번 눌러도 다시 묻지 않음).
-// 창에 필요한 것(공식 등급 · 넥슨 순위 · 최근 공식경기 · 선발 11명)만 골라 보낸다.
+// 창에 필요한 것(공식 등급 · 넥슨 순위 · 최근 공식경기 · 스트리머 맞대결 · 선발 11명)만 골라 보낸다.
 // NEXON_API_KEY 가 있으면 선발 · 최근 공식경기 · 역대 최고 등급은 넥슨 Open API(nexon.js)에서 받아 data.nexon 에 같이 넣는다.
 
 const nexon = require('./nexon');
@@ -19,6 +19,7 @@ function pickGrade(g) {
 function slim(j, slug) {
   const off = j.official || {};
   const sq = j.squad || {};
+  const h2h = j.h2h || {};
   return {
     slug,
     name: j.displayName || slug,
@@ -41,6 +42,22 @@ function slim(j, slug) {
         shootOut: m.shootOut || null,
         forfeit: Boolean(m.forfeit),
         opponent: m.opponent ? m.opponent.name || '' : '',
+      })),
+    },
+    // 등록 스트리머 · 프로끼리 붙은 공식 · 클래식 1:1 (SSR 은 스트리머끼리만, 프로 · 1티어 상대는 SSR 제외)
+    h2h: {
+      summary: h2h.summary || null,
+      total: h2h.total || 0,
+      items: (h2h.items || []).slice(0, 10).map((m) => ({
+        at: m.playedAtText || '',
+        kind: m.matchType === 'classic' ? '클래식' : m.matchType === 'official' ? '공식' : '',
+        result: m.result || '',
+        score: m.score || '',
+        shootOut: m.shootOut || null,
+        forfeit: Boolean(m.forfeit),
+        opponent: m.opponent ? m.opponent.name || '' : '',
+        oppTag: m.opponent && m.opponent.category === 'pro' ? 'PRO' : m.opponent && m.opponent.category === 'tier1' ? '1티어' : '',
+        elo: typeof m.eloDelta === 'number' ? m.eloDelta : null,
       })),
     },
     squad: {
