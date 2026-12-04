@@ -254,16 +254,30 @@ app.post('/api/sanction-rules', async (req, res) => {
 // ---- ⚽ 숲뿌리그 스코어 ----
 // 작업실 숲뿌리그 칸에서 매니저가 넣는 경기 결과. leagueScores = { '2026-12-06|이상호|마빡': [2, 1] }
 // 열쇠는 '경기 날짜|왼쪽 선수|오른쪽 선수'. a·b 를 비우면(null) 그 경기 스코어를 지운다.
+// 연장·승부차기가 있으면 세 번째 칸에 { et: true, pk: { w: 0(왼쪽)|1(오른쪽), s: [왼쪽, 오른쪽] 또는 null } } (승부차기는 동점일 때만)
 const LEAGUE_KEY_RE = /^\d{4}-\d{2}-\d{2}\|[^|]{1,20}\|[^|]{1,20}$/;
 app.post('/api/league-score', async (req, res) => {
-  const { key, a, b } = req.body || {};
+  const { key, a, b, et, pk } = req.body || {};
   if (typeof key !== 'string' || !LEAGUE_KEY_RE.test(key)) return res.status(400).json({ error: '경기를 찾지 못했어요' });
   const scores = (await getState('leagueScores', {})) || {};
   if (a === null && b === null) delete scores[key];
   else {
     const ok = (n) => Number.isInteger(n) && n >= 0 && n <= 99;
     if (!ok(a) || !ok(b)) return res.status(400).json({ error: '스코어는 0~99 숫자로 넣어주세요' });
-    scores[key] = [a, b];
+    const extra = {};
+    if (et) extra.et = true;
+    if (pk) {
+      if (a !== b) return res.status(400).json({ error: '승부차기는 동점일 때만 넣을 수 있어요' });
+      if (pk.w !== 0 && pk.w !== 1) return res.status(400).json({ error: '승부차기 승자를 골라주세요' });
+      let ps = null;
+      if (Array.isArray(pk.s) && pk.s.length === 2) {
+        if (!ok(pk.s[0]) || !ok(pk.s[1])) return res.status(400).json({ error: '승부차기 스코어는 0~99 숫자로 넣어주세요' });
+        if ((pk.s[0] > pk.s[1] ? 0 : 1) !== pk.w || pk.s[0] === pk.s[1]) return res.status(400).json({ error: '승부차기 스코어와 승자가 맞지 않아요' });
+        ps = [pk.s[0], pk.s[1]];
+      }
+      extra.pk = { w: pk.w, s: ps };
+    }
+    scores[key] = Object.keys(extra).length ? [a, b, extra] : [a, b];
   }
   await setState('leagueScores', scores);
   res.json({ ok: true, leagueScores: scores });

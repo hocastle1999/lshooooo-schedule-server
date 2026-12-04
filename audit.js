@@ -84,7 +84,7 @@ async function describe(req) {
   if (m === 'POST' && p === '/api/refresh') return ['공지 새로고침', '', true];
   if (m === 'POST' && p === '/api/league-score') {
     const k = String(b.key || '').split('|');
-    return ['숲뿌리그 스코어', b.a === null && b.b === null ? `${k[0]} ${short(k[1], 20)} VS ${short(k[2], 20)} 지움` : `${k[0]} ${short(k[1], 20)} ${b.a} : ${b.b} ${short(k[2], 20)}`];
+    return ['숲뿌리그 스코어', b.a === null && b.b === null ? `${k[0]} ${short(k[1], 20)} VS ${short(k[2], 20)} 지움` : `${k[0]} ${short(k[1], 20)} ${b.a} : ${b.b} ${short(k[2], 20)}${b.et ? ' (연장)' : ''}${b.pk ? ' 승부차기 ' + (b.pk.w === 0 ? short(k[1], 20) : short(k[2], 20)) + ' 승' + (b.pk.s ? ' ' + b.pk.s[0] + ':' + b.pk.s[1] : '') : ''}`];
   }
   if (m === 'POST' && p === '/api/gggl') return ['대진표 대회 바꾸기', short(b.url, 80)];
   if (m === 'POST' && p === '/api/gggl/refresh') return ['대진표 새로고침', '', true];

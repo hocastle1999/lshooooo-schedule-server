@@ -356,6 +356,19 @@
   .lg-of .scr{font-weight:800;}
   .lg-score-form{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;margin:8px 0 4px;}
   .lg-score-form .field input{font-size:22px;font-weight:800;text-align:center;}
+  .lg-chk{display:flex;gap:16px;margin:6px 0 4px;font-size:13.5px;}
+  .lg-chk label{display:flex;align-items:center;gap:6px;cursor:pointer;}
+  .lg-pk{border:1px solid var(--border);background:var(--surface-2);border-radius:10px;padding:10px;margin:6px 0 4px;}
+  .lg-pk-w{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .lg-pk-w label{cursor:pointer;}
+  .lg-pk-w input{position:absolute;opacity:0;pointer-events:none;}
+  .lg-pk-w span{display:block;text-align:center;font-weight:800;border:1px solid var(--border);background:var(--surface);border-radius:9px;padding:9px 6px;}
+  .lg-pk-w input:checked + span{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);}
+  .lg-pk-w input:focus-visible + span{outline:2px solid var(--accent);outline-offset:1px;}
+  .lg-pk-s{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--text-dim);}
+  .lg-pk-s span{flex:1;}
+  .lg-pk-s input{width:56px;font:inherit;font-size:15px;font-weight:800;text-align:center;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:5px;color:var(--text);}
+  .lg-m .sc .lg-ex{display:block;font-size:9.5px;font-weight:700;color:var(--text-dim);text-align:center;line-height:1.1;}
   .lg-score-form .colon{font-size:22px;font-weight:900;padding-bottom:8px;}
   @media (max-width:460px){ .lg-groups{grid-template-columns:repeat(2,minmax(0,1fr));} .lg-ms{grid-template-columns:1fr;} }
   /* 🏆 대회 대진표 */
@@ -661,7 +674,22 @@
   }
   // 경기 스코어 (매니저 모두가 같이 씀, 서버 leagueScores). 열쇠 = '날짜|왼쪽|오른쪽'
   function lgKey(day, m){ return day.date+'|'+m[0]+'|'+m[1]; }
-  function lgScore(day, m){ var x=(STATE.leagueScores||{})[lgKey(day, m)]; return x && x.length===2 ? x : null; }
+  function lgScore(day, m){ var x=(STATE.leagueScores||{})[lgKey(day, m)]; return x && x.length>=2 ? x : null; }
+  // 승자: 1 = 왼쪽, -1 = 오른쪽, 0 = 무승부. 동점이면 승부차기 승자로.
+  function lgWinner(sc){
+    if(!sc) return 0;
+    if(sc[0]!==sc[1]) return sc[0]>sc[1] ? 1 : -1;
+    var pk = sc[2] && sc[2].pk;
+    return pk ? (pk.w===0 ? 1 : -1) : 0;
+  }
+  // "1 : 1" 옆 작은 글자: 연장 · PK 4:3
+  function lgExtra(sc){
+    var x = sc && sc[2]; if(!x) return '';
+    var t = [];
+    if(x.et) t.push('연장');
+    if(x.pk) t.push('PK'+(x.pk.s ? ' '+x.pk.s[0]+':'+x.pk.s[1] : ''));
+    return t.length ? '<small class="lg-ex">'+t.join(' · ')+'</small>' : '';
+  }
   // 조 순위: 승 3점 · 무 1점 → 승점, 득실차, 다득점 순 (스코어 넣은 경기만 센다)
   function lgTable(g){
     var rec = {};
@@ -670,7 +698,8 @@
       var sc = lgScore(day, m), A = rec[m[0]], B = rec[m[1]];
       if(!sc || !A || !B) return;
       A.n++; B.n++; A.gf+=sc[0]; A.ga+=sc[1]; B.gf+=sc[1]; B.ga+=sc[0];
-      if(sc[0]>sc[1]){ A.w++; B.l++; } else if(sc[0]<sc[1]){ B.w++; A.l++; } else { A.d++; B.d++; }
+      var wn = lgWinner(sc); // 승부차기로 이기면 승 (득실은 정규·연장 스코어로)
+      if(wn>0){ A.w++; B.l++; } else if(wn<0){ B.w++; A.l++; } else { A.d++; B.d++; }
     }); });
     return Object.keys(rec).map(function(k){ var r=rec[k]; r.pts=r.w*3+r.d; r.gd=r.gf-r.ga; return r; })
       .sort(function(a,b){ return (b.pts-a.pts) || (b.gd-a.gd) || (b.gf-a.gf) || (a.i-b.i); });
@@ -736,7 +765,7 @@
   function openLeagueScore(date, k){
     var day = LEAGUE.days.filter(function(d){ return d.date===date; })[0]; if(!day) return;
     var m = day.matches[k]; if(!m) return;
-    var sc = lgScore(day, m);
+    var sc = lgScore(day, m), ex = (sc && sc[2]) || {};
     showModal('<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button>'+
       '<h3>⚽ M'+(k+1)+' 스코어</h3><p class="hint" style="margin:2px 0 0;">'+esc(day.title)+' '+lgDay(day.date)+' · '+esc(lgGroupOf(m[0]))+'조</p>'+
       '<form id="league-score-form"><input type="hidden" name="date" value="'+esc(date)+'"><input type="hidden" name="k" value="'+k+'">'+
@@ -745,17 +774,31 @@
           '<span class="colon">:</span>'+
           '<div class="field"><label>'+esc(m[1])+'</label><input type="number" name="b" min="0" max="99" inputmode="numeric" value="'+(sc?sc[1]:'')+'" required></div>'+
         '</div>'+
+        '<div class="lg-chk"><label><input type="checkbox" name="et"'+(ex.et?' checked':'')+'> 연장</label>'+
+          '<label><input type="checkbox" name="pk" data-action="league-pk-toggle"'+(ex.pk?' checked':'')+'> 승부차기</label></div>'+
+        // 승부차기: 동점일 때 승자를 누르고, 승부차기 스코어는 알면 적기
+        '<div class="lg-pk"'+(ex.pk?'':' hidden')+'>'+
+          '<p class="hint" style="margin:0 0 6px;">승부차기 승자를 눌러 주세요 (스코어가 동점이어야 해요)</p>'+
+          '<div class="lg-pk-w">'+
+            '<label><input type="radio" name="pkw" value="0"'+(ex.pk&&ex.pk.w===0?' checked':'')+'><span>'+esc(m[0])+' 승</span></label>'+
+            '<label><input type="radio" name="pkw" value="1"'+(ex.pk&&ex.pk.w===1?' checked':'')+'><span>'+esc(m[1])+' 승</span></label>'+
+          '</div>'+
+          '<div class="lg-pk-s"><span>승부차기 스코어 (선택)</span>'+
+            '<input type="number" name="pka" min="0" max="99" inputmode="numeric" value="'+(ex.pk&&ex.pk.s?ex.pk.s[0]:'')+'" aria-label="'+esc(m[0])+' 승부차기">'+
+            '<b>:</b><input type="number" name="pkb" min="0" max="99" inputmode="numeric" value="'+(ex.pk&&ex.pk.s?ex.pk.s[1]:'')+'" aria-label="'+esc(m[1])+' 승부차기"></div>'+
+        '</div>'+
         '<div class="modal-actions">'+(sc?'<button type="button" class="btn" data-action="league-score-clear" data-date="'+esc(date)+'" data-k="'+k+'">스코어 지우기</button>':'<span></span>')+
           '<button type="submit" class="btn primary">저장</button></div>'+
       '</form>', '');
     var inp = document.querySelector('#league-score-form input[name=a]'); if(inp){ inp.focus(); inp.select(); }
   }
-  function saveLeagueScore(date, k, a, b){
+  function saveLeagueScore(date, k, a, b, extra){
     var day = LEAGUE.days.filter(function(d){ return d.date===date; })[0]; if(!day || !day.matches[k]) return;
     var m = day.matches[k];
-    return api('POST', '/api/league-score', { key: lgKey(day, m), a: a, b: b }).then(function(r){
+    extra = extra || {};
+    return api('POST', '/api/league-score', { key: lgKey(day, m), a: a, b: b, et: Boolean(extra.et), pk: extra.pk || null }).then(function(r){
       STATE.leagueScores = r.leagueScores; closeModal();
-      toast(a===null ? 'M'+(k+1)+' 스코어를 지웠어요' : m[0]+' '+a+' : '+b+' '+m[1]+' 저장했어요');
+      toast(a===null ? 'M'+(k+1)+' 스코어를 지웠어요' : m[0]+' '+a+' : '+b+' '+m[1]+(extra.et?' (연장)':'')+(extra.pk?' · 승부차기 '+m[extra.pk.w]+' 승':'')+' 저장했어요');
       stashMemoDraft(); render();
     }).catch(function(e){ toast('저장 실패: '+e.message); });
   }
@@ -798,7 +841,7 @@
           var mine = m[0]===LEAGUE.me || m[1]===LEAGUE.me;
           var sc = lgScore(day, m);
           // 스코어가 있으면 이름 옆에 승·패(무) 표시, 진 쪽은 흐리게
-          var res = function(x){ if(!sc) return ''; var d = x===0 ? sc[0]-sc[1] : sc[1]-sc[0]; return d>0 ? 'w' : (d<0 ? 'l' : 'd'); };
+          var res = function(x){ if(!sc) return ''; var d = lgWinner(sc) * (x===0 ? 1 : -1); return d>0 ? 'w' : (d<0 ? 'l' : 'd'); };
           var tag = function(x){ var r=res(x); return r ? '<span class="lg-wl '+r+'">'+(r==='w'?'승':(r==='l'?'패':'무'))+'</span>' : ''; };
           var pl = function(n, x){
             return '<span class="pl'+(x===0?' r':'')+(n===LEAGUE.me?' mine':'')+(res(x)==='l'?' lose':'')+'">'+
@@ -806,7 +849,7 @@
           };
           return '<div class="lg-m'+(mine?' mine':'')+'" data-action="league-score" data-date="'+day.date+'" data-k="'+i+'" title="이름: 스쿼드 · 공식경기 / 그 밖: 스코어 넣기">'+
             '<span class="no">M'+(i+1)+'</span><span class="grp">'+esc(lgGroupOf(m[0]))+'조</span>'+pl(m[0], 0)+
-            (sc ? '<span class="sc" title="눌러서 스코어 고치기">'+sc[0]+' : '+sc[1]+'</span>' : '<span class="vs" title="눌러서 스코어 넣기">VS</span>')+pl(m[1], 1)+'</div>';
+            (sc ? '<span class="sc" title="눌러서 스코어 고치기">'+sc[0]+' : '+sc[1]+lgExtra(sc)+'</span>' : '<span class="vs" title="눌러서 스코어 넣기">VS</span>')+pl(m[1], 1)+'</div>';
         }).join('')+'</div>';
     }
     return '<section class="card">'+head+sub+tabs+body+'</section>';
@@ -1770,6 +1813,7 @@
     if(action==='notices-toggle'){ NOTICE_OPEN=!NOTICE_OPEN; try{ localStorage.setItem('noticesOpen', NOTICE_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='tbd-toggle'){ TBD_OPEN=!TBD_OPEN; try{ localStorage.setItem('tbd-open', TBD_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='league-toggle'){ LG_OPEN=!LG_OPEN; try{ localStorage.setItem('league-open', LG_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
+    if(action==='league-pk-toggle'){ var pkBox=document.querySelector('#league-score-form .lg-pk'); if(pkBox) pkBox.hidden=!el.checked; return; }
     if(action==='league-player'){ openLeaguePlayer(el.getAttribute('data-name')); return; }
     if(action==='league-score'){ openLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k')); return; }
     if(action==='league-score-clear'){ if(confirm('이 경기 스코어를 지울까요?')) saveLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k'), null, null); return; }
@@ -1920,7 +1964,19 @@
       ev.preventDefault();
       var fdl = new FormData(lgForm), la = parseInt(fdl.get('a'), 10), lb = parseInt(fdl.get('b'), 10);
       if(isNaN(la) || isNaN(lb)){ toast('두 스코어를 다 넣어주세요'); return; }
-      saveLeagueScore(fdl.get('date'), +fdl.get('k'), la, lb);
+      var lex = { et: Boolean(fdl.get('et')) };
+      if(fdl.get('pk')){
+        if(la!==lb){ toast('승부차기는 스코어가 동점일 때만 넣을 수 있어요'); return; }
+        var pa = parseInt(fdl.get('pka'), 10), pb = parseInt(fdl.get('pkb'), 10), pw = fdl.get('pkw');
+        var hasS = !isNaN(pa) && !isNaN(pb);
+        if(hasS && pa===pb){ toast('승부차기 스코어는 동점일 수 없어요'); return; }
+        if(pw===null && hasS) pw = pa>pb ? '0' : '1'; // 스코어만 넣었으면 스코어로 승자
+        if(pw===null){ toast('승부차기 승자를 눌러 주세요'); return; }
+        pw = +pw;
+        if(hasS && (pa>pb ? 0 : 1)!==pw){ toast('승부차기 스코어와 승자가 맞지 않아요'); return; }
+        lex.pk = { w: pw, s: hasS ? [pa, pb] : null };
+      }
+      saveLeagueScore(fdl.get('date'), +fdl.get('k'), la, lb, lex);
       return;
     }
     var notesForm = ev.target.closest('#notes-form');
