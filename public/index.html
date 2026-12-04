@@ -295,13 +295,7 @@
   .day-event-row .m{font-size:12px;color:var(--text-dim);white-space:pre-wrap;word-break:break-word;margin-top:2px;}
   .day-event-row .txt{min-width:0;flex:1;}
   /* ⚽ 숲뿌리그 2-3 TIER */
-  .lg-days{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px;}
-  .lg-day{font-size:12px;border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:4px 9px;color:var(--text-dim);}
-  .lg-day b{color:var(--text);}
-  .lg-day.main{border-style:dashed;}
-  .lg-day.now{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);}
-  .lg-day.now b{color:var(--accent-ink);}
-  .lg-day.past{opacity:.5;}
+  .br-stage.past:not(.on){opacity:.55;}
   .lg-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;}
   .lg-g{border:1px solid var(--border);background:var(--surface-2);border-radius:10px;padding:8px 10px;min-width:0;}
   .lg-g.mine{border-color:var(--accent);}
@@ -310,7 +304,6 @@
   .lg-p span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .lg-p .tm{flex:none;font-size:10.5px;color:var(--text-dim);}
   .lg-p.mine span:first-child{color:var(--accent);font-weight:800;}
-  .lg-day-title{font-size:13px;font-weight:800;margin:0 0 8px;}
   .lg-ms{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;}
   .lg-m{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface-2);border-radius:10px;padding:7px 9px;font-size:13px;}
   .lg-m.mine{border-color:var(--accent);background:var(--accent-soft);}
@@ -585,18 +578,11 @@
     return helpOpen[key] ? '<p class="help-text">'+html+'</p>' : '';
   }
 
-  // ---- ⚽ 숲뿌리그 2-3 TIER (리그 공지 이미지: 일정 · 조추첨 결과 · 일차별 매치업을 옮겨 적음) ----
-  // 매치업이 새로 나오면 LEAGUE.days 에 한 날짜씩 추가하면 된다. 이름 옆 글자는 조추첨 이미지의 팀·국가 마크.
+  // ---- ⚽ 숲뿌리그 2-3 TIER (12/6~12/9 조별예선. 리그 공지 이미지의 조추첨 결과 · 일차별 매치업을 옮겨 적음) ----
+  // 매치업이 새로 나오면 LEAGUE.days 의 그 날짜 matches 에 넣으면 된다. 이름 옆 글자는 조추첨 이미지의 팀·국가 마크.
   var LEAGUE = {
     title: '숲뿌리그 2-3 TIER',
     me: '이상호',
-    schedule: [
-      { from: '2026-11-30', label: '1 TIER' },
-      { from: '2026-12-05', label: '4 TIER' },
-      { from: '2026-12-06', to: '2026-12-09', label: '2-3 TIER 조별예선', main: true },
-      { from: '2026-12-10', label: '16강 · 8강', main: true },
-      { from: '2026-12-11', label: 'FINAL', main: true }
-    ],
     groups: [
       { name: 'A', players: [['이상호','잉글랜드'],['킴성태','레알'],['마빡','포르투갈'],['으네','첼시']] },
       { name: 'B', players: [['임유진','프랑스'],['강하리','리버풀'],['박사장','맨시티'],['저라뎃','프랑스']] },
@@ -611,13 +597,15 @@
       { date: '2026-12-06', title: '1일차', matches: [
         ['이상호','마빡'],['클리드','준밧드'],['믹슈','아뚱'],['서도일','싸커러리'],['킴성태','으네'],['스카우터','오아'],
         ['뿌꾸','쪼이'],['금강신','장츄르'],['스맵','봉준'],['꾸티뉴','카민'],['저라뎃','강하리'],['벨로드','써니']
-      ] }
+      ] },
+      { date: '2026-12-07', title: '2일차', matches: [] },
+      { date: '2026-12-08', title: '3일차', matches: [] },
+      { date: '2026-12-09', title: '4일차', matches: [] }
     ]
   };
   var LG_OPEN = true;
   try { LG_OPEN = localStorage.getItem('league-open') !== '0'; } catch(e) {}
-  var LG_TAB = 'match'; // 'match' 매치업 · 'group' 조 편성
-  try { LG_TAB = localStorage.getItem('league-tab') || 'match'; } catch(e) {}
+  var LG_TAB = ''; // '' = 오늘(또는 다음) 일차 · '2026-12-07' 같은 날짜 = 그 일차 · 'group' = 조 편성 (이 화면에서만 기억)
   function lgGroupOf(name){
     for (var i=0;i<LEAGUE.groups.length;i++) for (var j=0;j<LEAGUE.groups[i].players.length;j++) if (LEAGUE.groups[i].players[j][0]===name) return LEAGUE.groups[i].name;
     return '';
@@ -629,18 +617,18 @@
     var head = '<h2 style="font-weight:800;font-size:17px;margin:0 '+(LG_OPEN?'0 3px':'')+';display:flex;align-items:center;gap:6px;">'+
       '<button type="button" data-action="league-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(LG_OPEN?'▾':'▸')+' ⚽ '+esc(LEAGUE.title)+'</button>'+helpBtn('league')+
       (LG_OPEN?'':'<button type="button" class="btn" data-action="league-toggle" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
-      helpText('league', '숲뿌리그 공지 이미지(일정 · 2-3 TIER 조추첨 결과 · 일차별 매치업)를 옮겨 적은 칸이에요. 점선 칸이 2-3 TIER 일정이고, 이상호 경기는 초록색으로 표시해요. 제목을 누르면 접고 펼 수 있어요.');
+      helpText('league', '숲뿌리그 2-3 TIER 조별예선(12/6~12/9)의 조추첨 결과와 일차별 매치업을 공지 이미지에서 옮겨 적은 칸이에요. 처음엔 오늘(또는 다음) 일차가 보이고, 이상호 경기는 초록색으로 표시해요. 제목을 누르면 접고 펼 수 있어요.');
     if(!LG_OPEN) return '<section class="card">'+head+'</section>';
-    var days = '<div class="lg-days">'+LEAGUE.schedule.map(function(x){
-      var end = x.to || x.from;
-      var cls = 'lg-day'+(x.main?' main':'')+(today>=x.from && today<=end ? ' now' : (today>end ? ' past' : ''));
-      var when = x.to ? lgDay(x.from)+' ~ '+lgDay(x.to) : lgDay(x.from);
-      return '<span class="'+cls+'">'+when+' <b>'+esc(x.label)+'</b>'+(today>=x.from && today<=end ? ' · 오늘' : '')+'</span>';
-    }).join('')+'</div>';
-    // 매치업: 오늘 또는 다음 경기일, 다 지났으면 마지막 날
-    var day = LEAGUE.days.filter(function(d){ return d.date>=today; })[0] || LEAGUE.days[LEAGUE.days.length-1];
-    var tabs = '<div class="br-stages">'+
-      '<button type="button" class="br-stage'+(LG_TAB==='match'?' on':'')+'" data-action="league-tab" data-tab="match">'+(day?esc(day.title)+' 매치업':'매치업')+'</button>'+
+    var first = LEAGUE.days[0].date, last = LEAGUE.days[LEAGUE.days.length-1].date;
+    var sub = '<p class="updated" style="margin:0 0 10px;">조별예선 '+lgDay(first)+' ~ '+lgDay(last)+
+      (today<first ? ' · 시작 전' : (today>last ? ' · 끝남' : ' · 진행 중'))+'</p>';
+    // 처음 보이는 일차: 오늘 또는 다음 경기일, 다 지났으면 마지막 날
+    var auto = LEAGUE.days.filter(function(d){ return d.date>=today; })[0] || LEAGUE.days[LEAGUE.days.length-1];
+    var day = LG_TAB==='group' ? null : (LEAGUE.days.filter(function(d){ return d.date===LG_TAB; })[0] || auto);
+    var tabs = '<div class="br-stages">'+LEAGUE.days.map(function(d){
+      return '<button type="button" class="br-stage'+(day===d?' on':'')+(d.date<today?' past':'')+'" data-action="league-tab" data-tab="'+d.date+'">'+
+        esc(d.title)+' '+lgDay(d.date)+(d.date===today?' <span class="br-now">오늘</span>':'')+'</button>';
+    }).join('')+
       '<button type="button" class="br-stage'+(LG_TAB==='group'?' on':'')+'" data-action="league-tab" data-tab="group">조 편성</button></div>';
     var body;
     if(LG_TAB==='group'){
@@ -650,17 +638,16 @@
           return '<div class="lg-p'+(p[0]===LEAGUE.me?' mine':'')+'"><span>'+esc(p[0])+'</span><span class="tm">'+esc(p[1])+'</span></div>';
         }).join('')+'</div>';
       }).join('')+'</div>';
-    } else if(!day){
-      body = '<div class="empty">아직 나온 매치업이 없어요.</div>';
+    } else if(!day.matches.length){
+      body = '<div class="empty">'+esc(day.title)+'('+lgDay(day.date)+') 매치업은 아직 안 나왔어요.</div>';
     } else {
-      body = '<p class="lg-day-title">'+esc(day.title)+' · '+lgDay(day.date)+(day.date===today?' <span class="br-now">오늘</span>':'')+'</p>'+
-        '<div class="lg-ms">'+day.matches.map(function(m,i){
+      body = '<div class="lg-ms">'+day.matches.map(function(m,i){
           var mine = m[0]===LEAGUE.me || m[1]===LEAGUE.me;
           var pl = function(n, r){ return '<span class="pl'+(r?' r':'')+(n===LEAGUE.me?' mine':'')+'">'+esc(n)+'</span>'; };
           return '<div class="lg-m'+(mine?' mine':'')+'"><span class="no">M'+(i+1)+'</span><span class="grp">'+esc(lgGroupOf(m[0]))+'조</span>'+pl(m[0], true)+'<span class="vs">VS</span>'+pl(m[1])+'</div>';
         }).join('')+'</div>';
     }
-    return '<section class="card">'+head+days+tabs+body+'</section>';
+    return '<section class="card">'+head+sub+tabs+body+'</section>';
   }
 
   // ---- 🏆 대회 대진표 (SOOP e스포츠 GGGL, 서버 gggl.js 가 5분마다 받아 둔다) ----
@@ -1620,7 +1607,7 @@
     if(action==='notices-toggle'){ NOTICE_OPEN=!NOTICE_OPEN; try{ localStorage.setItem('noticesOpen', NOTICE_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='tbd-toggle'){ TBD_OPEN=!TBD_OPEN; try{ localStorage.setItem('tbd-open', TBD_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='league-toggle'){ LG_OPEN=!LG_OPEN; try{ localStorage.setItem('league-open', LG_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
-    if(action==='league-tab'){ LG_TAB=el.getAttribute('data-tab')==='group'?'group':'match'; try{ localStorage.setItem('league-tab', LG_TAB); }catch(e){} stashMemoDraft(); render(); return; }
+    if(action==='league-tab'){ LG_TAB=el.getAttribute('data-tab')||''; stashMemoDraft(); render(); return; }
     if(action==='tour-toggle'){ TOUR_OPEN=!TOUR_OPEN; try{ localStorage.setItem('tour-open', TOUR_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='tour-match'){ openTourMatch(+el.getAttribute('data-k')); return; }
     if(action==='tour-stage'){ var ts=STATE.tournament.stages[+el.getAttribute('data-i')]; if(ts){ tourPick(ts.title, null); stashMemoDraft(); render(); } return; }
