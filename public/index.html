@@ -26,6 +26,9 @@
     --danger:#C24545;
     --sun:#D93838;
     --sat:#2F6FDB;
+    /* 숲뿌리그 선발: 포지션 색 · 경기장 */
+    --pos-fw:#D9534F; --pos-mf:#3E9B4F; --pos-df:#2F6FDB; --pos-gk:#C58A12;
+    --pitch:#2F7A4C; --pitch-line:rgba(255,255,255,.38); --pitch-text:#FFFFFF;
     /* 일정 색 (빨강·파랑). 기본은 --accent, 여러 날 일정 기본은 --warm */
     --ev-red:#D93838; --ev-red-soft:#FBE0E0; --ev-red-ink:#5E1111;
     --ev-blue:#2F6FDB; --ev-blue-soft:#DDE8FB; --ev-blue-ink:#0F2F66;
@@ -37,6 +40,7 @@
       --bg:#12151A; --surface:#191E24; --surface-2:#20262E; --border:#2B333C;
       --text:#EDF1F4; --text-dim:#8D99A6; --accent:#33D9C2; --accent-ink:#C9FBF3;
       --accent-soft:#173A36; --warm:#F0A94E; --warm-soft:#3A2A14; --danger:#E17777; --sun:#F07272; --sat:#6AA5FF;
+      --pitch:#1F4E35; --pitch-line:rgba(255,255,255,.22);
       --ev-red:#F07272; --ev-red-soft:#3D1E22; --ev-red-ink:#FFD9D9;
       --ev-blue:#6AA5FF; --ev-blue-soft:#1A2B45; --ev-blue-ink:#D6E6FF;
       --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 28px -14px rgba(0,0,0,.6);
@@ -340,17 +344,33 @@
   .lg-pf-stat .v img{width:24px;height:24px;object-fit:contain;}
   .lg-pf-stat .s{font-size:11px;color:var(--text-dim);margin-top:1px;}
   .lg-src{font-size:9.5px;font-weight:700;color:var(--text-dim);border:1px solid var(--border);border-radius:4px;padding:0 4px;vertical-align:1px;}
-  .lg-pf h4{font-size:13px;margin:12px 0 6px;display:flex;align-items:baseline;gap:6px;}
+  .lg-pf h4{font-size:13px;margin:12px 0 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;}
   .lg-pf h4 small{font-weight:500;color:var(--text-dim);font-size:11px;}
   .lg-sq{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:5px;}
   .lg-sq div{display:flex;align-items:center;gap:7px;border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:5px 8px;font-size:12.5px;min-width:0;}
   .lg-sq .pos{flex:none;width:34px;text-align:center;font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 0;color:#fff;}
-  .lg-sq .pos.fw{background:#d9534f;}.lg-sq .pos.mf{background:#3e9b4f;}.lg-sq .pos.df{background:#2f6fdb;}.lg-sq .pos.gk{background:#c58a12;}
+  .lg-sq .pos.fw,.lg-dot .pos.fw{background:var(--pos-fw);}.lg-sq .pos.mf,.lg-dot .pos.mf{background:var(--pos-mf);}.lg-sq .pos.df,.lg-dot .pos.df{background:var(--pos-df);}.lg-sq .pos.gk,.lg-dot .pos.gk{background:var(--pos-gk);}
+  .lg-sq[hidden],.lg-pitch-wrap[hidden]{display:none;}
+  .lg-sqtab{margin-left:auto;display:flex;gap:3px;}
+  .lg-sqtab button{font:inherit;font-size:11px;font-weight:700;border:1px solid var(--border);background:var(--surface-2);color:var(--text-dim);border-radius:6px;padding:2px 9px;cursor:pointer;}
+  .lg-sqtab button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);}
+  .lg-pitch{position:relative;max-width:560px;margin:0 auto;aspect-ratio:5/4;background:var(--pitch);border-radius:10px;overflow:hidden;}
+  @media (max-width:600px){ .lg-pitch{aspect-ratio:3/4;} }
+  .lg-pitch .ln{position:absolute;border:1.5px solid var(--pitch-line);}
+  .lg-pitch .ln.out{inset:3%;border-radius:4px;}
+  .lg-pitch .ln.half{left:3%;right:3%;top:50%;height:0;border-width:1.5px 0 0;}
+  .lg-pitch .ln.ring{left:50%;top:50%;width:18%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);}
+  .lg-pitch .ln.box{left:30%;width:40%;height:13%;}
+  .lg-pitch .ln.box.t{top:3%;border-top:none;} .lg-pitch .ln.box.b{bottom:3%;border-bottom:none;}
+  .lg-dot{position:absolute;width:min(96px,22%);transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;text-align:center;color:var(--pitch-text);line-height:1.2;}
+  .lg-dot .pos{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;color:#fff;border:2px solid rgba(255,255,255,.85);box-shadow:0 2px 5px rgba(0,0,0,.35);}
+  .lg-dot .nm{margin-top:3px;max-width:100%;font-size:11.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.6);}
+  .lg-dot .se{font-size:9.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;text-shadow:0 1px 2px rgba(0,0,0,.6);}
   .lg-sq .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;}
   .lg-sq .se{flex:none;font-size:10.5px;color:var(--text-dim);}
   .lg-sq .gr{flex:none;font-size:11px;font-weight:800;color:var(--accent);}
   .modal.wide.lg-wide{max-width:880px;}
-  .lg-2col{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:0 18px;}
+  .lg-2col{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:0 18px;}
   .lg-of.h2h div{grid-template-columns:auto auto auto minmax(0,1fr) auto;}
   .lg-of .kd{font-size:9.5px;font-weight:700;color:var(--text-dim);border:1px solid var(--border);border-radius:4px;padding:0 3px;margin-left:4px;vertical-align:1px;}
   .lg-of .el{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;}
@@ -697,6 +717,25 @@
   }
   // 선수 이름 → asdfc.kr 선발 스쿼드 · 공식경기 창 (서버가 받아서 30분 기억)
   function lgPosCls(p){ p=String(p||'').toUpperCase(); if(p==='GK') return 'gk'; if(/B$|SW/.test(p)) return 'df'; if(/(S|F|W)$|^ST|^CF/.test(p) && !/M/.test(p)) return 'fw'; return 'mf'; }
+  var LG_SPOT = {
+    GK:[50,90], SW:[50,79], LCB:[35,76], CB:[50,77], RCB:[65,76], LB:[13,70], RB:[87,70], LWB:[13,58], RWB:[87,58],
+    LDM:[36,61], CDM:[50,62], RDM:[64,61], LM:[13,44], LCM:[33,47], CM:[50,47], RCM:[67,47], RM:[87,44],
+    LAM:[34,33], CAM:[50,33], RAM:[66,33], LW:[15,21], LF:[33,21], CF:[50,21], RF:[67,21], RW:[85,21],
+    LS:[38,11], ST:[50,11], RS:[62,11]
+  };
+  var LG_SQV = 'list'; // 선발 보기: 'list' 목록 · 'pitch' 바둑알 (브라우저마다 기억)
+  try { if (localStorage.getItem('lg-sq-view') === 'pitch') LG_SQV = 'pitch'; } catch(e) {}
+  function lgPitch(st){
+    var used = {};
+    return '<div class="lg-pitch"><span class="ln out"></span><span class="ln half"></span><span class="ln ring"></span><span class="ln box t"></span><span class="ln box b"></span>'+
+      st.map(function(p){
+        var key = String(p.position||'').toUpperCase(), xy = LG_SPOT[key] || ({gk:[50,90], df:[50,76], mf:[50,47], fw:[50,11]})[lgPosCls(key)];
+        var n = used[xy.join()] = (used[xy.join()]||0) + 1; // 같은 자리가 또 나오면 옆으로 비킴
+        var x = xy[0] + (n>1 ? (n%2 ? -1 : 1)*Math.ceil((n-1)/2)*14 : 0);
+        return '<div class="lg-dot" style="left:'+x+'%;top:'+xy[1]+'%;" title="'+esc(key+' · '+p.name+' · '+p.season+(p.grade?' +'+p.grade:''))+'">'+
+          '<span class="pos '+lgPosCls(key)+'">'+esc(key)+'</span><span class="nm">'+esc(p.name)+'</span><span class="se">'+esc(p.season)+(p.grade?' +'+p.grade:'')+'</span></div>';
+      }).join('')+'</div>';
+  }
   function lgWL(r){ return r==='win' ? '<span class="lg-wl w">승</span>' : (r==='loss' ? '<span class="lg-wl l">패</span>' : (r==='draw' ? '<span class="lg-wl d">무</span>' : '<span class="lg-wl l">?</span>')); }
   async function openLeaguePlayer(name){
     var slug = lgSlugOf(name);
@@ -740,8 +779,11 @@
         (d.elo ? stat('맞대결 랭킹 (SSR)'+src('asdfc.kr'), esc(d.elo.rating), d.elo.rank+'위 · 스트리머끼리') : '')+
       '</div>';
     var st = sq.starters;
-    html += '<h4>⚽ 선발 11명'+src(sqSrc)+' <small>'+(sq.at ? esc(sq.at)+(sqSrc==='넥슨'?' 공식경기':' 경기')+'에서 확인' : '')+'</small></h4>'+
-      (st.length ? '<div class="lg-sq">'+st.map(function(p){
+    html += '<h4>⚽ 선발 11명'+src(sqSrc)+' <small>'+(sq.at ? esc(sq.at)+(sqSrc==='넥슨'?' 공식경기':' 경기')+'에서 확인' : '')+'</small>'+
+      (st.length ? '<span class="lg-sqtab"><button type="button" data-action="league-sq-view" data-v="list"'+(LG_SQV==='list'?' class="on"':'')+'>목록</button>'+
+        '<button type="button" data-action="league-sq-view" data-v="pitch"'+(LG_SQV==='pitch'?' class="on"':'')+'>바둑알</button></span>' : '')+'</h4>'+
+      (st.length ? '<div class="lg-pitch-wrap"'+(LG_SQV==='pitch'?'':' hidden')+'>'+lgPitch(st)+'</div>' : '')+
+      (st.length ? '<div class="lg-sq"'+(LG_SQV==='list'?'':' hidden')+'>'+st.map(function(p){
         return '<div><span class="pos '+lgPosCls(p.position)+'">'+esc(p.position)+'</span><span class="nm">'+esc(p.name)+'</span><span class="se">'+esc(p.season)+'</span>'+(p.grade?'<span class="gr">+'+p.grade+'</span>':'')+'</div>';
       }).join('')+'</div>' : '<p class="hint">확인된 스쿼드가 없어요.</p>');
     html += '<div class="lg-2col"><div>';
@@ -1854,6 +1896,14 @@
     if(action==='notes-more'){ var nm=document.getElementById('notes-more'); if(nm){ nm.hidden=!nm.hidden; el.textContent = nm.hidden ? el.getAttribute('data-label') : '이전 패치 노트 접기 ▴'; } return; }
     if(action==='edit-notes'){ openNotesModal(true); return; }
     if(action==='edit-rules'){ openRulesModal(true); return; }
+    if(action==='league-sq-view'){
+      LG_SQV = el.getAttribute('data-v')==='pitch' ? 'pitch' : 'list';
+      try { localStorage.setItem('lg-sq-view', LG_SQV); } catch(e) {}
+      var sqBox=document.querySelector('#modal-slot .lg-sq'), pwBox=document.querySelector('#modal-slot .lg-pitch-wrap');
+      if(sqBox) sqBox.hidden = LG_SQV!=='list'; if(pwBox) pwBox.hidden = LG_SQV!=='pitch';
+      document.querySelectorAll('#modal-slot [data-action="league-sq-view"]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-v')===LG_SQV); });
+      return;
+    }
     if(action==='league-src'){ var srcNote=document.querySelector('#modal-slot .lg-src-note'); if(srcNote){ srcNote.hidden=!srcNote.hidden; el.classList.toggle('on', !srcNote.hidden); } return; }
     if(action==='toggle-help'){ var hk=el.getAttribute('data-key'); helpOpen[hk]=!helpOpen[hk]; stashMemoDraft(); render(); return; }
     if(action==='memo-move'){ moveMemo(el.getAttribute('data-id'), Number(el.getAttribute('data-dir'))); return; }
