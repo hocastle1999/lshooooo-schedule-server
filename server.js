@@ -9,7 +9,6 @@ const auth = require('./auth');
 const audit = require('./audit');
 const backup = require('./backup');
 const push = require('./push');
-const gggl = require('./gggl');
 const asdfc = require('./asdfc');
 
 const app = express();
@@ -63,7 +62,6 @@ keepAwake.mount(app);
 roulette.mount(app);
 watch.mount(app);
 push.mount(app); // 🔔 방송 알림 (웹 푸시)
-gggl.mount(app); // 🏆 대회 대진표 (SOOP e스포츠)
 asdfc.mount(app); // ⚽ 숲뿌리그 선수 정보 (asdfc.kr 스쿼드 · 공식경기)
 
 // 지금 돌고 있는 버전 (배포 확인용, /deploy-site 가 씀). Render 가 배포한 커밋을 RENDER_GIT_COMMIT 으로 넣어준다.
@@ -86,9 +84,8 @@ app.get('/api/state', async (req, res) => {
   // files에는 이름/크기/날짜 같은 목록 정보만 있고, 파일 내용 자체는 따로 저장되어 있습니다
   // (20초마다 이 API를 부르기 때문에 파일 내용을 같이 보내면 안 됩니다).
   const patchNotes = await getState('patchNotes', { text: DEFAULT_PATCH_NOTES, updatedAt: 0 });
-  const tournament = await getState(gggl.KEY, null);
   const leagueScores = await getState('leagueScores', {});
-  res.json({ events, notices, unscheduled, memos, meta, files, sanctionRules, patchNotes, tournament, leagueScores, managers: watch.managers() });
+  res.json({ events, notices, unscheduled, memos, meta, files, sanctionRules, patchNotes, leagueScores, managers: watch.managers() });
 });
 
 // ---- 메모장 (여러 페이지) ----
@@ -540,7 +537,6 @@ app.listen(PORT, () => {
   roulette.resume().catch((e) => console.error('[roulette] 복구 실패:', e.message));
   watch.resume().catch((e) => console.error('[watch] 복구 실패:', e.message));
   backup.start({ onRestore: () => watch.reloadWatchlist() });
-  gggl.start(); // 대진표는 5분마다
   // 트래키파이 약관(무단 수집·복제 금지)에 맞춰, 예전에 받아 저장해 둔 트래키파이 데이터를 지운다.
   // 롤 월즈가 끝나서 월즈 일정·결과(worlds)도 지운다.
   for (const k of ['sanctions', 'channelCounts', 'userSummaries', 'broadcasts', 'worlds']) deleteState(k).catch(() => {});

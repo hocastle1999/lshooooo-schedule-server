@@ -79,7 +79,7 @@
   .refresh-btn:hover{border-color:var(--accent);color:var(--accent);}
   .refresh-btn:disabled{opacity:.6;cursor:default;}
   .layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);gap:18px;align-items:start;}
-  /* 한 줄일 때도 minmax(0,…): 대진표처럼 옆으로 긴 칸은 카드 안에서 스크롤되고 화면은 안 넓어지게 */
+  /* 한 줄일 때도 minmax(0,…): 옆으로 긴 칸이 있어도 화면은 안 넓어지게 */
   @media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr);}}
   .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:16px;}
   .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:8px;}
@@ -250,9 +250,6 @@
   .modal-x{position:absolute;top:10px;right:12px;font:inherit;font-size:18px;line-height:1;background:none;border:none;color:var(--text-dim);cursor:pointer;padding:4px 6px;border-radius:8px;z-index:1;}
   .modal-x:hover{color:var(--text);background:var(--surface-2);}
   .memo-panel{position:fixed;top:12px;right:12px;bottom:12px;width:min(460px,calc(100vw - 24px));z-index:15;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);}
-  /* 대진 상세 창이 떠 있어도 메모장은 어두운 배경 위로 올려서 같이 쓸 수 있게 (대진 상세 창은 메모장 옆으로 비킨다) */
-  body:has(#modal-slot .vs-top) .memo-panel,
-  body:has(#modal-slot .vs-top) .m-pop-wrap{z-index:25;}
   .mp-scroll{flex:1;min-height:0;overflow-y:auto;position:relative;container-type:inline-size;}
   /* 창을 좁게 줄이면 오른쪽 위 버튼이 '메모장' 제목줄과 겹치므로 제목을 한 줄 아래로 */
   @container (max-width:470px){ .mp-scroll > .card{padding-top:46px;} }
@@ -400,55 +397,11 @@
   .lg-rt tr.mine td.nm{color:var(--accent);font-weight:800;}
   .lg-score-form .colon{font-size:22px;font-weight:900;padding-bottom:8px;}
   @media (max-width:460px){ .lg-groups{grid-template-columns:repeat(2,minmax(0,1fr));} .lg-ms{grid-template-columns:1fr;} }
-  /* 🏆 대회 대진표 */
-  .link-like{font:inherit;background:none;border:none;padding:0;color:var(--accent);cursor:pointer;}
+  /* 일차 탭 버튼 (숲뿌리그) */
   .br-stages{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;}
   .br-stage{font:inherit;font-size:12.5px;font-weight:700;border:1px solid var(--border);background:var(--surface-2);color:var(--text-dim);border-radius:8px;padding:4px 10px;cursor:pointer;}
   .br-stage.on{border-color:var(--accent);color:var(--accent-ink);background:var(--accent-soft);}
   .br-now{font-size:10.5px;color:#fff;background:#e5484d;border-radius:5px;padding:0 5px;margin-left:3px;}
-  .br-groups{display:flex;gap:8px;margin:0 0 10px;}
-  .br-group{font:inherit;font-size:13.5px;font-weight:800;border:none;background:var(--surface-2);color:var(--text-dim);border-radius:999px;padding:7px 22px;cursor:pointer;}
-  .br-group.on{background:#1f8bff;color:#fff;}
-  .br-wrap{overflow-x:auto;display:flex;flex-direction:column;gap:14px;padding-bottom:4px;}
-  .br-row{display:flex;gap:18px;align-items:flex-start;}
-  .br-row.lower{border-top:1px dashed var(--border);padding-top:12px;}
-  .br-col{flex:0 0 200px;display:flex;flex-direction:column;gap:10px;}
-  .br-head{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--text-dim);padding-bottom:7px;border-bottom:1px solid var(--border);}
-  .br-head b{color:var(--text);font-size:13px;}
-  .br-bo{color:#7c8cff;font-size:11px;font-weight:600;}
-  .br-m{display:flex;flex-direction:column;gap:3px;border-radius:8px;}
-  .br-m.click{cursor:pointer;}
-  .br-m.click:hover .br-t{border-color:var(--accent);}
-  .vs-title{text-align:center;}
-  .vs-title p{margin:3px 0 0;font-size:12px;color:var(--text-dim);}
-  .vs-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:6px 0 4px;}
-  .vs-team{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;}
-  .vs-team b{font-size:15px;text-align:center;word-break:break-all;}
-  .vs-logo{width:58px;height:58px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:17px;}
-  .vs-mid{display:flex;flex-direction:column;align-items:center;gap:2px;}
-  .vs-vs{font-size:34px;font-weight:900;font-style:italic;letter-spacing:-1px;}
-  .vs-score{font-size:15px;font-weight:800;color:var(--accent);}
-  .vs-cols{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr);gap:12px;}
-  .vs-line{background:var(--border);}
-  .vs-col{display:flex;flex-direction:column;gap:7px;}
-  .vs-p{display:flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--surface-2);border-radius:10px;padding:7px 9px;min-width:0;}
-  .vs-role{flex:none;font-size:11.5px;color:var(--text-dim);background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:2px 8px;min-width:38px;text-align:center;}
-  .vs-av{flex:none;width:26px;height:26px;border-radius:50%;object-fit:cover;background:var(--surface);display:inline-block;}
-  .vs-nick{flex:0 1 auto;min-width:0;font-weight:700;font-size:13.5px;color:inherit;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .vs-nick:hover{color:var(--accent);}
-  .vs-lead{flex:none;font-size:14px;}
-  @media (max-width:520px){ .vs-p{padding:6px 7px;gap:6px;} .vs-role{min-width:32px;padding:2px 5px;} .vs-logo{width:46px;height:46px;font-size:14px;} .vs-vs{font-size:26px;} }
-  .br-ml{font-size:11.5px;color:var(--text-dim);text-align:center;}
-  .br-ml b{color:var(--text);}
-  .br-end{font-size:10.5px;color:var(--text-dim);border:1px solid var(--border);border-radius:5px;padding:0 4px;}
-  .br-t{display:flex;align-items:center;height:28px;border-radius:6px;background:var(--surface-2);border:1px solid var(--border);overflow:hidden;font-size:12.5px;}
-  .br-t .br-badge{flex:none;width:28px;height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10.5px;font-weight:800;}
-  .br-t .br-n{flex:1;min-width:0;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .br-t .br-s{flex:none;width:30px;text-align:center;font-weight:800;border-left:1px solid var(--border);height:100%;display:flex;align-items:center;justify-content:center;}
-  .br-t.win .br-n, .br-t.win .br-s{font-weight:800;color:var(--text);}
-  .br-t.win .br-s{color:var(--accent);}
-  .br-t.lose{opacity:.55;}
-  .br-t.tbd .br-n{color:var(--text-dim);}
   .empty{font-size:12.5px;color:var(--text-dim);text-align:center;padding:14px 4px;border:1px dashed var(--border);border-radius:10px;}
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:12.5px;box-shadow:var(--shadow);z-index:30;}
   [hidden]{display:none!important;}
@@ -909,156 +862,6 @@
     return '<section class="card">'+head+sub+tabs+body+'</section>';
   }
 
-  // ---- 🏆 대회 대진표 (SOOP e스포츠 GGGL, 서버 gggl.js 가 5분마다 받아 둔다) ----
-  // 고른 단계·조는 이 브라우저에 기억. 처음엔 지금 진행 중인 단계(closest)와 조.
-  var TOUR = { stage: null, group: null };
-  try { var tsv = JSON.parse(localStorage.getItem('tour-pick') || 'null'); if (tsv) TOUR = tsv; } catch(e) {}
-  var TOUR_OPEN = true;
-  try { TOUR_OPEN = localStorage.getItem('tour-open') !== '0'; } catch(e) {}
-  var TOUR_MATCHES = []; // 지금 그린 경기들 (data-k 번호로 찾는다)
-  var TOUR_CTX = '';     // "본선 8강 : A조"
-  var TOUR_COLORS = ['#6aa84f','#e04f7a','#e8912d','#3d6ee0','#8e5fd6','#2aa7a0','#d95c3f','#b58b16'];
-  function tourColor(name){ var h=0; for (var i=0;i<name.length;i++) h=(h*31+name.charCodeAt(i))|0; return TOUR_COLORS[Math.abs(h)%TOUR_COLORS.length]; }
-  function tourShort(name){ var s=String(name||'').replace(/\s+/g,''); return s.slice(-2); }
-  // "2026-11-27T19:00:00"(한국 시간) → "11-27(금) 19:00", 오늘이면 "11-27(오늘) 19:00"
-  function tourDate(s, timeOnly){
-    if(!s) return '';
-    var y=+s.slice(0,4), mo=+s.slice(5,7), d=+s.slice(8,10), hm=s.slice(11,16);
-    if(timeOnly) return hm;
-    var key=s.slice(0,10), w=['일','월','화','수','목','금','토'][new Date(y,mo-1,d).getDay()];
-    return s.slice(5,10)+'('+(key===todayKey()?'오늘':w)+') '+hm;
-  }
-  function tourRange(a,b){
-    if(!a) return '';
-    if(!b || a===b) return tourDate(a);
-    return a.slice(0,10)===b.slice(0,10) ? tourDate(a)+' ~ '+tourDate(b,true) : tourDate(a)+' ~ '+tourDate(b);
-  }
-  function tourRoundName(r){
-    if(r.final) return '결승';
-    if(r.third) return '3·4위전';
-    return (r.expose<0 ? '패자 '+(-r.expose) : r.expose)+'R';
-  }
-  function tourTeamHTML(t){
-    var name = t && t.name ? t.name : '';
-    var cls = 'br-t' + (t && t.win ? ' win' : '') + (t && t.lose ? ' lose' : '') + (name ? '' : ' tbd');
-    return '<div class="'+cls+'">'+
-      (name ? '<span class="br-badge" style="background:'+tourColor(name)+'">'+esc(tourShort(name))+'</span>' : '')+
-      '<span class="br-n">'+(name ? esc(name) : 'TBD')+'</span>'+
-      '<span class="br-s">'+(t && t.score!=null && name ? t.score : '-')+'</span></div>';
-  }
-  function tourColHTML(r){
-    return '<div class="br-col"><div class="br-head"><span class="br-d">'+esc(tourRange(r.from, r.to))+'</span>'+
-      '<span><b>'+tourRoundName(r)+'</b>'+(r.bo?' <span class="br-bo">Bo'+r.bo+'</span>':'')+'</span></div>'+
-      r.matches.map(function(m){
-        var teams = m.teams && m.teams.length ? m.teams : [null, null];
-        if(teams.length===1) teams=[teams[0], null];
-        var k = TOUR_MATCHES.length;
-        TOUR_MATCHES.push({ m: m, round: tourRoundName(r) });
-        var can = teams[0] && teams[1] && teams[0].id && teams[1].id;
-        return '<div class="br-m'+(can?' click':'')+'"'+(can?' data-action="tour-match" data-k="'+k+'" title="눌러서 대진 상세 (팀원·포지션)"':'')+'>'+
-          '<div class="br-ml">'+(m.label?'<b>'+esc(m.label)+'</b> ':'')+esc(tourDate(m.date))+(m.bo?' <span class="br-bo">Bo'+m.bo+'</span>':'')+(m.finish?' <span class="br-end">종료</span>':'')+'</div>'+
-          tourTeamHTML(teams[0])+tourTeamHTML(teams[1])+'</div>';
-      }).join('')+'</div>';
-  }
-  function tourHTML(){
-    var t = STATE.tournament;
-    TOUR_MATCHES = [];
-    var head = function(title, sub){
-      return '<h2 style="font-weight:800;font-size:17px;margin:0 '+(TOUR_OPEN?'0 3px':'')+';display:flex;align-items:center;gap:6px;">'+
-        '<button type="button" data-action="tour-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(TOUR_OPEN?'▾':'▸')+' 🏆 '+esc(title)+'</button>'+helpBtn('tour')+
-        (TOUR_OPEN?'':'<button type="button" class="btn" data-action="tour-toggle" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
-        (TOUR_OPEN ? '<p class="updated" style="margin:0 0 10px;">'+sub+'</p>' : '')+
-        helpText('tour', 'SOOP e스포츠 대회 페이지의 대진표를 5분마다 자동으로 가져와요. 시간은 한국 시간이에요. 다른 대회로 바꾸려면 \'대회 바꾸기\'에 그 대회 페이지 주소를 붙여 넣으세요.');
-    };
-    var tools = '<button type="button" class="link-like" data-action="tour-refresh">⟳ 새로고침</button> · <button type="button" class="link-like" data-action="tour-change">대회 바꾸기</button>';
-    if(!TOUR_OPEN) return '<section class="card">'+head((t&&t.title)||'대회 대진표','')+'</section>'; // 접혀 있으면 제목 줄만
-    if(!t || !t.stages || !t.stages.length){
-      return '<section class="card">'+head('대회 대진표', tools)+'<div class="empty">아직 가져온 대진표가 없어요. 잠시 후 다시 보거나 ⟳ 새로고침을 눌러 주세요.</div></section>';
-    }
-    var si = t.stages.findIndex(function(s){ return s.title===TOUR.stage; });
-    if(si<0) si = t.stages.findIndex(function(s){ return s.closest; });
-    if(si<0) si = t.stages.length-1;
-    var st = t.stages[si];
-    var gi = st.groups.findIndex(function(g){ return g.title===TOUR.group; });
-    if(gi<0) gi = st.groups.findIndex(function(g){ return g.closest; });
-    if(gi<0) gi = 0;
-    var g = st.groups[gi];
-    TOUR_CTX = st.title + (g ? ' : ' + g.title : '');
-    var stagesHTML = '<div class="br-stages">'+t.stages.map(function(s,i){
-      return '<button type="button" class="br-stage'+(i===si?' on':'')+'" data-action="tour-stage" data-i="'+i+'">'+esc(s.title)+(s.closest?' <span class="br-now">진행 중</span>':'')+'</button>';
-    }).join('')+'</div>';
-    var groupsHTML = st.groups.length>1 ? '<div class="br-groups">'+st.groups.map(function(x,i){
-      return '<button type="button" class="br-group'+(i===gi?' on':'')+'" data-action="tour-group" data-i="'+i+'">'+esc(x.title)+'</button>';
-    }).join('')+'</div>' : '';
-    var body = '<div class="empty">이 조에는 아직 경기가 없어요.</div>';
-    if(g && g.rounds.length){
-      var upper = g.rounds.filter(function(r){ return r.expose>0; }).sort(function(a,b){ return a.expose-b.expose; });
-      var lower = g.rounds.filter(function(r){ return r.expose<0; }).sort(function(a,b){ return b.expose-a.expose; });
-      body = '<div class="br-wrap">'+
-        (upper.length ? '<div class="br-row">'+upper.map(tourColHTML).join('')+'</div>' : '')+
-        (lower.length ? '<div class="br-row lower">'+lower.map(tourColHTML).join('')+'</div>' : '')+
-      '</div>';
-    }
-    var sub = esc(t.updatedLabel||'')+' · <a href="'+esc(t.url)+'" target="_blank" rel="noopener" style="color:var(--accent)">원문 보기</a> · '+tools;
-    return '<section class="card">'+head(t.title||'대회 대진표', sub)+stagesHTML+groupsHTML+body+'</section>';
-  }
-  function tourAvatar(id){
-    if(!id) return '<span class="vs-av"></span>';
-    var u = 'https://profile.img.sooplive.com/LOGO/'+encodeURIComponent(id.slice(0,2))+'/'+encodeURIComponent(id)+'/'+encodeURIComponent(id)+'.jpg';
-    return '<img class="vs-av" src="'+u+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">';
-  }
-  function tourMemberHTML(p){
-    return '<div class="vs-p">'+
-      '<span class="vs-role">'+esc(p.role || (p.sub ? '후보' : '-'))+'</span>'+tourAvatar(p.id)+
-      '<a class="vs-nick" href="https://www.sooplive.com/station/'+encodeURIComponent(p.id)+'" target="_blank" rel="noopener" title="'+esc(p.id)+' 방송국">'+esc(p.nick)+'</a>'+
-      (p.leader ? '<span class="vs-lead" title="팀장">🎖️</span>' : '')+'</div>';
-  }
-  async function openTourMatch(k){
-    var x = TOUR_MATCHES[k]; if(!x) return;
-    var a = x.m.teams[0], b = x.m.teams[1];
-    var top = function(t){ return '<div class="vs-team"><span class="vs-logo" style="background:'+tourColor(t.name)+'">'+esc(tourShort(t.name))+'</span><b>'+esc(t.name)+'</b></div>'; };
-    var score = (x.m.finish || (a.score||b.score)) ? '<div class="vs-mid"><span class="vs-vs">VS</span><span class="vs-score">'+(a.score!=null?a.score:'-')+' : '+(b.score!=null?b.score:'-')+'</span></div>' : '<div class="vs-mid"><span class="vs-vs">VS</span></div>';
-    var shell = function(body){
-      return '<div class="vs-title"><h3 style="margin:0">대진 상세</h3><p>'+esc(TOUR_CTX+' : '+x.round)+' · '+esc(tourDate(x.m.date))+(x.m.bo?' · Bo'+x.m.bo:'')+'</p></div>'+
-        '<div class="vs-top">'+top(a)+score+top(b)+'</div>'+body+
-        '<div class="modal-actions"><span></span><button type="button" class="btn" data-action="close-modal">닫기</button></div>';
-    };
-    showModal(shell('<div class="hint" style="text-align:center">팀원 불러오는 중…</div>'), '');
-    document.querySelector('#modal-slot .modal').classList.add('wide');
-    placeVsModal();
-    try {
-      var r = await api('GET', '/api/gggl/versus?a='+a.id+'&b='+b.id);
-      var byId = {}; r.teams.forEach(function(t){ byId[t.id] = t; });
-      var col = function(t){ var mem = (byId[t.id] && byId[t.id].members) || []; return '<div class="vs-col">'+(mem.length ? mem.map(tourMemberHTML).join('') : '<div class="hint">팀원 정보가 없어요</div>')+'</div>'; };
-      if(!document.querySelector('#modal-slot .vs-top')) return; // 그새 창을 닫음
-      showModal(shell('<div class="vs-cols">'+col(a)+'<div class="vs-line"></div>'+col(b)+'</div>'), '');
-      document.querySelector('#modal-slot .modal').classList.add('wide');
-      placeVsModal();
-    } catch(e) {
-      if(!document.querySelector('#modal-slot .vs-top')) return;
-      showModal(shell('<div class="hint" style="text-align:center;color:var(--danger,#e5484d)">'+esc(e.message)+'</div>'), '');
-      document.querySelector('#modal-slot .modal').classList.add('wide');
-      placeVsModal();
-    }
-  }
-  // 대진 상세 창이 메모장(겹쳐 보기 창 또는 원래 자리)을 가리지 않게, 메모장 반대쪽 빈 곳 가운데로 옮긴다
-  function placeVsModal(){
-    var ov = document.querySelector('#modal-slot .overlay');
-    if(!ov || !document.querySelector('#modal-slot .vs-top')) return;
-    ov.style.paddingLeft = ov.style.paddingRight = '';
-    if(isMobile()) return;
-    var memo = document.querySelector('.memo-panel') || document.querySelector('.m-pop-wrap');
-    if(!memo) return;
-    var r = memo.getBoundingClientRect(), vw = window.innerWidth;
-    if(r.bottom <= 0 || r.top >= window.innerHeight) return; // 원래 자리 메모장이 화면 밖으로 스크롤돼 있으면 그대로
-    if(r.left + r.width/2 > vw/2) ov.style.paddingRight = Math.max(16, vw - r.left + 16) + 'px';
-    else ov.style.paddingLeft = Math.max(16, r.right + 16) + 'px';
-  }
-  function tourPick(stage, group){
-    TOUR = { stage: stage, group: group };
-    try { localStorage.setItem('tour-pick', JSON.stringify(TOUR)); } catch(e) {}
-  }
-
   // 날짜 미정 일정 카드 접기 (제목 누르기, 이 브라우저에 기억). 접으면 제목 줄과 개수만.
   var TBD_OPEN = true;
   try { TBD_OPEN = localStorage.getItem('tbd-open') !== '0'; } catch(e) {}
@@ -1367,7 +1170,6 @@
     if(!panelDrag) return;
     PANEL_GEO = panelDrag.last; panelDrag = null; panelSave();
     document.body.classList.remove('mp-dragging', 'mp-sizing');
-    placeVsModal(); // 대진 상세 창이 떠 있으면 옮긴 메모장을 피해 다시 자리 잡기
   }
   document.addEventListener('pointerup', panelDragEnd);
   document.addEventListener('pointercancel', panelDragEnd);
@@ -1404,8 +1206,6 @@
   }
   function render(){
     var memoKept = memoKeep();
-    // 대진 상세 창을 띄운 채 메모장을 쓰다가(탭 바꾸기 등) 화면을 다시 그려도 그 창은 닫지 않는다
-    var keepSlot = document.querySelector('#modal-slot .vs-top') ? document.getElementById('modal-slot') : null;
     document.getElementById('app').innerHTML =
       '<div class="top">'+
         '<div class="brand">'+
@@ -1427,13 +1227,11 @@
           // ⟳ 공지 새로고침은 '최근 방송 공지' 제목 옆으로 옮김 (sidebarHTML)
         '</div>'+
       '</div>'+
-      '<div class="layout"><div style="display:flex;flex-direction:column;gap:18px;">'+calendarHTML()+unscheduledHTML()+leagueHTML()+tourHTML()+'</div><div style="display:flex;flex-direction:column;gap:18px;">'+memoBlockHTML()+filesHTML()+adminHTML()+sidebarHTML()+'</div></div>'+
+      '<div class="layout"><div style="display:flex;flex-direction:column;gap:18px;">'+calendarHTML()+unscheduledHTML()+leagueHTML()+'</div><div style="display:flex;flex-direction:column;gap:18px;">'+memoBlockHTML()+filesHTML()+adminHTML()+sidebarHTML()+'</div></div>'+
       // 📝 메모장 겹쳐 보기 창 (⧉ 띄워 보기로 열고, 열어 둔 채로 다른 칸도 쓸 수 있다)
       memoPanelHTML()+
       '<div id="modal-slot"></div>';
-    if(keepSlot){ var newSlot = document.getElementById('modal-slot'); newSlot.parentNode.replaceChild(keepSlot, newSlot); }
     memoRestore(memoKept);
-    placeVsModal();
     var btn = document.getElementById('refresh-btn');
     if(btn) btn.disabled = refreshing;
   }
@@ -1578,7 +1376,6 @@
     STATE.managers = data.managers || STATE.managers;
     STATE.sanctionRules = data.sanctionRules || STATE.sanctionRules;
     STATE.patchNotes = data.patchNotes || STATE.patchNotes;
-    STATE.tournament = data.tournament || STATE.tournament;
     STATE.leagueScores = data.leagueScores || STATE.leagueScores || {};
     if(fromTimer && typingNow()) return; // 받은 내용은 다음에 그릴 때 보인다
     render();
@@ -1871,14 +1668,6 @@
     if(action==='league-score'){ openLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k')); return; }
     if(action==='league-score-clear'){ if(confirm('이 경기 스코어를 지울까요?')) saveLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k'), null, null); return; }
     if(action==='league-tab'){ LG_TAB=el.getAttribute('data-tab')||''; stashMemoDraft(); render(); return; }
-    if(action==='tour-toggle'){ TOUR_OPEN=!TOUR_OPEN; try{ localStorage.setItem('tour-open', TOUR_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
-    if(action==='tour-match'){ openTourMatch(+el.getAttribute('data-k')); return; }
-    if(action==='tour-stage'){ var ts=STATE.tournament.stages[+el.getAttribute('data-i')]; if(ts){ tourPick(ts.title, null); stashMemoDraft(); render(); } return; }
-    if(action==='tour-group'){ var tst=STATE.tournament.stages.find(function(x){ return x.title===(TOUR.stage||''); }) || STATE.tournament.stages.find(function(x){ return x.closest; }) || STATE.tournament.stages[STATE.tournament.stages.length-1];
-      var tg=tst && tst.groups[+el.getAttribute('data-i')]; if(tg){ tourPick(tst.title, tg.title); stashMemoDraft(); render(); } return; }
-    if(action==='tour-refresh'){ el.disabled=true; api('POST','/api/gggl/refresh').then(function(r){ STATE.tournament=r.gggl; toast('대진표를 새로 가져왔어요'); stashMemoDraft(); render(); }).catch(function(e){ toast('새로고침 실패: '+e.message); el.disabled=false; }); return; }
-    if(action==='tour-change'){ var u=prompt('바꿀 대회 페이지 주소를 붙여 넣어 주세요\n(예: https://esports.sooplive.com/gggl/tournament/lolbjmatch/3017/table)', (STATE.tournament&&STATE.tournament.url)||''); if(!u) return;
-      api('POST','/api/gggl',{url:u}).then(function(r){ STATE.tournament=r.gggl; tourPick(null,null); toast('대회를 바꿨어요: '+(r.gggl.title||'')); stashMemoDraft(); render(); }).catch(function(e){ alert(e.message); }); return; }
     if(action==='adm-toggle'){ ADM.open=!ADM.open; stashMemoDraft(); render(); if(ADM.open) loadAdmin(); return; }
     if(action==='adm-tab'){ ADM.tab=el.getAttribute('data-tab'); stashMemoDraft(); render(); loadAdmin(); return; }
     if(action==='audit-more'){ ADM.auditAll=true; stashMemoDraft(); render(); return; }

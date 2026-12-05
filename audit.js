@@ -86,8 +86,6 @@ async function describe(req) {
     const k = String(b.key || '').split('|');
     return ['숲뿌리그 스코어', b.a === null && b.b === null ? `${k[0]} ${short(k[1], 20)} VS ${short(k[2], 20)} 지움` : `${k[0]} ${short(k[1], 20)} ${b.a} : ${b.b} ${short(k[2], 20)}`];
   }
-  if (m === 'POST' && p === '/api/gggl') return ['대진표 대회 바꾸기', short(b.url, 80)];
-  if (m === 'POST' && p === '/api/gggl/refresh') return ['대진표 새로고침', '', true];
   if (m === 'POST' && p === '/api/roulette/start') return ['후원 룰렛 수집 시작', short(b.streamer)];
   if (m === 'POST' && p === '/api/roulette/stop') return ['후원 룰렛 수집 중지', ''];
   if (m === 'POST' && p === '/api/roulette/reset') return ['후원 룰렛 명단 초기화', ''];
