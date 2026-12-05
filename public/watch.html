@@ -1240,7 +1240,8 @@
       var r = await wlPost('/api/watchlist', { q: f.get('q'), memo: f.get('memo') });
       renderWatchlist(r.list);
       this.reset();
-      toast(r.added ? '⭐ ' + r.id + ' 추가했어요' : r.id + ' 메모를 바꿨어요');
+      var who = r.nick ? r.nick + '(' + r.id + ')' : r.id;
+      toast(r.added ? (r.guessed ? '⭐ ' + r.id + ' 추가했어요 · 아직 본 적 없는 아이디예요 (닉네임이었다면 그 사람이 들어오면 아이디로 바뀌어요)' : '⭐ ' + who + ' 추가했어요') : who + ' 메모를 바꿨어요');
     } catch(err) { $('wlError').textContent = err.message; $('wlError').hidden = false; }
   });
   $('wlList').addEventListener('click', async function(e){

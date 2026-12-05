@@ -419,6 +419,46 @@ let wlAlerts = []; // [{ seq, ts, id, nick, message }] 오래된 → 최신
 let wlSeq = 0;
 let wlSaveTimer = null;
 function wlRebuild() { watchSet = new Set(watchlist.map((w) => w.id)); }
+// 이 서버가 아는 사람들: 아이디 → 닉네임들 (참여 중 · 24시간 안에 나간 · 7일 채팅 · 채팅방에서 본 닉네임 · 제재 기록)
+function knownPeople() {
+  const ids = new Map(); // 아이디 → Set(닉네임)
+  const add = (id, nick) => { if (!id) return; if (!ids.has(id)) ids.set(id, new Set()); if (nick && nick !== id) ids.get(id).add(nick); };
+  for (const [id, v] of presentUsers()) add(id, v.nick);
+  for (const [id, d] of departed) add(id, d.nick);
+  for (const r of chatLog) add(r[1], r[2]);
+  for (const [id, n] of nickNow) add(id, n);
+  for (const [id, items] of byUser) add(id, items[0] && items[0][1]);
+  return ids;
+}
+// 닉네임 → 아이디들. 대소문자까지 같은 것 먼저, 없으면 대소문자 무시
+function idsByNick(people, nick) {
+  // 앞뒤 공백(전각 공백 포함)은 빼고 비교: 입력칸 글자는 앞뒤 공백이 지워져서 온다
+  const exact = [], loose = [], tn = String(nick).trim(), ln = tn.toLowerCase();
+  for (const [id, nicks] of people) for (const n of nicks) {
+    const t = n.trim();
+    if (t === tn) { exact.push(id); break; }
+    if (t.toLowerCase() === ln) { loose.push(id); break; }
+  }
+  return exact.length ? exact : loose;
+}
+// 예전에 닉네임으로 추가해서 아이디 자리에 닉네임이 들어간 주의 시청자: 그 닉네임인 사람이 한 명으로 확인되면 진짜 아이디로 바꾼다
+function wlFixNickIds() {
+  if (!watchlist.length) return false;
+  let people = null, changed = false;
+  for (const w of watchlist.slice()) {
+    people = people || knownPeople();
+    if (people.has(w.id)) continue; // 본 적 있는 아이디면 그대로
+    const ids = idsByNick(people, w.id).filter((x) => x !== w.id);
+    if (ids.length !== 1) continue;
+    const real = ids[0], dup = watchlist.find((x) => x.id === real);
+    if (dup) { if (!dup.memo && w.memo) dup.memo = w.memo; watchlist = watchlist.filter((x) => x !== w); }
+    else { w.nick = w.nick || w.id; w.id = real; }
+    console.log('[watchlist] 닉네임 "' + (w.nick || '') + '" 자리를 아이디 ' + real + ' 로 고침');
+    changed = true;
+  }
+  if (changed) { wlRebuild(); wlSaveSoon(); }
+  return changed;
+}
 function wlSaveSoon() {
   if (wlSaveTimer) return;
   wlSaveTimer = setTimeout(async () => {
@@ -1002,8 +1042,10 @@ function mount(app) {
         joinedAt: inRoom ? ((present.get(w.id) || {}).joinedAt || w.lastJoinAt || 0) : 0 };
     });
   }
+  let wlFixAt = 0;
   app.get('/api/watchlist', async (req, res) => {
     await ensureLoaded();
+    if (Date.now() - wlFixAt > 3 * 60 * 1000) { wlFixAt = Date.now(); try { wlFixNickIds(); } catch (e) { console.error('[watchlist] 아이디 고치기 실패', e.message); } }
     res.json({ status: chatStatus, list: wlView(), seq: wlSeq, alerts: wlAlerts.slice(-100).reverse() });
   });
   // 화면이 몇 초마다 부른다: since 다음 알림만 (최신순)
@@ -1032,26 +1074,26 @@ function mount(app) {
     const q = String((req.body || {}).q || '').trim();
     const memo = String((req.body || {}).memo || '').trim().slice(0, 100);
     if (!q) return res.status(400).json({ error: '아이디나 닉네임을 입력해주세요' });
-    let id = '';
-    const present = presentUsers();
-    if (present.has(normId(q)) || byUser.has(normId(q))) id = normId(q);
+    // 1) 본 적 있는 아이디 → 2) 닉네임으로 아이디 찾기 (지금 참여 중 · 24시간 안에 나간 · 7일 채팅 · 제재 기록)
+    // 3) 둘 다 아니고 아이디 모양이면 아직 본 적 없는 아이디로 추가 (닉네임이었다면 그 사람이 보이면 아이디로 고친다)
+    let id = '', guessed = false;
+    const present = presentUsers(), people = knownPeople(), qid = normId(q);
+    if (people.has(qid)) id = qid;
+    else if (people.has(qid.toLowerCase())) id = qid.toLowerCase();
     if (!id) {
-      const byNick = [...present].filter(([, v]) => v.nick === q).map(([pid]) => pid);
+      const byNick = idsByNick(people, q);
       if (byNick.length === 1) id = byNick[0];
-      else if (byNick.length > 1) return res.status(409).json({ error: '같은 닉네임이 여러 명이에요. 아이디로 추가해주세요: ' + byNick.join(', ') });
+      else if (byNick.length > 1) return res.status(409).json({ error: '"' + q + '" 닉네임이 여러 명이에요. 아이디로 추가해주세요: ' + byNick.slice(0, 10).join(', ') });
     }
-    if (!id) {
-      for (const [uid, items] of byUser) if (items[0] && items[0][1] === q) { id = uid; break; }
-    }
-    if (!id && /^[A-Za-z0-9_]{3,40}$/.test(q)) id = q; // 아직 본 적 없는 아이디도 그대로 추가
-    if (!id) return res.status(404).json({ error: '"' + q + '"인 참여자를 찾지 못했어요. 아이디로 추가해주세요.' });
+    if (!id && /^[A-Za-z0-9_]{3,40}$/.test(q)) { id = q.toLowerCase(); guessed = true; }
+    if (!id) return res.status(404).json({ error: '"' + q + '" 닉네임인 시청자를 찾지 못했어요 (지금 참여 중 · 24시간 안에 나간 · 7일 안에 채팅 친 사람 중). 아이디로 추가해주세요.' });
     const nick = (present.get(id) || {}).nick || nickInfo(id).nick;
     const old = watchlist.find((w) => w.id === id);
     if (old) { if (memo) old.memo = memo; }
     else watchlist.unshift({ id, nick: nick !== id ? nick : '', memo, addedAt: Date.now(), lastChatAt: 0 });
     wlRebuild();
     wlSaveSoon();
-    res.json({ ok: true, id, added: !old, list: wlView() });
+    res.json({ ok: true, id, nick: nick !== id ? nick : '', added: !old, guessed, list: wlView() });
   });
   app.post('/api/watchlist/:id', async (req, res) => {
     await ensureLoaded();
