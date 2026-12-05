@@ -155,6 +155,8 @@
   .vrow{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);padding:10px 12px;}
   .vrow .vname{font-weight:800;font-size:14.5px;}
   .vrow .mag{margin-left:auto;}
+  .vrow .v-watch{margin-left:auto;padding:3px 8px;}
+  .vrow .v-watch + .mag{margin-left:0;}
   .vempty{color:var(--text-dim);font-size:13px;text-align:center;padding:26px 8px;}
   .page-tab .cnt{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;margin-left:6px;padding:0 5px;text-align:center;}
   .wl-add{display:flex;gap:8px;flex-wrap:wrap;}
@@ -951,6 +953,10 @@
     return esc(t.slice(0,i)) + '<mark>' + esc(t.slice(i, i+q.length)) + '</mark>' + esc(t.slice(i+q.length));
   }
   function vDay(ts){ var d = new Date(ts); return d.toDateString() === new Date().toDateString() ? '' : (d.getMonth()+1) + '/' + d.getDate() + ' '; }
+  // 검색 줄의 주의 시청자 버튼 (누르면 바로 추가 · 해제, 🔍 창 버튼과 같은 처리)
+  function wlBtn(id, on){
+    return '<button type="button" class="hx-watch v-watch' + (on ? ' on' : '') + '" data-wl-toggle="' + esc(id) + '" data-on="⭐ 주의 해제" data-off="☆ 주의 추가" title="' + (on ? '주의 시청자에서 빼기' : '주의 시청자로 추가') + '">' + (on ? '⭐ 주의 해제' : '☆ 주의 추가') + '</button>';
+  }
   function renderSearch(d){
     var st = d.status || {state:'idle'}, live = st.state === 'live';
     $('vStats').innerHTML = (live ? '<span>지금 참여 중 <b>' + fmt(d.viewerCount) + '</b>명</span>' : '<span>지금은 방송이 꺼져 있어요</span>') +
@@ -971,13 +977,12 @@
           : u.kicked
             ? '<span class="tag k" title="강퇴된 시각">🚫 강퇴 ' + vDay(u.leftAt) + hm(u.leftAt) + '</span>'
             : '<span class="tag out" title="들어왔다가 나간 시각">⚪ 나감 ' + (u.joinedAt ? vDay(u.joinedAt) + hm(u.joinedAt) + '~' : vDay(u.leftAt)) + hm(u.leftAt) + '</span>') +
-        (u.watched ? '<span class="tag" title="주의 시청자">⭐</span>' : '') +
         (u.chats ? '<span class="tag" title="최근 7일 채팅 기록 (💬 로 보기)">채팅 ' + fmt(u.chats) + '줄</span>' : '') +
         (u.sanctionsAll.total ? '<span class="tag k" title="이상호 방송 제재 (전체 기간) · 최근 90일 ' + u.sanctions90.total + '건">제재 ' + u.sanctionsAll.total + '건 · 강퇴 ' + u.sanctionsAll.kicks + ' · 채금 ' + u.sanctionsAll.mutes + '</span>' : '');
       return '<div class="vrow">' +
         '<button type="button" class="copy vname" data-copy="' + esc(u.nick) + '" title="닉네임 복사">' + hl(u.nick, d.q) + '</button>' +
         (u.id !== u.nick ? '<span class="uid">(<button type="button" class="copy" data-copy="' + esc(u.id) + '" title="아이디 복사">' + hl(u.id, d.q) + '</button>)</span>' : '') +
-        oldNickHTML({ oldNick: u.prevNick }) + tags + magBtn(u.id, u.nick, 'all') +
+        oldNickHTML({ oldNick: u.prevNick }) + tags + wlBtn(u.id, u.watched) + magBtn(u.id, u.nick, 'all') +
       '</div>';
     }).join('');
   }
@@ -1295,11 +1300,12 @@
   // 🔍 창의 ⭐ 버튼
   document.addEventListener('click', async function(e){
     var b = e.target.closest('[data-wl-toggle]'); if (!b) return;
-    var id = b.getAttribute('data-wl-toggle'), add = !wlIds.has(id);
+    var id = b.getAttribute('data-wl-toggle'), add = !(wlIds.has(id) || b.classList.contains('on'));
     try {
       await wlToggle(id, add);
       b.classList.toggle('on', add);
-      b.textContent = add ? '⭐ 주의 시청자 해제' : '☆ 주의 시청자 추가';
+      b.textContent = add ? (b.getAttribute('data-on') || '⭐ 주의 시청자 해제') : (b.getAttribute('data-off') || '☆ 주의 시청자 추가');
+      if (b.hasAttribute('data-on')) b.title = add ? '주의 시청자에서 빼기' : '주의 시청자로 추가';
     } catch(err) { toast('실패: ' + err.message); }
   });
   paintOpts();
