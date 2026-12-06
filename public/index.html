@@ -620,6 +620,7 @@
 
   // ---- ⚽ 숲뿌리그 2-3 TIER (12/6~12/9 조별예선. 리그 공지 이미지의 조추첨 결과 · 일차별 매치업을 옮겨 적음) ----
   // 매치업이 새로 나오면 LEAGUE.days 의 그 날짜 matches 에 넣으면 된다. 이름 옆 글자는 조추첨 이미지의 팀·국가 마크.
+  // 리그 결과 이미지가 나오면 그 날짜 scores 에 경기 순서대로 [왼쪽, 오른쪽] 점수를 넣는다 (매니저가 직접 넣은 스코어가 있으면 그게 먼저).
   var LEAGUE = {
     title: '숲뿌리그 2-3 TIER',
     me: '이상호',
@@ -638,8 +639,14 @@
       { date: '2026-12-06', title: '1일차', matches: [
         ['이상호','마빡'],['클리드','준밧드'],['믹슈','아뚱'],['서도일','싸커러리'],['킴성태','으네'],['스카우터','오아'],
         ['뿌꾸','쪼이'],['금강신','장츄르'],['스맵','봉준'],['꾸티뉴','카민'],['저라뎃','강하리'],['벨로드','써니']
+      ], scores: [
+        [2,2],[4,0],[5,2],[3,2],[1,0],[2,1],
+        [3,0],[6,0],[4,0],[2,1],[0,2],[3,3]
       ] },
-      { date: '2026-12-07', title: '2일차', matches: [] },
+      { date: '2026-12-07', title: '2일차', matches: [
+        ['임유진','강하리'],['저라뎃','박사장'],['서도일','카민'],['쪼이','아뚱'],['김민교','금강신'],['클리드','키리콩'],
+        ['뿌꾸','믹슈'],['빅윈','꿀탱탱'],['킴성태','마빡'],['정준홍','준밧드'],['오아','써니'],['장츄르','오메킴']
+      ] },
       { date: '2026-12-08', title: '3일차', matches: [] },
       { date: '2026-12-09', title: '4일차', matches: [] }
     ]
@@ -657,7 +664,12 @@
   }
   // 경기 스코어 (매니저 모두가 같이 씀, 서버 leagueScores). 열쇠 = '날짜|왼쪽|오른쪽'
   function lgKey(day, m){ return day.date+'|'+m[0]+'|'+m[1]; }
-  function lgScore(day, m){ var x=(STATE.leagueScores||{})[lgKey(day, m)]; return x && x.length>=2 ? x : null; }
+  function lgScore(day, m){
+    var x=(STATE.leagueScores||{})[lgKey(day, m)];
+    if (x && x.length>=2) return x;
+    var i = day.matches.indexOf(m), o = day.scores && day.scores[i]; // 리그 결과 이미지의 공식 점수
+    return o && o.length>=2 ? o : null;
+  }
   // 승자: 1 = 왼쪽, -1 = 오른쪽, 0 = 무승부
   function lgWinner(sc){ return !sc || sc[0]===sc[1] ? 0 : (sc[0]>sc[1] ? 1 : -1); }
   // 조 순위: 승 3점 · 무 1점 · 패 0점 → 승점, 득실차, 다득점 순 (스코어 넣은 경기만 센다)
@@ -782,7 +794,7 @@
           '<span class="colon">:</span>'+
           '<div class="field"><label>'+esc(m[1])+'</label><input type="number" name="b" min="0" max="99" inputmode="numeric" value="'+(sc?sc[1]:'')+'" required></div>'+
         '</div>'+
-        '<div class="modal-actions">'+(sc?'<button type="button" class="btn" data-action="league-score-clear" data-date="'+esc(date)+'" data-k="'+k+'">스코어 지우기</button>':'<span></span>')+
+        '<div class="modal-actions">'+((STATE.leagueScores||{})[lgKey(day, m)]?'<button type="button" class="btn" data-action="league-score-clear" data-date="'+esc(date)+'" data-k="'+k+'">스코어 지우기</button>':'<span></span>')+
           '<button type="submit" class="btn primary">저장</button></div>'+
       '</form>', '');
     var inp = document.querySelector('#league-score-form input[name=a]'); if(inp){ inp.focus(); inp.select(); }
