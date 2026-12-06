@@ -310,7 +310,8 @@
   .lg-p span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .lg-p .tm{flex:none;font-size:10.5px;color:var(--text-dim);}
   .lg-p.mine span:first-child{color:var(--accent);font-weight:800;}
-  .lg-ms{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;}
+  /* 경기 칸 최소 300px: 스코어 + 승·패 표시가 붙어도 4글자 이름이 다 보이게 (좁으면 한 줄에 칸 수를 줄인다) */
+  .lg-ms{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:8px;}
   .lg-m{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface-2);border-radius:10px;padding:7px 9px;font-size:13px;}
   .lg-m.mine{border-color:var(--accent);background:var(--accent-soft);}
   .lg-m .no{font-size:10.5px;font-weight:800;color:var(--text-dim);}
