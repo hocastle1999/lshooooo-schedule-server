@@ -104,10 +104,17 @@
 
   // 🔤 글자 변환은 화면 위에 떠 있는 작은 창: 뒤를 가리지 않아서 메모장과 같이 쓸 수 있고, 제목 줄을 끌어서 옮긴다 (자리는 이 브라우저에 기억)
   var POS_KEY = 'ucPos';
-  function clampPos(x, y, w, h){
-    var maxX = Math.max(0, window.innerWidth - Math.min(w, window.innerWidth)), maxY = Math.max(0, window.innerHeight - Math.min(h, window.innerHeight)); // 창 전체가 화면 안에
-    return { x: Math.min(Math.max(0, x), maxX), y: Math.min(Math.max(0, y), maxY) };
+  // 자리·크기 {x, y, w, h}: 창 전체가 화면 안에, 너무 작아지지 않게
+  var UC_MIN_W = 320, UC_MIN_H = 260;
+  function ucClamp(g){
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var w = Math.max(Math.min(g.w, vw - 16), Math.min(UC_MIN_W, vw - 16));
+    var h = Math.max(Math.min(g.h, vh - 16), Math.min(UC_MIN_H, vh - 16));
+    var x = Math.min(Math.max(g.x, 8), vw - w - 8), y = Math.min(Math.max(g.y, 8), vh - h - 8);
+    return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
   }
+  function ucApply(box, g){ box.style.left = g.x+'px'; box.style.top = g.y+'px'; box.style.width = g.w+'px'; box.style.height = g.h+'px'; }
+  function ucGeo(box){ var r = box.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
   window.openUnicodeModal = function(){
     var box = document.getElementById('uc-float');
     if(box){ var t0 = document.getElementById('uc-input'); if(t0){ t0.focus(); t0.select(); } return; } // 이미 열려 있으면 입력칸으로
@@ -121,16 +128,18 @@
         '<button type="button" class="uc-x" data-uc-close="1" aria-label="닫기" title="닫기">✕</button>'+
       '</div>'+
       '<div class="uc-body">'+
-        '<p class="uc-help">글을 입력하면 스타일별로 바뀐 글자가 나와요. 복사해서 채팅·닉네임·공지에 붙여 넣으면 돼요. 대부분은 영어·숫자만 바뀌고, \'한글 가능\' 스타일은 한글에도 돼요. 일부 기기나 채팅창에서는 빈 네모로 보일 수 있어요. 창을 띄운 채로 메모장도 쓸 수 있고, 제목 줄을 끌면 옮겨져요.</p>'+
+        '<p class="uc-help">글을 입력하면 스타일별로 바뀐 글자가 나와요. 복사해서 채팅·닉네임·공지에 붙여 넣으면 돼요. 대부분은 영어·숫자만 바뀌고, \'한글 가능\' 스타일은 한글에도 돼요. 일부 기기나 채팅창에서는 빈 네모로 보일 수 있어요. 창을 띄운 채로 메모장도 쓸 수 있고, 제목 줄을 끌면 옮겨지고 오른쪽 아래 모서리를 끌면 크기가 바뀌어요.</p>'+
         '<textarea id="uc-input" class="rules-edit" style="min-height:60px;" placeholder="예: Lee Sang Ho 2026"></textarea>'+
         '<div class="uc-list" id="uc-list">'+rowsHTML()+'</div>'+
-      '</div>';
+      '</div>'+
+      '<div class="uc-grip" data-uc-size="1" title="끌어서 크기 조절"></div>';
     document.body.appendChild(box);
-    var w = box.offsetWidth, h = box.offsetHeight, p = null;
-    try { p = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); } catch(e) {}
-    if(!p) p = { x: (window.innerWidth - w) / 2, y: Math.max(12, (window.innerHeight - h) / 2) };
-    p = clampPos(p.x, p.y, w, h);
-    box.style.left = p.x + 'px'; box.style.top = p.y + 'px';
+    var g = null;
+    try { g = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); } catch(e) {}
+    var dw = Math.min(600, window.innerWidth - 16), dh = Math.min(640, window.innerHeight - 24);
+    if(!g) g = { x: (window.innerWidth - dw) / 2, y: (window.innerHeight - dh) / 2 };
+    if(!g.w || !g.h){ g.w = dw; g.h = dh; } // 예전에 자리만 기억한 경우
+    ucApply(box, ucClamp(g));
     var ta = document.getElementById('uc-input');
     ta.value = lastText || 'Lee Sang Ho 2026';
     paint();
@@ -138,37 +147,37 @@
   };
   function closeFloat(){ var box = document.getElementById('uc-float'); if(box) box.remove(); }
 
-  // 제목 줄 끌기 (마우스·터치)
+  // 제목 줄을 끌면 옮기기, 오른쪽 아래 모서리를 끌면 크기 (마우스·터치)
   var drag = null;
   document.addEventListener('pointerdown', function(ev){
+    if(ev.button !== 0) return;
+    var grip = ev.target.closest && ev.target.closest('#uc-float [data-uc-size]');
     var head = ev.target.closest && ev.target.closest('#uc-float .uc-head');
-    if(!head || ev.target.closest('a,button')) return;
-    var box = document.getElementById('uc-float'), r = box.getBoundingClientRect();
-    drag = { dx: ev.clientX - r.left, dy: ev.clientY - r.top, id: ev.pointerId };
-    head.setPointerCapture(ev.pointerId);
+    if(!grip && (!head || ev.target.closest('a,button'))) return;
+    var box = document.getElementById('uc-float');
+    drag = { mode: grip ? 'size' : 'move', sx: ev.clientX, sy: ev.clientY, g: ucGeo(box), id: ev.pointerId };
+    (grip || head).setPointerCapture(ev.pointerId);
     box.classList.add('dragging');
     ev.preventDefault();
   });
   document.addEventListener('pointermove', function(ev){
     if(!drag || ev.pointerId !== drag.id) return;
     var box = document.getElementById('uc-float'); if(!box){ drag = null; return; }
-    var p = clampPos(ev.clientX - drag.dx, ev.clientY - drag.dy, box.offsetWidth, box.offsetHeight);
-    box.style.left = p.x + 'px'; box.style.top = p.y + 'px';
+    var dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy, g = drag.g;
+    ucApply(box, ucClamp(drag.mode === 'move' ? { x: g.x + dx, y: g.y + dy, w: g.w, h: g.h } : { x: g.x, y: g.y, w: g.w + dx, h: g.h + dy }));
   });
   function endDrag(ev){
     if(!drag || ev.pointerId !== drag.id) return;
     drag = null;
     var box = document.getElementById('uc-float'); if(!box) return;
     box.classList.remove('dragging');
-    try { localStorage.setItem(POS_KEY, JSON.stringify({ x: parseFloat(box.style.left), y: parseFloat(box.style.top) })); } catch(e) {}
+    try { localStorage.setItem(POS_KEY, JSON.stringify(ucGeo(box))); } catch(e) {}
   }
   document.addEventListener('pointerup', endDrag);
   document.addEventListener('pointercancel', endDrag);
-  // 창 크기가 바뀌어 화면 밖으로 나가면 안으로 데려오기
+  // 브라우저 창 크기가 바뀌어 화면 밖으로 나가면 안으로 데려오기
   window.addEventListener('resize', function(){
-    var box = document.getElementById('uc-float'); if(!box) return;
-    var p = clampPos(parseFloat(box.style.left), parseFloat(box.style.top), box.offsetWidth, box.offsetHeight);
-    box.style.left = p.x + 'px'; box.style.top = p.y + 'px';
+    var box = document.getElementById('uc-float'); if(box) ucApply(box, ucClamp(ucGeo(box)));
   });
   document.addEventListener('keydown', function(ev){
     if(ev.key === 'Escape' && document.getElementById('uc-float') && ev.target && ev.target.closest && ev.target.closest('#uc-float')) closeFloat();
@@ -223,8 +232,9 @@
   var css = document.createElement('style');
   css.textContent =
     // 떠 있는 창: 메모장(15) 위, 다른 팝업(20) 아래
-    '.uc-float{position:fixed;z-index:18;width:min(600px,calc(100vw - 16px));max-height:calc(100vh - 24px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);overflow:hidden;}'+
+    '.uc-float{position:fixed;z-index:18;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);overflow:hidden;}'+
     '.uc-float.dragging{opacity:.92;user-select:none;}'+
+    '.uc-float{position:fixed;}'+
     '.uc-head{display:flex;align-items:center;gap:8px;padding:12px 12px 10px 16px;cursor:move;touch-action:none;border-bottom:1px solid var(--border);background:var(--surface-2);}'+
     '.uc-head b{font-size:15px;font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'+
     '.uc-head .btn{padding:3px 10px;font-size:12px;font-weight:700;text-decoration:none;flex:none;}'+
@@ -232,7 +242,9 @@
     '.uc-x:hover{color:var(--text);background:var(--surface);}'+
     '.uc-body{display:flex;flex-direction:column;gap:10px;padding:12px 16px 16px;min-height:0;flex:1;}'+
     '.uc-help{margin:0;font-size:12px;color:var(--text-dim);line-height:1.5;}'+
-    '.uc-list{display:flex;flex-direction:column;gap:6px;max-height:46vh;min-height:0;overflow-y:auto;padding-right:2px;}'+
+    '.uc-list{display:flex;flex-direction:column;gap:6px;flex:1;min-height:0;overflow-y:auto;padding-right:2px;}'+
+    '.uc-grip{position:absolute;right:0;bottom:0;width:22px;height:22px;z-index:3;cursor:nwse-resize;touch-action:none;'+
+      'background:linear-gradient(135deg, transparent 0 45%, var(--accent) 45% 52%, transparent 52% 64%, var(--accent) 64% 71%, transparent 71%);}'+
     '.uc-row{display:grid;grid-template-columns:auto 118px 1fr auto;align-items:center;gap:8px;border:1px solid var(--border);border-radius:10px;padding:7px 9px;background:var(--surface-2);}'+
     '.uc-row.fav{border-color:var(--accent);}'+
     '.uc-star{background:none;border:none;padding:0 2px;font-size:17px;line-height:1;cursor:pointer;color:var(--text-dim);}'+
