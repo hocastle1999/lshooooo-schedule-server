@@ -586,13 +586,15 @@ function presentUsers() {
 //   · 채팅 공지 매크로: 최근 3분 안에 매니저들이 돌리는 공지(매장 대상 · 중계 채팅 공지 · 시네티 채팅 공지)의
 //     문구를 친 매니저. 공지는 150~250초마다 돌아서 같은 문구 반복으로는 3분 안에 못 잡는다.
 //   · 같은 문구 반복: 최근 10분 안에 같은 긴 문구(짧은 웃음·감탄 빼고)를 2번 이상
-//   · 명령어 자동 답변: 시청자가 !명령어를 친 뒤 3초 안에 답을 침 (사람 손으로는 거의 불가능)
+//   · 명령어 자동 답변: 시청자가 !명령어를 친 뒤 1.5초 안에 답하기를 최근 10분 안에 2번 이상
+//     (자동 답변은 0~0.6초 만에 올라온다. 사람이 우연히 명령어 바로 뒤에 한 번 친 채팅은 잡지 않는다)
 // 매니저가 친 채팅 중 '!' 이 들어간 것(명령어)은 셋 다 보지 않는다.
 // 한 번 잡히면 15분 동안 표시한다 (매크로 간격 사이에 깜빡이지 않게).
 const MACRO_WINDOW_MS = 3 * 60 * 1000;
 const MACRO_REPEAT_MS = 10 * 60 * 1000;
 const MACRO_KEEP_MS = 15 * 60 * 1000;
-const MACRO_REPLY_MS = 3000;
+const MACRO_REPLY_MS = 1500;
+const MACRO_REPLY_MIN = 2;
 // 매니저들이 돌리는 공지 매크로의 특징 문구 (띄어쓰기·기호를 빼고 비교)
 const MACRO_PHRASES = ['매장대상', '중계채팅공지', '시네티채팅공지', '1채팅35반응', '중계시제재기준이높습니다', '영화감상에방해되는채팅', '매니저가아닌분들의채팅관리'];
 const macroSeen = new Map(); // 아이디 → { reason, at, sample }
@@ -606,6 +608,7 @@ function macroScan(force) {
   while (i >= 0 && chatLog[i][0] >= from) i--;
   const recent = chatLog.slice(i + 1);
   const counts = new Map(); // 아이디 → Map(문구 → 횟수)
+  const replies = new Map(); // 아이디 → 명령어 바로 뒤에 친 횟수
   for (let k = 0; k < recent.length; k++) {
     const [ts, id, , msg] = recent[k];
     if (!managerIds.has(id) || id === STREAMER) continue;
@@ -617,12 +620,15 @@ function macroScan(force) {
       const key = macroKey(msg);
       if (MACRO_PHRASES.some((p) => key.includes(p))) macroSeen.set(id, { reason: '채팅 공지 매크로', at: ts, sample: String(msg).replace(/\s+/g, ' ').slice(0, 80) });
     }
-    // 명령어 자동 답변: 바로 앞 3초 안에 다른 사람이 친 !명령어가 있으면 (웃음·감탄 같은 짧은 채팅은 답으로 안 침)
+    // 명령어 자동 답변: 바로 앞 1.5초 안에 다른 사람이 친 !명령어가 있고, 그런 일이 10분 안에 2번 이상
+    // (웃음·감탄 같은 짧은 채팅은 답으로 안 침)
     if (!macroIgnorable(t)) {
       for (let j = k - 1; j >= 0 && ts - recent[j][0] <= MACRO_REPLY_MS; j--) {
         const prev = recent[j];
         if (prev[0] <= ts && prev[1] !== id && String(prev[3]).trim().startsWith('!')) {
-          macroSeen.set(id, { reason: '명령어 자동 답변', at: ts, sample: String(prev[3]).trim().slice(0, 30) + ' → ' + String(msg).slice(0, 60) });
+          const n = (replies.get(id) || 0) + 1;
+          replies.set(id, n);
+          if (n >= MACRO_REPLY_MIN) macroSeen.set(id, { reason: '명령어 자동 답변', at: ts, sample: String(prev[3]).trim().slice(0, 30) + ' → ' + String(msg).slice(0, 60) });
           break;
         }
       }
