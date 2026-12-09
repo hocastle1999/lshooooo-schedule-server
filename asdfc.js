@@ -142,7 +142,48 @@ async function loadReviews() {
   return days;
 }
 
+// ---- 숲뿌리그 조별 순위 표의 '등급' 칸: 선수마다 asdfc.kr 공식 등급만 (6시간 기억, 0.6초 간격으로 천천히) ----
+const GR_KEEP_MS = 6 * 60 * 60 * 1000, GR_FAIL_MS = 30 * 60 * 1000;
+const grCache = new Map(); // 아이디 → { at, grade: { name, imageUrl } | null }
+const grQueue = [];
+let grBusy = false;
+function grFresh(hit) { return Boolean(hit) && Date.now() - hit.at < (hit.fail ? GR_FAIL_MS : GR_KEEP_MS); }
+async function grWork() {
+  if (grBusy) return;
+  grBusy = true;
+  try {
+    while (grQueue.length) {
+      const slug = grQueue.shift(), hit = grCache.get(slug);
+      if (grFresh(hit)) continue;
+      const known = cache.get(slug); // 이름을 눌러 이미 받은 것이 있으면 그걸로
+      if (known && Date.now() - known.at < CACHE_MS) { grCache.set(slug, { at: Date.now(), grade: known.data.grade }); continue; }
+      try {
+        const res = await fetch(API + encodeURIComponent(slug), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+        if (res.status === 404) grCache.set(slug, { at: Date.now(), grade: null });
+        else if (!res.ok) throw new Error('asdfc.kr 응답 ' + res.status);
+        else grCache.set(slug, { at: Date.now(), grade: pickGrade((await res.json()).grade) });
+      } catch (e) {
+        grCache.set(slug, { at: Date.now(), fail: true, grade: hit ? hit.grade : null });
+      }
+      await new Promise((r) => setTimeout(r, 600));
+    }
+  } finally { grBusy = false; }
+}
+
 function mount(app) {
+  // 숲뿌리그 등급 { grades: { 아이디: { name, imageUrl } | null }, pending: 아직 모르는 수 }
+  app.get('/api/league/grades', (req, res) => {
+    const ids = String(req.query.ids || '').split(',').filter((x) => /^[a-z0-9][a-z0-9_-]{1,39}$/i.test(x)).slice(0, 40);
+    const grades = {};
+    let pending = 0;
+    for (const slug of ids) {
+      const hit = grCache.get(slug);
+      if (hit) grades[slug] = hit.grade; else pending++;
+      if (!grFresh(hit) && !grQueue.includes(slug)) grQueue.push(slug);
+    }
+    if (grQueue.length) grWork().catch(() => {});
+    res.json({ grades, pending });
+  });
   // ⚽ 숲뿌리그 경기별 리뷰 { days: { 일차: { n, title, url, matches:[{no,g,a,b,sa,sb,text}] } } }
   app.get('/api/league/reviews', async (req, res) => {
     try {
