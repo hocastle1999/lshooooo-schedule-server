@@ -104,12 +104,20 @@ const lolCache = new Map(); // '이름#태그'(소문자) → { at, data }
 const lolQueue = [];
 let lolBusy = false;
 
+// 신청서에 잘못 적힌 롤 아이디 바로잡기: '적힌 이름#태그'(소문자) → '진짜 이름#태그' (매니저가 딥롤에서 확인해 준 것)
+const LOL_FIX = {
+  '도니언#7777': '도니언#kkkk', // 서도일
+};
 // 신청서의 롤 아이디 칸: "dnxo#kr1,dnxo#kr2" · "냐하하#2698 / 머히냥#222" · "사람 안 믿어KR1" 처럼 여러 개 · 태그 없는 것도 있다
 function parseRiotIds(str) {
   return String(str || '').split(/[,/]|\s{2,}/).map((x) => x.trim()).filter(Boolean).map((x) => {
-    let m = x.match(/^(.+?)\s*#\s*(.+)$/); // 태그에 띄어쓰기를 넣어 적은 것도 (태그엔 띄어쓰기가 없다)
+    let m = x.match(/^(.+?)\s*#\s*(.+)$/); // 태그에도 띄어쓰기가 있을 수 있다 (예: 사나이묵직한주먹#산 본)
     if (!m) m = x.match(/^(.+?)\s*(KR\d+)$/i); // '#' 을 빠뜨린 것
-    return m ? { name: m[1].trim(), tag: m[2].replace(/\s+/g, '') } : { name: x, tag: '' };
+    const id = m ? { name: m[1].trim(), tag: m[2].trim().replace(/\s+/g, ' ') } : { name: x, tag: '' };
+    const fix = LOL_FIX[lolKey(id)];
+    if (!fix) return id;
+    const k = fix.indexOf('#');
+    return { name: fix.slice(0, k), tag: fix.slice(k + 1) };
   });
 }
 function lolKey(id) { return (id.name + '#' + id.tag).toLowerCase(); }
