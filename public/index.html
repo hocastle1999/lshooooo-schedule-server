@@ -710,7 +710,14 @@
         ['이상호','킴성태'],['꾸티뉴','서도일'],['스맵','꿀탱탱'],['스카우터','벨로드'],['김민교','오메킴'],['클리드','정준홍'],
         ['뿌꾸','아뚱'],['마빡','으네'],['봉준','빅윈'],['임유진','박사장'],['키리콩','준밧드'],['싸커러리','카민']
       ] }
-    ]
+    ],
+    // 토너먼트 (조추첨식 공지 이미지): 각 조 1 · 2위 16명. 12/10 16강 · 8강, 12/11 결승(잠실 DN 콜로세움)
+    // 16강 대진 [조, 순위, 조, 순위] — 위에서부터, 왼쪽 4경기 이긴 사람끼리 · 오른쪽 4경기 이긴 사람끼리 올라가 결승
+    knockout: {
+      r16: '2026-12-10', final: '2026-12-11', place: '잠실 DN 콜로세움',
+      left:  [['A',1,'B',2],['C',1,'D',2],['E',1,'F',2],['G',1,'H',2]],
+      right: [['B',1,'A',2],['D',1,'C',2],['F',1,'E',2],['H',1,'G',2]]
+    }
   };
   var LG_OPEN = true;
   try { LG_OPEN = localStorage.getItem('league-open') !== '0'; } catch(e) {}
@@ -746,6 +753,31 @@
     }); });
     return Object.keys(rec).map(function(k){ var r=rec[k]; r.pts=r.w*3+r.d; r.gd=r.gf-r.ga; return r; })
       .sort(function(a,b){ return (b.pts-a.pts) || (b.gd-a.gd) || (b.gf-a.gf) || (a.i-b.i); });
+  }
+  // 토너먼트 16강 대진표. 이름은 순위 탭과 같은 계산 (조 6경기 점수가 다 들어오면 확정)
+  function lgKoHTML(){
+    var K = LEAGUE.knockout, tables = {};
+    LEAGUE.groups.forEach(function(g){
+      var t = lgTable(g);
+      tables[g.name] = { t:t, done: t.every(function(r){ return r.n >= g.players.length-1; }) };
+    });
+    function seat(gn, rk){
+      var T = tables[gn], r = T && T.t[rk-1], nm = r ? r.name : '';
+      return '<div class="lg-p'+(nm===LEAGUE.me?' mine':'')+'"><span>'+
+        (nm ? '<button type="button" class="lg-name" data-action="league-player" data-name="'+esc(nm)+'" title="눌러서 스쿼드 · 공식경기">'+esc(nm)+'</button>' : '?')+
+        (T && !T.done ? ' <small style="color:var(--text-dim);">(현재)</small>' : '')+
+        '</span><span class="tm">'+gn+'조 '+rk+'위</span></div>';
+    }
+    function side(list, label, start){
+      return list.map(function(m, i){
+        var mine = [seat(m[0],m[1]), seat(m[2],m[3])].join('');
+        return '<div class="lg-g'+(mine.indexOf(' mine')>=0?' mine':'')+'"><h4>16강 '+(start+i)+'경기 · '+label+'</h4>'+mine+'</div>';
+      }).join('');
+    }
+    return '<p class="updated" style="margin:0 0 8px;">16강 · 8강 '+lgDay(K.r16)+' · 결승 '+lgDay(K.final)+' ('+esc(K.place)+')'+
+      ' · 각 조 1 · 2위 · 왼쪽 1~4경기 · 오른쪽 5~8경기에서 이긴 사람끼리 위에서부터 차례로 붙어 올라가요'+
+      ' · 조 경기가 다 안 끝난 조는 <b>(현재)</b> 순위</p>'+
+      '<div class="lg-groups">'+side(K.left, '왼쪽', 1)+side(K.right, '오른쪽', 5)+'</div>';
   }
   // 선수 이름 → asdfc.kr 선발 스쿼드 · 공식경기 창 (서버가 받아서 30분 기억)
   function lgPosCls(p){ p=String(p||'').toUpperCase(); if(p==='GK') return 'gk'; if(/B$|SW/.test(p)) return 'df'; if(/(S|F|W)$|^ST|^CF/.test(p) && !/M/.test(p)) return 'fw'; return 'mf'; }
@@ -880,18 +912,22 @@
     if(!LG_OPEN) return '<section class="card">'+head+'</section>';
     var first = LEAGUE.days[0].date, last = LEAGUE.days[LEAGUE.days.length-1].date;
     var sub = '<p class="updated" style="margin:0 0 10px;">조별예선 '+lgDay(first)+' ~ '+lgDay(last)+
-      (today<first ? ' · 시작 전' : (today>last ? ' · 끝남' : ' · 진행 중'))+'</p>';
+      (today<first ? ' · 시작 전' : (today>last ? ' · 끝남' : ' · 진행 중'))+' · 토너먼트 '+lgDay(LEAGUE.knockout.r16)+' · 결승 '+lgDay(LEAGUE.knockout.final)+'</p>';
+    var LT = LG_TAB || (today>last ? 'ko' : ''); // 조별예선이 끝나면 처음엔 토너먼트
     // 처음 보이는 일차: 오늘 또는 다음 경기일, 다 지났으면 마지막 날
     var auto = LEAGUE.days.filter(function(d){ return d.date>=today; })[0] || LEAGUE.days[LEAGUE.days.length-1];
-    var day = (LG_TAB==='group' || LG_TAB==='rank') ? null : (LEAGUE.days.filter(function(d){ return d.date===LG_TAB; })[0] || auto);
+    var day = (LT==='group' || LT==='rank' || LT==='ko') ? null : (LEAGUE.days.filter(function(d){ return d.date===LG_TAB; })[0] || auto);
     var tabs = '<div class="br-stages">'+LEAGUE.days.map(function(d){
       return '<button type="button" class="br-stage'+(day===d?' on':'')+(d.date<today?' past':'')+'" data-action="league-tab" data-tab="'+d.date+'">'+
         esc(d.title)+' '+lgDay(d.date)+(d.date===today?' <span class="br-now">오늘</span>':'')+'</button>';
     }).join('')+
-      '<button type="button" class="br-stage'+(LG_TAB==='group'?' on':'')+'" data-action="league-tab" data-tab="group">조 편성</button>'+
-      '<button type="button" class="br-stage'+(LG_TAB==='rank'?' on':'')+'" data-action="league-tab" data-tab="rank">순위</button></div>';
+      '<button type="button" class="br-stage'+(LT==='group'?' on':'')+'" data-action="league-tab" data-tab="group">조 편성</button>'+
+      '<button type="button" class="br-stage'+(LT==='rank'?' on':'')+'" data-action="league-tab" data-tab="rank">순위</button>'+
+      '<button type="button" class="br-stage'+(LT==='ko'?' on':'')+'" data-action="league-tab" data-tab="ko">🏆 토너먼트 '+lgDay(LEAGUE.knockout.r16)+'~'+'</button></div>';
     var body;
-    if(LG_TAB==='group'){
+    if(LT==='ko'){
+      body = lgKoHTML();
+    } else if(LT==='group'){
       body = '<div class="lg-groups">'+LEAGUE.groups.map(function(g){
         var mine = g.players.some(function(p){ return p[0]===LEAGUE.me; });
         return '<div class="lg-g'+(mine?' mine':'')+'"><h4>GROUP '+g.name+'</h4>'+
@@ -900,7 +936,7 @@
               '<span class="tm">'+esc(p[1])+'</span></div>';
           }).join('')+'</div>';
       }).join('')+'</div>';
-    } else if(LG_TAB==='rank'){
+    } else if(LT==='rank'){
       // 조마다 승점 · 득실차 · 다득점 순 (스코어 넣은 경기만)
       var anyPlayed = Object.keys(STATE.leagueScores||{}).length > 0;
       body = '<p class="updated" style="margin:0 0 8px;">승 3점 · 무 1점 · 패 0점 → 승점, 득실차, 다득점 순'+(anyPlayed?'':' · 아직 넣은 스코어가 없어요')+'</p>'+
