@@ -7,8 +7,10 @@
 //
 // 참가 선수가 적은 롤 아이디(이름#태그)는 딥롤(deeplol.gg) 공개 API로 솔랭 티어와 딥롤이 아는 프로 · 스트리머 이름을 찾는다.
 //   summoner/summoner(아이디 → puu_id · 프로/스트리머) → summoner/summoner-realtime(솔랭 티어)
-// 한 사람씩 0.8초 간격으로 천천히, 찾은 것은 6시간 기억 (화면은 3분마다 다시 받으면서 채워진다).
+// 한 사람씩 0.8초 간격으로 천천히 찾고, 찾은 것은 저장소(sllLol)에 기록해 두고 다시 묻지 않는다
+// (SLL 칸을 지울 때까지 · 서버를 다시 켜도 그대로). 딥롤 실패만 30분 뒤 다시 찾는다. 화면은 3분마다 다시 받으면서 채워진다.
 
+const { getState, setState } = require('./store');
 const SLL_IDX = Number(process.env.SLL_IDX) || 3109; // 2026 SLL WINTER (시험할 때는 SLL_IDX=2052 같은 지난 대회로)
 const ME = 'lshooooo';
 const API = 'https://ggglapi.sooplive.com/api/v1/gggl/';
@@ -99,8 +101,23 @@ async function load() {
 
 // ---- 딥롤 ----
 const DL_API = 'https://b2c-api-cdn.deeplol.gg/summoner/';
-const DL_KEEP_MS = 6 * 60 * 60 * 1000, DL_FAIL_MS = 30 * 60 * 1000;
+const DL_FAIL_MS = 30 * 60 * 1000;
+const LOL_KEY = 'sllLol'; // 저장소: { '이름#태그'(소문자): { at, data } } — 찾은 것(없음 포함)만, 실패는 저장 안 함
 const lolCache = new Map(); // '이름#태그'(소문자) → { at, data }
+let lolLoaded = null;
+function lolLoad() {
+  if (!lolLoaded) lolLoaded = getState(LOL_KEY, {}).then((o) => {
+    for (const k of Object.keys(o || {})) if (!lolCache.has(k)) lolCache.set(k, o[k]);
+  }).catch((e) => console.error('[sll] 딥롤 기록 불러오기 실패:', e.message));
+  return lolLoaded;
+}
+async function lolSave() {
+  const o = {};
+  for (const [k, v] of lolCache) if (!v.data.error) o[k] = v;
+  try { await setState(LOL_KEY, o); } catch (e) { console.error('[sll] 딥롤 기록 저장 실패:', e.message); }
+}
+// 한 번 찾은 것은 계속 쓴다 (실패만 30분 뒤 다시)
+function lolFresh(hit) { return Boolean(hit) && (!hit.data.error || Date.now() - hit.at < DL_FAIL_MS); }
 const lolQueue = [];
 let lolBusy = false;
 
@@ -154,10 +171,11 @@ async function lolWork() {
     while (lolQueue.length) {
       const id = lolQueue.shift();
       const k = lolKey(id), hit = lolCache.get(k);
-      if (hit && Date.now() - hit.at < (hit.data.error ? DL_FAIL_MS : DL_KEEP_MS)) continue;
+      if (lolFresh(hit)) continue;
       let data;
       try { data = await lookupLol(id); } catch (e) { data = { error: e.message || '딥롤 실패' }; }
       lolCache.set(k, { at: Date.now(), data });
+      if (!data.error) await lolSave();
       await sleep(800);
     }
   } finally { lolBusy = false; }
@@ -170,7 +188,7 @@ function withLol(data) {
       lol: parseRiotIds(m.game).map((id) => {
         if (!id.tag) return { name: id.name, tag: '', url: '' };
         const hit = lolCache.get(lolKey(id));
-        const fresh = hit && Date.now() - hit.at < (hit.data.error ? DL_FAIL_MS : DL_KEEP_MS);
+        const fresh = lolFresh(hit);
         if (!fresh && !lolQueue.some((q) => lolKey(q) === lolKey(id))) { lolQueue.push(id); queued = true; }
         return Object.assign({ name: id.name, tag: id.tag, url: deeplolUrl(id) }, hit ? hit.data : { pending: true });
       }),
@@ -183,6 +201,7 @@ function withLol(data) {
 function mount(app) {
   app.get('/api/sll', async (req, res) => {
     try {
+      await lolLoad();
       res.json(withLol(await load()));
     } catch (e) {
       if (cache) return res.json(Object.assign({}, withLol(cache.data), { stale: true }));

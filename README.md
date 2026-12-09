@@ -111,7 +111,7 @@ SOOP 방송 화면에 붙는 Tampermonkey 스크립트 두 가지. 매니저마�
 | 공지 전체 본문 · 올린 시각 · 게시물 주소 | 방송국 게시판 공개 API (`api-channel.sooplive.com`) | 공지 가져올 때 같이 |
 | 숲뿌리그 선수 정보 (등급 · 넥슨 순위 · SSR · 전적) | FC CREATOR RANK 공개 API (`asdfc.kr/api/streamers/{아이디}`, `asdfc.js`) | 이름을 누를 때만, 30분 캐시 (매니저 모두 같이 씀) |
 | 🎮 SLL 대회 (일정 · 대진 · 점수 · 참가팀) | SOOP e스포츠 GGGL 공개 API (`ggglapi.sooplive.com/api/v1/gggl/` info · participation/list · match/stage · group · round-match, `sll.js`) | 화면이 볼 때만, 3분 캐시 (매니저 모두 같이 씀), 실패하면 예전 것 |
-| 🎮 SLL 선수 롤 티어 · 프로/스트리머 | 딥롤 공개 API (`b2c-api-cdn.deeplol.gg/summoner/summoner` → `summoner-realtime`, `sll.js`) | 참가팀이 보일 때 모르는 아이디만 0.8초 간격, 6시간 캐시 (실패는 30분) |
+| 🎮 SLL 선수 롤 티어 · 프로/스트리머 | 딥롤 공개 API (`b2c-api-cdn.deeplol.gg/summoner/summoner` → `summoner-realtime`, `sll.js`) | 참가팀이 보일 때 모르는 아이디만 0.8초 간격. 찾은 것은 저장소 `sllLol` 에 **계속 기록**(SLL 칸을 지울 때까지, 다시 묻지 않음), 딥롤 실패만 30분 뒤 다시 |
 | 숲뿌리그 선발 11명 · 최근 공식경기 · 최고 등급 | 넥슨 Open API (`nexon.js`, `NEXON_API_KEY`). 요청 사이 250ms, 메타데이터는 하루 한 번. 넥슨은 매시 정각에 약 2시간 전 경기까지 제공 | asdfc.kr 과 같이 받아 30분 캐시 |
 | 일정·메모·제재 기준·패치 노트·숲뿌리그 스코어 등 | 매니저가 직접 입력 | — |
 
