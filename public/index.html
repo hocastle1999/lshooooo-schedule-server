@@ -1011,7 +1011,7 @@
     var myTeam = SLL.teams.filter(function(t){ return t.mine; })[0];
     var sub = '<p class="updated" style="margin:0 0 8px;">'+(SLL.game?esc(SLL.game)+' · ':'')+'대회 '+sllWhen(SLL.start,1)+' ~ '+sllWhen(SLL.end,1)+
       ' · 참가 '+SLL.teams.length+'팀'+(today <= SLL.partEnd.slice(0,10) ? ' · 접수 '+sllWhen(SLL.partEnd)+'까지' : '')+
-      (SLL.stale ? ' · ⚠️ 새로 받지 못해 예전 정보' : '')+'</p>';
+      (SLL.stale ? ' · ⚠️ 새로 받지 못해 예전 정보' : '')+' · 출처 <a href="'+esc(SLL.url)+'" target="_blank" rel="noopener" style="color:inherit;">SOOP e스포츠(GGGL)</a></p>';
     // 이상호 팀 · 다음 경기
     var mineBox = '';
     if(myTeam){
@@ -1026,7 +1026,7 @@
       '<button type="button" class="br-stage'+(SLL_TAB==='team'?' on':'')+'" data-action="sll-tab" data-tab="team">참가팀 '+SLL.teams.length+'</button></div>';
     var body;
     if(SLL_TAB==='team'){
-      var tierBar = '<div class="sll-tierbar"><span>솔랭 티어는 하루 한 번 자동으로 새로 받아요'+(SLL.lolBusy ? ' · <b>딥롤에서 받는 중…</b>' : '')+'</span>'+
+      var tierBar = '<div class="sll-tierbar"><span>팀 · 선수 · 롤 아이디 출처 SOOP e스포츠 참가 신청서 · 프로/스트리머 이름 · 솔랭 티어 출처 <a href="https://www.deeplol.gg" target="_blank" rel="noopener" style="color:inherit;">딥롤(deeplol.gg)</a> · 티어는 하루 한 번 자동으로 새로 받아요'+(SLL.lolBusy ? ' · <b>딥롤에서 받는 중…</b>' : '')+'</span>'+
         '<button type="button" class="btn" data-action="sll-tier-refresh"'+(SLL.lolBusy?' disabled':'')+' title="참가 선수 모두의 솔랭 티어를 딥롤에서 지금 다시 받기 (10분에 한 번)">⟳ 티어 새로 고침</button></div>';
       body = !SLL.teams.length ? '<div class="empty">아직 참가팀이 없어요.</div>' :
         tierBar+'<div class="sll-teams">'+SLL.teams.slice().sort(function(a,b){ return (b.mine?1:0)-(a.mine?1:0); }).map(function(t){
