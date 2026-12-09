@@ -415,7 +415,7 @@
   .sll-m .tm.tbd{color:var(--text-dim);font-weight:600;}
   .sll-m .sc{font-size:14px;font-weight:900;white-space:nowrap;}
   .sll-m .vs{font-size:10.5px;font-weight:900;font-style:italic;color:var(--text-dim);}
-  .sll-teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:8px;}
+  .sll-teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:8px;}
   .sll-t{border:1px solid var(--border);background:var(--surface-2);border-radius:10px;padding:8px 10px;min-width:0;}
   .sll-t.mine{border-color:var(--accent);background:var(--accent-soft);}
   .sll-t h4{margin:0 0 5px;font-size:13.5px;font-weight:800;display:flex;align-items:baseline;gap:6px;}
@@ -429,6 +429,12 @@
   .sll-p .who b{font-weight:700;}
   .sll-p .who .gn{font-size:10.5px;color:var(--text-dim);margin-left:4px;}
   .sll-p.me .who b{color:var(--accent-ink);font-weight:900;}
+  .sll-p .lol{grid-column:2;display:flex;flex-direction:column;gap:1px;margin-top:-1px;}
+  .sll-p .lol > span{font-size:11px;color:var(--text-dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .sll-p .lol a{color:var(--sky);text-decoration:none;font-weight:700;}
+  .sll-p .lol a:hover{text-decoration:underline;}
+  .sll-p .lol .tier{font-weight:800;color:var(--text);margin-left:5px;}
+  .sll-p .pro{font-size:10px;font-weight:800;border-radius:4px;padding:0 4px;margin-left:5px;background:var(--accent-soft);color:var(--accent-ink);}
   .sll-p .lead{font-size:9.5px;font-weight:800;border-radius:4px;padding:0 3px;margin-left:3px;background:var(--warm-soft);color:var(--text);}
   /* 일차 탭 버튼 (숲뿌리그) */
   .br-stages{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;}
@@ -950,13 +956,37 @@
       '<div class="vsrow">'+tm(A, false)+(hasSc ? '<span class="sc">'+(A&&A.score!=null?A.score:0)+' : '+(B&&B.score!=null?B.score:0)+'</span>' : '<span class="vs">VS</span>')+tm(B, true)+'</div>'+
     '</div>';
   }
+  // 롤 아이디 한 개: 딥롤 링크 · 솔랭 티어 · 딥롤이 아는 프로/스트리머 이름
+  var SLL_TIER = { IRON:'아이언', BRONZE:'브론즈', SILVER:'실버', GOLD:'골드', PLATINUM:'플래티넘', EMERALD:'에메랄드', DIAMOND:'다이아', MASTER:'마스터', GRANDMASTER:'그랜드마스터', CHALLENGER:'챌린저' };
+  function sllLolHTML(a){
+    var label = a.name+(a.tag?'#'+a.tag:'');
+    if(!a.url) return '<span title="태그(#)가 없어 딥롤에서 찾지 못해요">'+esc(label)+'</span>';
+    var tip = '딥롤에서 전적 보기', extra = '';
+    if(a.pending) extra = '<span class="tier" style="font-weight:600;color:var(--text-dim);">딥롤 확인 중…</span>';
+    else if(a.error) extra = '<span class="tier" style="font-weight:600;color:var(--text-dim);">딥롤 실패</span>';
+    else if(a.found===false) extra = '<span class="tier" style="font-weight:600;color:var(--text-dim);">딥롤에 없음</span>';
+    else {
+      var t = a.tier, up = t && t.tier ? String(t.tier).toUpperCase() : '';
+      var tname = up ? (SLL_TIER[up]||up)+(/^(MASTER|GRANDMASTER|CHALLENGER)$/.test(up) ? '' : ' '+t.div)+' · '+t.lp+'LP' : '솔랭 없음';
+      if(t && t.tier) tip += ' · 솔랭 '+t.w+'승 '+t.l+'패';
+      extra = '<span class="tier"'+(up?'':' style="font-weight:600;color:var(--text-dim);"')+'>'+esc(tname)+'</span>';
+    }
+    return '<span><a href="'+esc(a.url)+'" target="_blank" rel="noopener" title="'+esc(tip)+'">'+esc(label)+'</a>'+extra+'</span>';
+  }
+  // 딥롤이 아는 프로 · 스트리머 이름 (롤 아이디 여러 개면 처음 찾은 것) → 닉네임 옆에
+  function sllProHTML(p){
+    var a = (p.lol||[]).filter(function(x){ return x.pro; })[0];
+    if(!a) return '';
+    var isPro = /^pro$/i.test(a.pro.status);
+    return '<span class="pro" title="딥롤에 등록된 '+(isPro?'프로(전 · 현역)':'스트리머')+' · '+esc(a.name+'#'+a.tag)+'">'+esc((a.pro.team?a.pro.team+' ':'')+a.pro.name)+' · '+(isPro?'프로':'스트리머')+'</span>';
+  }
   function sllHTML(){
     var title = SLL ? SLL.title : 'SLL';
     var head = '<h2 style="font-weight:800;font-size:17px;margin:0 '+(SLL_OPEN?'0 3px':'')+';display:flex;align-items:center;gap:6px;">'+
       '<button type="button" data-action="sll-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(SLL_OPEN?'▾':'▸')+' 🎮 '+esc(title)+'</button>'+helpBtn('sll')+
       (SLL ? '<a class="btn" href="'+esc(SLL.url)+'" target="_blank" rel="noopener" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;" title="SOOP e스포츠 대회 페이지 새 창으로">🔗 대회 페이지</a>' : '')+
       (SLL_OPEN?'':'<button type="button" class="btn" data-action="sll-toggle" style="'+(SLL?'':'margin-left:auto;')+'padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
-      helpText('sll', 'SOOP e스포츠(GGGL)의 SLL(롤) 대회 페이지에서 일정 · 대진 · 점수 · 참가팀을 3분마다 자동으로 받아 오는 칸이에요. 이상호 팀은 초록색으로 표시하고, 다음 경기를 맨 위에 보여 줘요. 대진은 추첨이 끝나면 팀 이름이, 경기가 끝나면 점수가 저절로 들어와요. 제목을 누르면 접고 펼 수 있어요.');
+      helpText('sll', 'SOOP e스포츠(GGGL)의 SLL(롤) 대회 페이지에서 일정 · 대진 · 점수 · 참가팀을 3분마다 자동으로 받아 오는 칸이에요. 참가팀 탭에서 선수의 롤 아이디를 누르면 딥롤 전적 페이지가 열리고, 옆에 딥롤에서 찾은 솔랭 티어와 딥롤에 등록된 프로 · 스트리머 이름이 나와요(처음엔 \'딥롤 확인 중…\', 몇 분 안에 채워져요). 이상호 팀은 초록색으로 표시하고, 다음 경기를 맨 위에 보여 줘요. 대진은 추첨이 끝나면 팀 이름이, 경기가 끝나면 점수가 저절로 들어와요. 제목을 누르면 접고 펼 수 있어요.');
     if(!SLL_OPEN) return '<section class="card" id="sll-card">'+head+'</section>';
     if(!SLL) return '<section class="card" id="sll-card">'+head+'<div class="empty">'+(SLL_ERR ? '대회 정보를 받지 못했어요 ('+esc(SLL_ERR)+')' : '대회 정보를 받는 중…')+'</div></section>';
     var today = todayKey(), all = sllMatches();
@@ -984,8 +1014,8 @@
             '<span class="st'+(t.confirmed?' ok':'')+'">'+(t.confirmed?'확정':'접수')+'</span><span class="up" title="대회 페이지 추천 수">👍 '+t.ups+'</span></h4>'+
             t.members.map(function(p){
               return '<div class="sll-p'+(p.id===LEAGUE_ME_ID?' me':'')+'"><span class="pos">'+esc(p.role||'-')+'</span>'+
-                '<span class="who" title="'+esc(p.nick+' ('+p.id+')'+(p.game?' · 롤 '+p.game:''))+'"><b>'+esc(p.nick)+'</b>'+(p.leader?'<span class="lead">팀장</span>':'')+
-                (p.game?'<span class="gn">'+esc(p.game)+'</span>':'')+'</span></div>';
+                '<span class="who" title="'+esc(p.nick+' ('+p.id+')')+'"><b>'+esc(p.nick)+'</b>'+(p.leader?'<span class="lead">팀장</span>':'')+sllProHTML(p)+'</span>'+
+                ((p.lol||[]).length ? '<span class="lol">'+p.lol.map(sllLolHTML).join('')+'</span>' : '')+'</div>';
             }).join('')+'</div>';
         }).join('')+'</div>';
     } else if(!all.length){

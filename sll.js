@@ -4,6 +4,10 @@
 //   info(대회) · participation/list(참가팀) · match/stage(8강 · 4강/결승) · match/group(조) · match/round-match(경기 · 점수)
 // 화면이 물어볼 때만 받고 3분 동안 기억한다 (매니저 모두 같이 씀). 실패하면 예전에 받은 것을 보낸다.
 // 다음 대회가 열리면 SLL_IDX 만 바꾸면 된다.
+//
+// 참가 선수가 적은 롤 아이디(이름#태그)는 딥롤(deeplol.gg) 공개 API로 솔랭 티어와 딥롤이 아는 프로 · 스트리머 이름을 찾는다.
+//   summoner/summoner(아이디 → puu_id · 프로/스트리머) → summoner/summoner-realtime(솔랭 티어)
+// 한 사람씩 0.8초 간격으로 천천히, 찾은 것은 6시간 기억 (화면은 3분마다 다시 받으면서 채워진다).
 
 const SLL_IDX = Number(process.env.SLL_IDX) || 3109; // 2026 SLL WINTER (시험할 때는 SLL_IDX=2052 같은 지난 대회로)
 const ME = 'lshooooo';
@@ -93,12 +97,87 @@ async function load() {
   return pending;
 }
 
+// ---- 딥롤 ----
+const DL_API = 'https://b2c-api-cdn.deeplol.gg/summoner/';
+const DL_KEEP_MS = 6 * 60 * 60 * 1000, DL_FAIL_MS = 30 * 60 * 1000;
+const lolCache = new Map(); // '이름#태그'(소문자) → { at, data }
+const lolQueue = [];
+let lolBusy = false;
+
+// 신청서의 롤 아이디 칸: "dnxo#kr1,dnxo#kr2" · "냐하하#2698 / 머히냥#222" · "사람 안 믿어KR1" 처럼 여러 개 · 태그 없는 것도 있다
+function parseRiotIds(str) {
+  return String(str || '').split(/[,/]|\s{2,}/).map((x) => x.trim()).filter(Boolean).map((x) => {
+    let m = x.match(/^(.+?)\s*#\s*(.+)$/); // 태그에 띄어쓰기를 넣어 적은 것도 (태그엔 띄어쓰기가 없다)
+    if (!m) m = x.match(/^(.+?)\s*(KR\d+)$/i); // '#' 을 빠뜨린 것
+    return m ? { name: m[1].trim(), tag: m[2].replace(/\s+/g, '') } : { name: x, tag: '' };
+  });
+}
+function lolKey(id) { return (id.name + '#' + id.tag).toLowerCase(); }
+function deeplolUrl(id) { return 'https://www.deeplol.gg/summoner/KR/' + encodeURIComponent(id.name + '-' + id.tag); }
+
+async function dlGet(path) {
+  const res = await fetch(DL_API + path, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('딥롤 응답 ' + res.status);
+  return res.json();
+}
+async function lookupLol(id) {
+  // 딥롤 화면처럼 이름은 두 번 인코딩해서 보낸다
+  const j = await dlGet('summoner?riot_id_name=' + encodeURIComponent(encodeURIComponent(id.name)) + '&riot_id_tag_line=' + encodeURIComponent(id.tag) + '&platform_id=KR');
+  const b = j && j.summoner_basic_info_dict;
+  if (!b || !b.puu_id) return { found: false };
+  const ps = b.pro_streamer_info_dict || {};
+  const out = {
+    found: true,
+    name: b.riot_id_name || id.name, tag: b.riot_id_tag_line || id.tag,
+    pro: ps.name && ps.name !== '-' ? { name: ps.name, team: ps.pro_team_al && ps.pro_team_al !== '-' ? ps.pro_team_al : '', status: ps.status || '' } : null,
+    tier: null,
+  };
+  await sleep(400);
+  const r = await dlGet('summoner-realtime?platform_id=KR&summoner_id=&puu_id=' + encodeURIComponent(b.puu_id));
+  const solo = r && r.season_tier_info_dict && r.season_tier_info_dict.ranked_solo_5x5;
+  if (solo && solo.tier) out.tier = { tier: solo.tier, div: solo.division || 0, lp: solo.league_points || 0, w: solo.wins || 0, l: solo.losses || 0 };
+  return out;
+}
+async function lolWork() {
+  if (lolBusy) return;
+  lolBusy = true;
+  try {
+    while (lolQueue.length) {
+      const id = lolQueue.shift();
+      const k = lolKey(id), hit = lolCache.get(k);
+      if (hit && Date.now() - hit.at < (hit.data.error ? DL_FAIL_MS : DL_KEEP_MS)) continue;
+      let data;
+      try { data = await lookupLol(id); } catch (e) { data = { error: e.message || '딥롤 실패' }; }
+      lolCache.set(k, { at: Date.now(), data });
+      await sleep(800);
+    }
+  } finally { lolBusy = false; }
+}
+// 참가 선수마다 롤 아이디 목록 + 아는 만큼의 딥롤 정보를 붙이고, 모르는 것은 줄 세워 찾는다
+function withLol(data) {
+  let queued = false;
+  const teams = data.teams.map((t) => Object.assign({}, t, {
+    members: t.members.map((m) => Object.assign({}, m, {
+      lol: parseRiotIds(m.game).map((id) => {
+        if (!id.tag) return { name: id.name, tag: '', url: '' };
+        const hit = lolCache.get(lolKey(id));
+        const fresh = hit && Date.now() - hit.at < (hit.data.error ? DL_FAIL_MS : DL_KEEP_MS);
+        if (!fresh && !lolQueue.some((q) => lolKey(q) === lolKey(id))) { lolQueue.push(id); queued = true; }
+        return Object.assign({ name: id.name, tag: id.tag, url: deeplolUrl(id) }, hit ? hit.data : { pending: true });
+      }),
+    })),
+  }));
+  if (queued) lolWork().catch(() => {});
+  return Object.assign({}, data, { teams });
+}
+
 function mount(app) {
   app.get('/api/sll', async (req, res) => {
     try {
-      res.json(await load());
+      res.json(withLol(await load()));
     } catch (e) {
-      if (cache) return res.json(Object.assign({}, cache.data, { stale: true }));
+      if (cache) return res.json(Object.assign({}, withLol(cache.data), { stale: true }));
       res.status(502).json({ error: e.message || 'SOOP 대회 정보를 받지 못했어요' });
     }
   });
