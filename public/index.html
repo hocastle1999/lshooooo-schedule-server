@@ -415,6 +415,8 @@
   .sll-m .tm.tbd{color:var(--text-dim);font-weight:600;}
   .sll-m .sc{font-size:14px;font-weight:900;white-space:nowrap;}
   .sll-m .vs{font-size:10.5px;font-weight:900;font-style:italic;color:var(--text-dim);}
+  .sll-tierbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--text-dim);margin:0 0 8px;}
+  .sll-tierbar .btn{margin-left:auto;padding:4px 10px;font-size:12px;}
   .sll-teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:8px;}
   .sll-t{border:1px solid var(--border);background:var(--surface-2);border-radius:10px;padding:8px 10px;min-width:0;}
   .sll-t.mine{border-color:var(--accent);background:var(--accent-soft);}
@@ -967,6 +969,11 @@
   }
   // 롤 아이디 한 개: 딥롤 링크 · 솔랭 티어 · 딥롤이 아는 프로/스트리머 이름
   var SLL_TIER = { IRON:'아이언', BRONZE:'브론즈', SILVER:'실버', GOLD:'골드', PLATINUM:'플래티넘', EMERALD:'에메랄드', DIAMOND:'다이아', MASTER:'마스터', GRANDMASTER:'그랜드마스터', CHALLENGER:'챌린저' };
+  // 티어 받은 때: "오늘 11:36" / "12/8 23:10"
+  function sllAgo(ts){
+    var d = new Date(ts), hm = ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+    return (todayKey()===d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2) ? '오늘' : (d.getMonth()+1)+'/'+d.getDate())+' '+hm;
+  }
   function sllLolHTML(a){
     var label = a.name+(a.tag?'#'+a.tag:'');
     if(!a.url) return '<span title="태그(#)가 없어 딥롤에서 찾지 못해요">'+esc(label)+'</span>';
@@ -978,6 +985,8 @@
       var t = a.tier, up = t && t.tier ? String(t.tier).toUpperCase() : '';
       var tname = up ? (SLL_TIER[up]||up)+(/^(MASTER|GRANDMASTER|CHALLENGER)$/.test(up) ? '' : ' '+t.div)+' · '+t.lp+'LP' : '솔랭 없음';
       if(t && t.tier) tip += ' · 솔랭 '+t.w+'승 '+t.l+'패';
+      if(a.tierAt) tip += ' · 티어 기준 '+sllAgo(a.tierAt);
+      if(a.tierUpdating) tname += ' ⟳';
       extra = '<span class="tier"'+(up?'':' style="font-weight:600;color:var(--text-dim);"')+'>'+esc(tname)+'</span>';
     }
     return '<span><a href="'+esc(a.url)+'" target="_blank" rel="noopener" title="'+esc(tip)+'">'+esc(label)+'</a>'+extra+'</span>';
@@ -1017,8 +1026,10 @@
       '<button type="button" class="br-stage'+(SLL_TAB==='team'?' on':'')+'" data-action="sll-tab" data-tab="team">참가팀 '+SLL.teams.length+'</button></div>';
     var body;
     if(SLL_TAB==='team'){
+      var tierBar = '<div class="sll-tierbar"><span>솔랭 티어는 하루 한 번 자동으로 새로 받아요'+(SLL.lolBusy ? ' · <b>딥롤에서 받는 중…</b>' : '')+'</span>'+
+        '<button type="button" class="btn" data-action="sll-tier-refresh"'+(SLL.lolBusy?' disabled':'')+' title="참가 선수 모두의 솔랭 티어를 딥롤에서 지금 다시 받기 (10분에 한 번)">⟳ 티어 새로 고침</button></div>';
       body = !SLL.teams.length ? '<div class="empty">아직 참가팀이 없어요.</div>' :
-        '<div class="sll-teams">'+SLL.teams.slice().sort(function(a,b){ return (b.mine?1:0)-(a.mine?1:0); }).map(function(t){
+        tierBar+'<div class="sll-teams">'+SLL.teams.slice().sort(function(a,b){ return (b.mine?1:0)-(a.mine?1:0); }).map(function(t){
           return '<div class="sll-t'+(t.mine?' mine':'')+'"><h4><span class="nm" title="'+esc(t.title)+'">'+esc(t.title)+'</span>'+
             '<span class="st'+(t.confirmed?' ok':'')+'">'+(t.confirmed?'확정':'접수')+'</span><span class="up" title="대회 페이지 추천 수">👍 '+t.ups+'</span></h4>'+
             t.members.map(function(p){
@@ -1046,6 +1057,12 @@
     return '<section class="card" id="sll-card">'+head+sub+mineBox+tabs+body+'</section>';
   }
   var LEAGUE_ME_ID = 'lshooooo';
+  // 딥롤에서 받는 중이면 끝날 때까지 10초마다 (평소엔 3분마다)
+  var sllFollowT = null;
+  function sllFollow(){
+    clearTimeout(sllFollowT);
+    sllFollowT = setTimeout(function(){ loadSll().then(function(){ if(SLL && SLL.lolBusy) sllFollow(); }); }, 10000);
+  }
   async function loadSll(){
     try { SLL = await api('GET', '/api/sll'); SLL_ERR = ''; }
     catch(e){ SLL_ERR = (e && e.message) || '실패'; }
@@ -1869,6 +1886,12 @@
     if(action==='league-score'){ openLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k')); return; }
     if(action==='league-score-clear'){ if(confirm('이 경기 스코어를 지울까요?')) saveLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k'), null, null); return; }
     if(action==='sll-toggle'){ SLL_OPEN=!SLL_OPEN; try{ localStorage.setItem('sll-open', SLL_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
+    if(action==='sll-tier-refresh'){
+      el.disabled = true;
+      api('POST', '/api/sll/tier-refresh').then(function(){ toast('티어를 딥롤에서 새로 받는 중이에요. 1~2분 걸려요.'); sllFollow(); })
+        .catch(function(e){ toast((e && e.message) || '새로 고침 실패'); el.disabled = false; });
+      return;
+    }
     if(action==='sll-tab'){ SLL_TAB=el.getAttribute('data-tab')||''; stashMemoDraft(); render(); return; }
     if(action==='league-tab'){ LG_TAB=el.getAttribute('data-tab')||''; stashMemoDraft(); render(); return; }
     if(action==='adm-toggle'){ ADM.open=!ADM.open; stashMemoDraft(); render(); if(ADM.open) loadAdmin(); return; }
