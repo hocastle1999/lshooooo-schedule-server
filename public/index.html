@@ -320,6 +320,16 @@
   .lg-m:hover{border-color:var(--accent);}
   .lg-m .sc{font-size:14px;font-weight:900;color:var(--text);font-style:normal;white-space:nowrap;}
   .lg-m .pl.lose{opacity:.5;font-weight:600;}
+  .lg-rv{margin-top:12px;border-top:1px solid var(--border);padding-top:10px;}
+  .lg-rv-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--text-dim);}
+  .lg-rv-tg{font:inherit;font-size:13.5px;font-weight:800;color:var(--text);background:none;border:none;padding:0;cursor:pointer;text-align:left;}
+  .lg-rv .lead{font-size:12.5px;color:var(--text-dim);margin:8px 0;}
+  .lg-rv section{border-left:3px solid var(--border);padding:2px 0 2px 10px;margin:8px 0;}
+  .lg-rv section.mine{border-left-color:var(--accent);}
+  .lg-rv h5{margin:0 0 3px;font-size:13px;font-weight:800;}
+  .lg-rv section.mine h5{color:var(--accent-ink);}
+  .lg-rv p{margin:0;font-size:12.5px;line-height:1.55;}
+  .lg-rv .up{font-size:10px;font-weight:800;border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:1px;background:var(--warm-soft, var(--surface-2));color:var(--warm, var(--danger));border:1px solid currentColor;}
   .lg-wl{font-size:10px;font-weight:800;border-radius:4px;padding:0 4px;margin:0 3px;vertical-align:1px;}
   .lg-wl.w{background:var(--accent-soft);color:var(--accent-ink);}
   .lg-wl.l{background:var(--surface);color:var(--text-dim);border:1px solid var(--border);}
@@ -732,11 +742,47 @@
   }
   // 경기 스코어 (매니저 모두가 같이 씀, 서버 leagueScores). 열쇠 = '날짜|왼쪽|오른쪽'
   function lgKey(day, m){ return day.date+'|'+m[0]+'|'+m[1]; }
+  // 점수 순서: 매니저가 넣은 스코어 → 리그 결과 이미지의 공식 점수 → asdfc.kr 경기별 리뷰
   function lgScore(day, m){
     var x=(STATE.leagueScores||{})[lgKey(day, m)];
     if (x && x.length>=2) return x;
     var i = day.matches.indexOf(m), o = day.scores && day.scores[i]; // 리그 결과 이미지의 공식 점수
-    return o && o.length>=2 ? o : null;
+    if (o && o.length>=2) return o;
+    var rv = lgReview(day, m);
+    return rv ? rv.sc : null;
+  }
+  // asdfc.kr 데일리 리포트의 "숲뿌리그 N일차 경기별 리뷰" (서버 /api/league/reviews, 30분마다)
+  var LG_RV = null;
+  function lgRvDay(day){ return LG_RV && LG_RV[parseInt(day.title, 10)] || null; }
+  // 이름이 조금 달라도(스맵임 · 걍하리 · 으-네) 같은 글자가 많은 쪽으로 왼쪽/오른쪽을 맞춘다
+  function lgSim(a, b){ var n=0; String(a).split('').forEach(function(c){ if(String(b).indexOf(c)>=0) n++; }); return n; }
+  function lgReview(day, m){
+    var d = lgRvDay(day); if(!d) return null;
+    var i = day.matches.indexOf(m), r = d.matches.filter(function(x){ return x.no===i+1; })[0];
+    if(!r || r.g!==lgGroupOf(m[0])) return null;
+    var flip = lgSim(r.a, m[1])+lgSim(r.b, m[0]) > lgSim(r.a, m[0])+lgSim(r.b, m[1]);
+    return { sc: flip ? [r.sb, r.sa] : [r.sa, r.sb], text: r.text, upset: r.upset, url: d.url };
+  }
+  // asdfc.kr 리포트 형식 그대로: 요약 한 줄 → MATCH n · X조 · 왼쪽 점수 : 점수 오른쪽 (이변) → 골 기록 글
+  var LG_RV_OPEN = true;
+  try { LG_RV_OPEN = localStorage.getItem('lg-rv-open') !== '0'; } catch(e) {}
+  function lgReviewHTML(day){
+    var d = lgRvDay(day); if(!d) return '';
+    var src = '출처 <a href="'+esc(d.url)+'" target="_blank" rel="noopener" style="color:inherit;">FC CREATOR RANK(asdfc.kr) 데일리 리포트</a>';
+    var head = '<div class="lg-rv-head"><button type="button" class="lg-rv-tg" data-action="league-review-toggle">'+(LG_RV_OPEN?'▾':'▸')+' 📰 '+esc(d.title)+'</button><span>'+src+'</span></div>';
+    if(!LG_RV_OPEN) return '<div class="lg-rv">'+head+'</div>';
+    return '<div class="lg-rv">'+head+(d.lead ? '<p class="lead">'+esc(d.lead)+'</p>' : '')+
+      day.matches.map(function(m, i){
+        var r = lgReview(day, m); if(!r) return '';
+        var sc = lgScore(day, m) || r.sc, mine = m[0]===LEAGUE.me || m[1]===LEAGUE.me;
+        return '<section class="'+(mine?'mine':'')+'"><h5>MATCH'+(i+1)+' · '+esc(lgGroupOf(m[0]))+'조 · '+esc(m[0])+' '+sc[0]+' : '+sc[1]+' '+esc(m[1])+
+          (r.upset ? ' <span class="up" title="아래 포트가 이기거나 비긴 경기 (asdfc.kr 표시)">이변</span>' : '')+'</h5><p>'+esc(r.text)+'</p></section>';
+      }).join('')+'</div>';
+  }
+  function loadLgReviews(){
+    return fetch('/api/league/reviews').then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+      if(j && j.days && JSON.stringify(j.days)!==JSON.stringify(LG_RV)){ LG_RV = j.days; render(); }
+    }).catch(function(){});
   }
   // 승자: 1 = 왼쪽, -1 = 오른쪽, 0 = 무승부
   function lgWinner(sc){ return !sc || sc[0]===sc[1] ? 0 : (sc[0]>sc[1] ? 1 : -1); }
@@ -967,7 +1013,7 @@
           return '<div class="lg-m'+(mine?' mine':'')+'" data-action="league-score" data-date="'+day.date+'" data-k="'+i+'" title="이름: 스쿼드 · 공식경기 / 그 밖: 스코어 넣기">'+
             '<span class="no">M'+(i+1)+'</span><span class="grp">'+esc(lgGroupOf(m[0]))+'조</span>'+pl(m[0], 0)+
             (sc ? '<span class="sc" title="눌러서 스코어 고치기">'+sc[0]+' : '+sc[1]+'</span>' : '<span class="vs" title="눌러서 스코어 넣기">VS</span>')+pl(m[1], 1)+'</div>';
-        }).join('')+'</div>';
+        }).join('')+'</div>'+lgReviewHTML(day);
     }
     return '<section class="card">'+head+sub+tabs+body+'</section>';
   }
@@ -1929,6 +1975,7 @@
       return;
     }
     if(action==='sll-tab'){ SLL_TAB=el.getAttribute('data-tab')||''; stashMemoDraft(); render(); return; }
+    if(action==='league-review-toggle'){ LG_RV_OPEN=!LG_RV_OPEN; try{ localStorage.setItem('lg-rv-open', LG_RV_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='league-tab'){ LG_TAB=el.getAttribute('data-tab')||''; stashMemoDraft(); render(); return; }
     if(action==='adm-toggle'){ ADM.open=!ADM.open; stashMemoDraft(); render(); if(ADM.open) loadAdmin(); return; }
     if(action==='adm-tab'){ ADM.tab=el.getAttribute('data-tab'); stashMemoDraft(); render(); loadAdmin(); return; }
@@ -2138,6 +2185,8 @@
   loadAdmin();
   setInterval(loadAdmin, 60000);
   loadSll();
+  loadLgReviews();
+  setInterval(function(){ if(!document.hidden) loadLgReviews(); }, 30*60*1000); // ⚽ 숲뿌리그 asdfc.kr 경기별 리뷰 (서버도 30분)
   setInterval(function(){ if(!document.hidden) loadSll(); }, 3*60*1000); // 🎮 SLL 대회 정보 (서버도 3분 기억)
   // 방송 참여 중 매니저는 5초마다 따로 받아와서 그 칸만 다시 그린다
   // (화면 전체를 다시 그리지 않으므로 일정·메모 입력 중이어도 괜찮다).

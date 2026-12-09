@@ -94,7 +94,62 @@ async function load(slug) {
   return p;
 }
 
+// ---- 숲뿌리그 경기별 리뷰 (asdfc.kr 데일리 리포트 /reports/YYYY-MM-DD) ----
+// 리포트 날짜 D 는 'D-1 07:00 ~ D 07:00' 기사 → 전날 경기의 "숲뿌리그 N일차 경기별 리뷰" 가 들어 있다.
+// <section><h3>MATCH3 · A조 · 이상호 3 : 1 으네</h3><p>골 기록 글</p></section> 를 읽는다.
+// 지난 날짜 리포트는 바뀌지 않으니 한 번 받으면 계속 기억, 오늘 것(과 아직 없는 것)만 30분마다 다시.
+const RV_FROM = '2026-12-07', RV_TO = '2026-12-13'; // 숲뿌리그 12/6~12/11 경기 다음 날 리포트들
+const RV_RETRY_MS = 30 * 60 * 1000;
+const rvCache = new Map(); // 리포트 날짜 → { at, final, day: { n, title, url, matches } | null }
+let rvBusy = null;
+function kstToday() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
+function addDay(d, k) { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); }
+function strip(h) { return String(h).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim(); }
+function parseReport(html, url) {
+  const t = html.match(/숲뿌리그\s*(\d+)일차 경기별 리뷰[^<]*/);
+  if (!t) return null;
+  const matches = [];
+  const re = /<h3[^>]*>([\s\S]*?)<\/h3>\s*<p[^>]*>([\s\S]*?)<\/p>/g;
+  let m;
+  while ((m = re.exec(html))) {
+    const h0 = strip(m[1]), upset = /이변$/.test(h0), h = h0.replace(/\s*이변$/, '');
+    const x = h.match(/^MATCH\s*(\d+)\s*·\s*([A-H])조\s*·\s*(.+?)\s+(\d+)\s*:\s*(\d+)\s+(.+)$/);
+    if (x) matches.push({ no: +x[1], g: x[2], a: x[3], sa: +x[4], sb: +x[5], b: x[6], upset, text: strip(m[2]) });
+  }
+  const lead = html.slice(t.index).match(/<p[^>]*>([\s\S]*?)<\/p>/); // 제목 아래 요약 (몇 경기 몇 골)
+  return matches.length ? { n: +t[1], title: strip(t[0]), lead: lead ? strip(lead[1]) : '', url, matches } : null;
+}
+async function loadReviews() {
+  const today = kstToday(), jobs = [];
+  for (let d = RV_FROM; d <= RV_TO && d <= today; d = addDay(d, 1)) {
+    const hit = rvCache.get(d);
+    if (hit && (hit.final || Date.now() - hit.at < RV_RETRY_MS)) continue;
+    jobs.push(d);
+  }
+  for (const d of jobs) {
+    const url = 'https://asdfc.kr/reports/' + d;
+    try {
+      const res = await fetch(url, { headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(15000) });
+      const day = res.ok ? parseReport(await res.text(), url) : null;
+      rvCache.set(d, { at: Date.now(), final: Boolean(day) && d < today, day });
+    } catch (e) {
+      const old = rvCache.get(d);
+      rvCache.set(d, { at: Date.now(), final: false, day: old ? old.day : null });
+    }
+  }
+  const days = {};
+  for (const v of rvCache.values()) if (v.day) days[v.day.n] = v.day;
+  return days;
+}
+
 function mount(app) {
+  // ⚽ 숲뿌리그 경기별 리뷰 { days: { 일차: { n, title, url, matches:[{no,g,a,b,sa,sb,text}] } } }
+  app.get('/api/league/reviews', async (req, res) => {
+    try {
+      if (!rvBusy) rvBusy = loadReviews().finally(() => { rvBusy = null; });
+      res.json({ days: await rvBusy });
+    } catch (e) { res.status(502).json({ error: e.message || 'asdfc.kr 리포트를 받지 못했어요' }); }
+  });
   app.get('/api/asdfc/:slug', async (req, res) => {
     const slug = String(req.params.slug || '');
     if (!/^[a-z0-9][a-z0-9_-]{1,39}$/i.test(slug)) return res.status(400).json({ error: '아이디가 이상해요' });
