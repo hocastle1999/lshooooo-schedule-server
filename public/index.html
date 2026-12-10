@@ -355,6 +355,11 @@
   .ko-m .t{font-size:11px;font-weight:800;margin-bottom:3px;}
   .ko-m.fin{border-color:var(--accent);}
   .ko-m.can{cursor:pointer;}
+  .ko-m .t small{font-size:9.5px;font-weight:700;color:var(--text-dim);}
+  .ko-m .t em{margin-left:4px;font-style:normal;font-size:9.5px;font-weight:700;color:var(--sky);}
+  .br-stages .lg-refresh{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-dim);}
+  .br-stages .lg-refresh .err{color:var(--danger);}
+  .br-stages .lg-refresh .btn{padding:4px 10px;font-size:12px;}
   .ko-m.can:hover{border-color:var(--accent);}
   .lg-score-form.pk .field input{font-size:15px;}
   .lg-score-form.pk .colon{font-size:15px;padding-bottom:6px;}
@@ -865,8 +870,8 @@
       if(j.pending) setTimeout(loadLgGrades, 15000); // 서버가 천천히 받는 중
     }).catch(function(){});
   }
-  function loadLgReviews(){
-    return fetch('/api/league/reviews').then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+  function loadLgReviews(force){
+    return fetch('/api/league/reviews'+(force?'?force=1':'')).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
       if(j && j.days && JSON.stringify(j.days)!==JSON.stringify(LG_RV)){ LG_RV = j.days; render(); }
     }).catch(function(){});
   }
@@ -963,7 +968,7 @@
     function win(mt){
       var sc = score(mt);
       if(!sc || !mt.a.name || !mt.b.name) return null;
-      var w = sc[0]>sc[1] ? 0 : (sc[0]<sc[1] ? 1 : (sc.length>=4 && sc[2]!==sc[3] ? (sc[2]>sc[3] ? 0 : 1) : -1));
+      var w = sc[0]>sc[1] ? 0 : (sc[0]<sc[1] ? 1 : (sc.length>=4 && sc[2]!==sc[3] ? (sc[2]>sc[3] ? 0 : 1) : (sc.w===0||sc.w===1 ? sc.w : -1)));
       return w<0 ? null : (w===0 ? mt.a : mt.b);
     }
     function next(id, title, m1, m2){
@@ -988,8 +993,11 @@
       var mine = mt.a.name===LEAGUE.me || mt.b.name===LEAGUE.me, can = mt.a.name && mt.b.name;
       return '<div class="ko-m'+(mt.id==='final'?' fin':'')+(mine?' mine':'')+(can?' can':'')+'"'+
         (can ? ' data-action="league-ko-score" data-id="'+mt.id+'" data-t="'+esc(mt.title)+'" data-a="'+esc(mt.a.name)+'" data-b="'+esc(mt.b.name)+'" title="눌러서 스코어 넣기 (비기면 승부차기도)"' : '')+
-        '><div class="t">'+mt.title+'</div>'+side(mt,0)+side(mt,1)+'</div>';
+        '><div class="t">'+mt.title+(KO_OFFICIAL[mt.id] ? ' <small>MATCH'+KO_OFFICIAL[mt.id]+'</small>' : '')+
+        (function(){ var sc = score(mt); return sc && sc.src ? '<em title="'+esc(sc.src)+'">asdfc</em>' : ''; })()+'</div>'+side(mt,0)+side(mt,1)+'</div>';
     }
+    // 공식 대진표 이미지의 MATCH 번호 (왼쪽 1·3·5·7, 오른쪽 2·4·6·8)
+    var KO_OFFICIAL = { 'r16-1':1, 'r16-2':3, 'r16-3':5, 'r16-4':7, 'r16-5':2, 'r16-6':4, 'r16-7':6, 'r16-8':8 };
     function col(title, sub, list){ return '<div class="ko-col"><div class="ko-h">'+title+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</div><div class="ko-list">'+list.map(box).join('')+'</div></div>'; }
     var d1 = lgMD(K.r16), d2 = lgMD(K.final);
     return '<div class="lg-legend"><b>토너먼트</b><span class="dim">각 조 1·2위 16명 · 조 경기가 다 안 끝난 조는 (잠정)</span></div>'+
@@ -1144,12 +1152,36 @@
   }
   // ---- 토너먼트 스코어: 열쇠 'ko|r16-1|왼쪽|오른쪽' → [왼, 오(, 승부차기 왼, 오)] ----
   function lgKoKey(id, a, b){ return 'ko|'+id+'|'+a+'|'+b; }
+  // 토너먼트 점수 순서: 매니저가 칸을 눌러 넣은 것 → asdfc.kr 실시간(이름이 같을 때만) → 코드에 넣어 둔 결과
+  var LG_KO = null, LG_KO_AT = 0, LG_KO_ERR = '';
+  function lgKoLive(id, a, b){
+    var x = LG_KO && LG_KO[id];
+    if(!x || x.sa==null || x.sb==null) return null;
+    var flip = x.a===b && x.b===a;
+    if(!flip && !(x.a===a && x.b===b)) return null;
+    var sc = flip ? [x.sb, x.sa] : [x.sa, x.sb];
+    if(x.win>=0) sc.w = flip ? 1-x.win : x.win; // 비겼는데 이긴 쪽 표시가 있으면 (승부차기)
+    sc.src = 'asdfc.kr'+(x.status ? ' · '+x.status : '');
+    return sc;
+  }
   function lgKoScore(id, a, b){
     if(!a || !b) return null;
     var x = (STATE.leagueScores||{})[lgKoKey(id, a, b)];
     if(x && x.length>=2) return x;
-    var o = (LEAGUE.knockout.scores||{})[id]; // 코드에 넣어 둔 공식 결과
-    return o && o.length>=2 ? o : null;
+    var live = lgKoLive(id, a, b);
+    var o = (LEAGUE.knockout.scores||{})[id]; // 코드에 넣어 둔 결과
+    o = o && o.length>=2 ? o : null;
+    // asdfc 가 비김으로만 나오고 이긴 쪽 표시가 없으면(승부차기 기록 전) 코드에 넣어 둔 결과를 먼저
+    if(live && live[0]===live[1] && !(live.w===0||live.w===1) && o) return o;
+    return live || o;
+  }
+  function loadLgKo(force){
+    return fetch('/api/league/ko'+(force?'?force=1':'')).then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error||'실패'); return j; }); }).then(function(j){
+      LG_KO_ERR = j.stale ? 'asdfc.kr 에서 새로 받지 못해 예전 정보' : '';
+      var changed = JSON.stringify(j.matches)!==JSON.stringify(LG_KO);
+      LG_KO = j.matches; LG_KO_AT = j.at;
+      if(changed || force) render();
+    }).catch(function(e){ LG_KO_ERR = e.message || '받지 못했어요'; if(force) render(); });
   }
   function openKoScore(id, title, a, b){
     var sc = lgKoScore(id, a, b), mine = (STATE.leagueScores||{})[lgKoKey(id, a, b)];
@@ -1205,7 +1237,9 @@
     var LT = LG_TAB || (today>last ? 'ko' : 'res'); // 조별예선 중엔 경기 결과, 끝나면 토너먼트
     var tabs = '<div class="br-stages">'+[['res','경기 결과'],['rank','조별 순위'],['ko','🏆 토너먼트']].map(function(t){
       return '<button type="button" class="br-stage'+(LT===t[0]?' on':'')+'" data-action="league-tab" data-tab="'+t[0]+'">'+t[1]+'</button>';
-    }).join('')+'</div>';
+    }).join('')+
+      '<span class="lg-refresh">'+(LG_KO_ERR ? '<span class="err">⚠️ '+esc(LG_KO_ERR)+'</span>' : (LG_KO_AT ? '<span>asdfc.kr '+sllAgo(LG_KO_AT)+' 기준</span>' : ''))+
+      '<button type="button" class="btn" data-action="league-refresh" title="토너먼트 결과 · 경기별 리뷰 · 등급 · 매니저가 넣은 스코어를 지금 다시 받기">⟳ 새로 고침</button></span></div>';
     var body = LT==='rank' ? lgRankHTML() : (LT==='ko' ? lgKoHTML() : lgResultsHTML(today));
     return '<section class="card">'+head+sub+tabs+body+'</section>';
   }
@@ -2170,6 +2204,11 @@
     }
     if(action==='sll-tab'){ SLL_TAB=el.getAttribute('data-tab')||''; stashMemoDraft(); render(); return; }
     if(action==='league-review-toggle'){ LG_RV_OPEN=!LG_RV_OPEN; try{ localStorage.setItem('lg-rv-open', LG_RV_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
+    if(action==='league-refresh'){
+      el.disabled = true; el.textContent = '받는 중…';
+      Promise.all([loadLgKo(true), loadLgReviews(true), loadLgGrades(), loadState()]).then(function(){ toast(LG_KO_ERR ? '일부를 받지 못했어요: '+LG_KO_ERR : '숲뿌리그 정보를 새로 받았어요'); render(); });
+      return;
+    }
     if(action==='league-day'){ LG_DAY=el.getAttribute('data-day')||''; stashMemoDraft(); render(); return; }
     if(action==='league-res'){ LG_RES=el.getAttribute('data-v')==='group'?'group':'day'; stashMemoDraft(); render(); return; }
     if(action==='league-grp'){ LG_GRP=el.getAttribute('data-g')||''; stashMemoDraft(); render(); return; }
@@ -2392,6 +2431,8 @@
   loadSll();
   loadLgReviews();
   loadLgGrades();
+  loadLgKo();
+  setInterval(function(){ if(!document.hidden) loadLgKo(); }, 2*60*1000); // ⚽ 숲뿌리그 토너먼트 (asdfc.kr, 서버 2분)
   setInterval(function(){ if(!document.hidden) loadLgGrades(); }, 60*60*1000); // ⚽ 숲뿌리그 등급 (서버 6시간)
   setInterval(function(){ if(!document.hidden) loadLgReviews(); }, 30*60*1000); // ⚽ 숲뿌리그 asdfc.kr 경기별 리뷰 (서버도 30분)
   setInterval(function(){ if(!document.hidden) loadSll(); }, 3*60*1000); // 🎮 SLL 대회 정보 (서버도 3분 기억)

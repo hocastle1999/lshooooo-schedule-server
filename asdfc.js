@@ -170,7 +170,62 @@ async function grWork() {
   } finally { grBusy = false; }
 }
 
+// ---- 숲뿌리그 토너먼트 결과 (asdfc.kr 메인 화면의 <section class="soop-ko">) ----
+// 칸마다 '16강 1' · 선수 이름 · 골 · 이긴 쪽(is-win) · 상태(기록 확인 중 = 주최 측 발표 점수, 집계 중 = 아직)
+// 2분 기억, '새로 고침' 버튼은 20초에 한 번까지 바로 다시 받는다.
+const KO_KEEP_MS = 2 * 60 * 1000, KO_FORCE_GAP_MS = 20 * 1000;
+let koCache = null, koBusy = null;
+function koId(head) {
+  let m = head.match(/^16강\s*(\d)/); if (m) return 'r16-' + m[1];
+  m = head.match(/^8강\s*(\d)/); if (m) return 'qf-' + m[1];
+  m = head.match(/^4강\s*(\d)/); if (m) return 'sf-' + m[1];
+  return /^결승/.test(head) ? 'final' : '';
+}
+function parseKo(html) {
+  const a = html.indexOf('class="soop-ko"');
+  if (a < 0) return null;
+  const sec = html.slice(a, html.indexOf('</section>', a));
+  const out = {};
+  for (const box of sec.split(/class="soop-ko-box(?:\s[^"]*)?"/).slice(1)) { // (soop-ko-box-head 와 헷갈리지 않게)
+    const head = strip((box.match(/soop-ko-box-head[^>]*>\s*<span>([\s\S]*?)<\/span>/) || [])[1] || '');
+    const id = koId(head);
+    if (!id) continue;
+    const status = strip((box.match(/class="soop-(?:checking|pending|confirmed|done)[^"]*"[^>]*>([\s\S]*?)<\/span>/) || [])[1] || '');
+    const seats = box.split('class="soop-ko-seat').slice(1).map((s) => ({
+      name: strip((s.match(/class="soop-name"[^>]*>([\s\S]*?)<\/a>/) || [])[1] || ''),
+      goals: (s.match(/class="soop-ko-goals">\s*(\d+)/) || [])[1],
+      win: /^[^"]*\bis-win\b/.test(s),
+    }));
+    if (seats.length < 2) continue;
+    const [x, y] = seats;
+    out[id] = { a: x.name, b: y.name, sa: x.goals != null ? +x.goals : null, sb: y.goals != null ? +y.goals : null, win: x.win ? 0 : (y.win ? 1 : -1), status };
+  }
+  return out;
+}
+async function loadKo(force) {
+  if (koCache && Date.now() - koCache.at < (force ? KO_FORCE_GAP_MS : KO_KEEP_MS)) return koCache;
+  if (!koBusy) koBusy = (async () => {
+    try {
+      const res = await fetch('https://asdfc.kr/', { headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(15000) });
+      if (!res.ok) throw new Error('asdfc.kr 응답 ' + res.status);
+      const matches = parseKo(await res.text());
+      if (!matches) throw new Error('asdfc.kr 토너먼트 칸을 찾지 못했어요');
+      koCache = { at: Date.now(), matches };
+      return koCache;
+    } finally { koBusy = null; }
+  })();
+  return koBusy;
+}
+
 function mount(app) {
+  // 숲뿌리그 토너먼트 { at, matches: { 'r16-1': { a, b, sa, sb, win, status } } } · ?force=1 = 새로 고침 버튼
+  app.get('/api/league/ko', async (req, res) => {
+    try { res.json(await loadKo(req.query.force === '1')); }
+    catch (e) {
+      if (koCache) return res.json(Object.assign({ stale: true }, koCache));
+      res.status(502).json({ error: e.message || 'asdfc.kr 에서 받지 못했어요' });
+    }
+  });
   // 숲뿌리그 등급 { grades: { 아이디: { name, imageUrl } | null }, pending: 아직 모르는 수 }
   app.get('/api/league/grades', (req, res) => {
     const ids = String(req.query.ids || '').split(',').filter((x) => /^[a-z0-9][a-z0-9_-]{1,39}$/i.test(x)).slice(0, 40);
@@ -187,6 +242,7 @@ function mount(app) {
   // ⚽ 숲뿌리그 경기별 리뷰 { days: { 일차: { n, title, url, matches:[{no,g,a,b,sa,sb,text}] } } }
   app.get('/api/league/reviews', async (req, res) => {
     try {
+      if (req.query.force === '1') { const t = rvCache.get(kstToday()); if (t && !t.final && Date.now() - t.at > KO_FORCE_GAP_MS) rvCache.delete(kstToday()); }
       if (!rvBusy) rvBusy = loadReviews().finally(() => { rvBusy = null; });
       res.json({ days: await rvBusy });
     } catch (e) { res.status(502).json({ error: e.message || 'asdfc.kr 리포트를 받지 못했어요' }); }
