@@ -354,6 +354,10 @@
   .ko-m{border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:6px 8px;font-size:11.5px;}
   .ko-m .t{font-size:11px;font-weight:800;margin-bottom:3px;}
   .ko-m.fin{border-color:var(--accent);}
+  .ko-m.can{cursor:pointer;}
+  .ko-m.can:hover{border-color:var(--accent);}
+  .lg-score-form.pk .field input{font-size:15px;}
+  .lg-score-form.pk .colon{font-size:15px;padding-bottom:6px;}
   .ko-m.mine{background:var(--accent-soft);}
   .ko-p{display:flex;justify-content:space-between;gap:6px;padding:3px 0;color:var(--text-dim);}
   .ko-p span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -778,6 +782,9 @@
       { date: '2026-12-09', title: '4일차', matches: [
         ['이상호','킴성태'],['꾸티뉴','서도일'],['스맵','꿀탱탱'],['스카우터','벨로드'],['김민교','오메킴'],['클리드','정준홍'],
         ['뿌꾸','아뚱'],['마빡','으네'],['봉준','빅윈'],['임유진','박사장'],['키리콩','준밧드'],['싸커러리','카민']
+      ], scores: [ // asdfc.kr 12/10 리포트 글 · 최종 순위표(득실)에서
+        [0,1],[1,1],[3,1],[2,1],[6,1],[3,2],
+        [2,1],[2,0],[1,0],[3,5],[4,1],[1,1]
       ] }
     ],
     // 토너먼트 (조추첨식 공지 이미지): 각 조 1 · 2위 16명. 12/10 16강 · 8강, 12/11 결승(잠실 DN 콜로세움)
@@ -785,7 +792,14 @@
     knockout: {
       r16: '2026-12-10', final: '2026-12-11', place: '잠실 DN 콜로세움',
       left:  [['A',1,'B',2],['C',1,'D',2],['E',1,'F',2],['G',1,'H',2]],
-      right: [['B',1,'A',2],['D',1,'C',2],['F',1,'E',2],['H',1,'G',2]]
+      right: [['B',1,'A',2],['D',1,'C',2],['F',1,'E',2],['H',1,'G',2]],
+      // 끝난 경기 결과 [왼쪽, 오른쪽(, 승부차기)] — 매니저가 칸을 눌러 넣은 스코어가 있으면 그게 먼저
+      scores: {
+        'r16-1': [1,2], // 마빡 1 : 2 임유진
+        'r16-5': [5,0], // 박사장 5 : 0 킴성태
+        'r16-2': [1,3], // 서도일 1 : 3 오아
+        'r16-6': [7,6]  // 스카우터 7 : 6 꾸티뉴
+      }
     }
   };
   var LG_OPEN = true;
@@ -939,14 +953,15 @@
   }
   // 토너먼트 (asdfc 형식). 점수는 LEAGUE.knockout.scores['r16-1' … 'qf-1' … 'sf-1' … 'final'] = [왼쪽, 오른쪽(, 승부차기 왼, 오)]
   function lgKoHTML(){
-    var K = LEAGUE.knockout, S = K.scores || {}, T = {};
+    var K = LEAGUE.knockout, T = {};
+    function score(mt){ return lgKoScore(mt.id, mt.a.name, mt.b.name); }
     LEAGUE.groups.forEach(function(g){
       var t = lgTable(g);
       T[g.name] = { t:t, done: t.every(function(r){ return r.n >= g.players.length-1; }) };
     });
     function seed(gn, rk){ var r = T[gn].t[rk-1]; return { label: gn+'조 '+rk+'위', name: r ? r.name : '', tent: !T[gn].done }; }
     function win(mt){
-      var sc = S[mt.id];
+      var sc = score(mt);
       if(!sc || !mt.a.name || !mt.b.name) return null;
       var w = sc[0]>sc[1] ? 0 : (sc[0]<sc[1] ? 1 : (sc.length>=4 && sc[2]!==sc[3] ? (sc[2]>sc[3] ? 0 : 1) : -1));
       return w<0 ? null : (w===0 ? mt.a : mt.b);
@@ -962,15 +977,18 @@
     var sf = [next('sf-1','4강 1',qf[0],qf[1]), next('sf-2','4강 2',qf[2],qf[3])];
     var fin = next('final','결승',sf[0],sf[1]);
     function side(mt, x){
-      var p = x===0 ? mt.a : mt.b, sc = S[mt.id], w = win(mt), lose = w && w!==p;
+      var p = x===0 ? mt.a : mt.b, sc = score(mt), w = win(mt), lose = w && w!==p;
       // 16강은 'A조 1위' 를 작은 글씨로 위에, 이름은 아래에 (칸이 좁아도 이름이 다 보이게)
       var who = mt.id.indexOf('r16')===0 ? '<small>'+p.label+'</small>'+(p.name ? esc(p.name)+(p.tent?'(잠정)':'') : '?') : (p.name ? esc(p.name)+(p.tent?'(잠정)':'') : p.label);
       return '<div class="ko-p'+(p.name===LEAGUE.me?' mine':'')+(lose?' lose':'')+'"><span>'+who+'</span>'+
         (sc ? '<b>'+sc[x]+(sc.length>=4 ? ' ('+sc[x+2]+')' : '')+'</b>' : '')+'</div>';
     }
+    // 두 선수가 다 정해진 칸은 눌러서 스코어 넣기 (매니저 모두가 같이 봐요)
     function box(mt){
-      var mine = mt.a.name===LEAGUE.me || mt.b.name===LEAGUE.me;
-      return '<div class="ko-m'+(mt.id==='final'?' fin':'')+(mine?' mine':'')+'"><div class="t">'+mt.title+'</div>'+side(mt,0)+side(mt,1)+'</div>';
+      var mine = mt.a.name===LEAGUE.me || mt.b.name===LEAGUE.me, can = mt.a.name && mt.b.name;
+      return '<div class="ko-m'+(mt.id==='final'?' fin':'')+(mine?' mine':'')+(can?' can':'')+'"'+
+        (can ? ' data-action="league-ko-score" data-id="'+mt.id+'" data-t="'+esc(mt.title)+'" data-a="'+esc(mt.a.name)+'" data-b="'+esc(mt.b.name)+'" title="눌러서 스코어 넣기 (비기면 승부차기도)"' : '')+
+        '><div class="t">'+mt.title+'</div>'+side(mt,0)+side(mt,1)+'</div>';
     }
     function col(title, sub, list){ return '<div class="ko-col"><div class="ko-h">'+title+(sub ? '<small>'+esc(sub)+'</small>' : '')+'</div><div class="ko-list">'+list.map(box).join('')+'</div></div>'; }
     var d1 = lgMD(K.r16), d2 = lgMD(K.final);
@@ -1123,6 +1141,44 @@
           '<button type="submit" class="btn primary">저장</button></div>'+
       '</form>', '');
     var inp = document.querySelector('#league-score-form input[name=a]'); if(inp){ inp.focus(); inp.select(); }
+  }
+  // ---- 토너먼트 스코어: 열쇠 'ko|r16-1|왼쪽|오른쪽' → [왼, 오(, 승부차기 왼, 오)] ----
+  function lgKoKey(id, a, b){ return 'ko|'+id+'|'+a+'|'+b; }
+  function lgKoScore(id, a, b){
+    if(!a || !b) return null;
+    var x = (STATE.leagueScores||{})[lgKoKey(id, a, b)];
+    if(x && x.length>=2) return x;
+    var o = (LEAGUE.knockout.scores||{})[id]; // 코드에 넣어 둔 공식 결과
+    return o && o.length>=2 ? o : null;
+  }
+  function openKoScore(id, title, a, b){
+    var sc = lgKoScore(id, a, b), mine = (STATE.leagueScores||{})[lgKoKey(id, a, b)];
+    var num = function(n, v, req){ return '<input type="number" name="'+n+'" min="0" max="99" inputmode="numeric" value="'+(v==null?'':v)+'"'+(req?' required':'')+'>'; };
+    showModal('<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button>'+
+      '<h3>🏆 '+esc(title)+' 스코어</h3><p class="hint" style="margin:2px 0 0;">'+(id.indexOf('qf')===0 ? '8강은 3판 2선승이라 이긴 판 수(예: 2 : 1)를 넣어 주세요' : '숲뿌리그 토너먼트 · 비기면 아래에 승부차기 점수도 넣어 주세요')+'</p>'+
+      '<form id="league-ko-form"><input type="hidden" name="id" value="'+esc(id)+'"><input type="hidden" name="pa_" value="'+esc(a)+'"><input type="hidden" name="pb_" value="'+esc(b)+'">'+
+        '<div class="lg-score-form">'+
+          '<div class="field"><label>'+esc(a)+'</label>'+num('a', sc&&sc[0], true)+'</div><span class="colon">:</span>'+
+          '<div class="field"><label>'+esc(b)+'</label>'+num('b', sc&&sc[1], true)+'</div>'+
+        '</div>'+
+        '<div class="lg-score-form pk"><div class="field"><label>승부차기</label>'+num('pa', sc&&sc[2])+'</div><span class="colon">:</span>'+
+          '<div class="field"><label>승부차기</label>'+num('pb', sc&&sc[3])+'</div></div>'+
+        '<div class="modal-actions">'+(mine?'<button type="button" class="btn" data-action="league-ko-clear" data-id="'+esc(id)+'" data-a="'+esc(a)+'" data-b="'+esc(b)+'">스코어 지우기</button>':'<span></span>')+
+          '<button type="submit" class="btn primary">저장</button></div>'+
+      '</form>', '');
+    var inp = document.querySelector('#league-ko-form input[name=a]'); if(inp){ inp.focus(); inp.select(); }
+  }
+  function saveKoScore(id, a, b, sa, sb, pa, pb){
+    var body = { key: lgKoKey(id, a, b), a: sa, b: sb };
+    if(sa!==null && sa===sb){
+      if(pa===null || pb===null || pa===pb){ toast('비겼으면 승부차기 점수(서로 다르게)도 넣어 주세요'); return; }
+      body.pa = pa; body.pb = pb;
+    }
+    return api('POST', '/api/league-score', body).then(function(r){
+      STATE.leagueScores = r.leagueScores; closeModal();
+      toast(sa===null ? '스코어를 지웠어요' : a+' '+sa+' : '+sb+' '+b+(body.pa!=null ? ' (승부차기 '+pa+' : '+pb+')' : '')+' 저장했어요');
+      stashMemoDraft(); render();
+    }).catch(function(e){ toast('저장 실패: '+e.message); });
   }
   function saveLeagueScore(date, k, a, b){
     var day = LEAGUE.days.filter(function(d){ return d.date===date; })[0]; if(!day || !day.matches[k]) return;
@@ -2102,6 +2158,8 @@
     if(action==='league-toggle'){ LG_OPEN=!LG_OPEN; try{ localStorage.setItem('league-open', LG_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='league-player'){ openLeaguePlayer(el.getAttribute('data-name')); return; }
     if(action==='league-score'){ openLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k')); return; }
+    if(action==='league-ko-score'){ openKoScore(el.getAttribute('data-id'), el.getAttribute('data-t'), el.getAttribute('data-a'), el.getAttribute('data-b')); return; }
+    if(action==='league-ko-clear'){ if(confirm('이 경기 스코어를 지울까요?')) saveKoScore(el.getAttribute('data-id'), el.getAttribute('data-a'), el.getAttribute('data-b'), null, null, null, null); return; }
     if(action==='league-score-clear'){ if(confirm('이 경기 스코어를 지울까요?')) saveLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k'), null, null); return; }
     if(action==='sll-toggle'){ SLL_OPEN=!SLL_OPEN; try{ localStorage.setItem('sll-open', SLL_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='sll-tier-refresh'){
@@ -2255,6 +2313,14 @@
       api('POST', '/api/backups/'+encodeURIComponent(fdr.get('id'))+'/restore', {keys: keys}).then(function(r){
         closeModal(); ADM.backups = r.list; toast('되돌렸어요'); loadState(); loadAdmin();
       }).catch(function(e){ toast('되돌리기 실패: '+e.message); });
+      return;
+    }
+    var koForm = ev.target.closest('#league-ko-form');
+    if(koForm){
+      ev.preventDefault();
+      var fk = new FormData(koForm), num = function(n){ var v = parseInt(fk.get(n), 10); return isNaN(v) ? null : v; };
+      if(num('a')===null || num('b')===null){ toast('두 스코어를 다 넣어주세요'); return; }
+      saveKoScore(fk.get('id'), fk.get('pa_'), fk.get('pb_'), num('a'), num('b'), num('pa'), num('pb'));
       return;
     }
     var lgForm = ev.target.closest('#league-score-form');
