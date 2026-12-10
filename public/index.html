@@ -355,6 +355,10 @@
   .ko-m .t{font-size:11px;font-weight:800;margin-bottom:3px;}
   .ko-m.fin{border-color:var(--accent);}
   .ko-m.can{cursor:pointer;}
+  .ko-sets{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px;padding-top:4px;border-top:1px dashed var(--border);}
+  .ko-sets span{font-size:9.5px;font-weight:700;color:var(--text-dim);background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:0 3px;font-variant-numeric:tabular-nums;}
+  .ko-sets span.l{border-left:2px solid var(--accent);}
+  .ko-sets span.r{border-right:2px solid var(--accent);}
   .ko-m .t small{font-size:9.5px;font-weight:700;color:var(--text-dim);}
   .ko-m .t em{margin-left:4px;font-style:normal;font-size:9.5px;font-weight:700;color:var(--sky);}
   .br-stages .lg-refresh{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-dim);}
@@ -812,10 +816,27 @@
       right: [['B',1,'A',2],['D',1,'C',2],['F',1,'E',2],['H',1,'G',2]],
       // 끝난 경기 결과 [왼쪽, 오른쪽(, 승부차기)] — 매니저가 칸을 눌러 넣은 스코어가 있으면 그게 먼저
       scores: {
-        'r16-1': [1,2], // 마빡 1 : 2 임유진
-        'r16-5': [5,0], // 박사장 5 : 0 킴성태
-        'r16-2': [1,3], // 서도일 1 : 3 오아
-        'r16-6': [7,6]  // 스카우터 7 : 6 꾸티뉴
+        // 16강 (12/10 단판, asdfc.kr 토너먼트 · 채팅 결과)
+        'r16-1': [1,2],     // 마빡 1 : 2 임유진
+        'r16-2': [1,3],     // 서도일 1 : 3 오아
+        'r16-3': [3,1],     // 클리드 3 : 1 믹슈
+        'r16-4': [2,3],     // 김민교 2 : 3 봉준
+        'r16-5': [5,0],     // 박사장 5 : 0 킴성태
+        'r16-6': [3,3,7,6], // 스카우터 3 : 3 꾸티뉴 (승부차기 7 : 6)
+        'r16-7': [2,3],     // 뿌꾸 2 : 3 정준홍
+        'r16-8': [7,1],     // 스맵 7 : 1 금강신
+        // 8강 (12/10 3판 2선승, 이긴 판 수)
+        'qf-1': [2,0],      // 임유진 2 : 0 오아 (3:2 · 2:1)
+        'qf-2': [2,0],      // 클리드 2 : 0 봉준 (3:2 · 3:1)
+        'qf-3': [1,2],      // 박사장 1 : 2 스카우터 (0:4 · 3:3(4:3) · 0:1)
+        'qf-4': [2,1]       // 정준홍 2 : 1 스맵 (3:1 · 0:5 · 3:1)
+      },
+      // 다전제 경기별 스코어 [왼쪽:오른쪽, 승부차기는 괄호] — 칸 아래에 1경기 · 2경기 … 로 보여 줌
+      sets: {
+        'qf-1': '3:2 · 2:1',
+        'qf-2': '3:2 · 3:1',
+        'qf-3': '0:4 · 3:3(4:3) · 0:1',
+        'qf-4': '3:1 · 0:5 · 3:1'
       }
     }
   };
@@ -1006,7 +1027,12 @@
       return '<div class="ko-m'+(mt.id==='final'?' fin':'')+(mine?' mine':'')+(can?' can':'')+'"'+
         (can ? ' data-action="league-ko-score" data-id="'+mt.id+'" data-t="'+esc(mt.title)+'" data-a="'+esc(mt.a.name)+'" data-b="'+esc(mt.b.name)+'" title="눌러서 스코어 넣기 (비기면 승부차기도)"' : '')+
         '><div class="t">'+mt.title+(KO_OFFICIAL[mt.id] ? ' <small>MATCH'+KO_OFFICIAL[mt.id]+'</small>' : '')+
-        (function(){ var sc = score(mt); return sc && sc.src ? '<em title="'+esc(sc.src)+'">asdfc</em>' : ''; })()+'</div>'+side(mt,0)+side(mt,1)+'</div>';
+        (function(){ var sc = score(mt); return sc && sc.src ? '<em title="'+esc(sc.src)+'">asdfc</em>' : ''; })()+'</div>'+side(mt,0)+side(mt,1)+
+        (function(){ var sc = score(mt); if(!sc || !sc.sets) return '';
+          return '<div class="ko-sets">'+sc.sets.map(function(g, k){
+            var w = g[0]>g[1] ? 0 : (g[0]<g[1] ? 1 : (g.length>2 ? (g[2]>g[3] ? 0 : 1) : -1));
+            return '<span class="'+(w===0?'l':(w===1?'r':''))+'">'+(k+1)+'경기 '+g[0]+':'+g[1]+(g.length>2 ? '('+g[2]+':'+g[3]+')' : '')+'</span>';
+          }).join('')+'</div>'; })()+'</div>';
     }
     // 공식 대진표 이미지의 MATCH 번호 (왼쪽 1·3·5·7, 오른쪽 2·4·6·8)
     var KO_OFFICIAL = { 'r16-1':1, 'r16-2':3, 'r16-3':5, 'r16-4':7, 'r16-5':2, 'r16-6':4, 'r16-7':6, 'r16-8':8 };
@@ -1172,9 +1198,19 @@
     var flip = x.a===b && x.b===a;
     if(!flip && !(x.a===a && x.b===b)) return null;
     var sc = flip ? [x.sb, x.sa] : [x.sa, x.sb];
+    var pk = x.sa===x.sb && String(x.status||'').match(/승부차기\s*(\d+)\s*:\s*(\d+)/); // asdfc 상태 '승부차기 7:6'
+    if(pk) sc.push(flip ? +pk[2] : +pk[1], flip ? +pk[1] : +pk[2]);
+    var sets = lgParseSets(x.status);
+    if(sets) sc.sets = flip ? sets.map(function(g){ return [g[1], g[0]].concat(g.length>2 ? [g[3], g[2]] : []); }) : sets;
     if(x.win>=0) sc.w = flip ? 1-x.win : x.win; // 비겼는데 이긴 쪽 표시가 있으면 (승부차기)
     sc.src = 'asdfc.kr'+(x.status ? ' · '+x.status : '');
     return sc;
+  }
+  // 다전제 경기별 스코어 "3:2 · 2:1 · 3:3(4:3)" → [[3,2],[2,1],[3,3,4,3]] (2경기 이상일 때만)
+  function lgParseSets(str){
+    var parts = String(str||'').split('·').map(function(p){ return p.trim().match(/^(\d+)\s*:\s*(\d+)(?:\s*\((\d+)\s*:\s*(\d+)\))?$/); });
+    if(parts.length<2 || parts.some(function(m){ return !m; })) return null;
+    return parts.map(function(m){ return m[3]!=null ? [+m[1], +m[2], +m[3], +m[4]] : [+m[1], +m[2]]; });
   }
   function lgKoScore(id, a, b){
     if(!a || !b) return null;
@@ -1182,6 +1218,7 @@
     if(x && x.length>=2) return x;
     var live = lgKoLive(id, a, b);
     var o = (LEAGUE.knockout.scores||{})[id]; // 코드에 넣어 둔 결과
+    if(o && !o.sets && (LEAGUE.knockout.sets||{})[id]){ o = o.slice(); o.sets = lgParseSets(LEAGUE.knockout.sets[id]); }
     o = o && o.length>=2 ? o : null;
     // asdfc 가 비김으로만 나오고 이긴 쪽 표시가 없으면(승부차기 기록 전) 코드에 넣어 둔 결과를 먼저
     if(live && live[0]===live[1] && !(live.w===0||live.w===1) && o) return o;
