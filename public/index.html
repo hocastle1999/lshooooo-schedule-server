@@ -520,6 +520,18 @@
   .br-stages{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;}
   .br-stage{font:inherit;font-size:12.5px;font-weight:700;border:1px solid var(--border);background:var(--surface-2);color:var(--text-dim);border-radius:8px;padding:4px 10px;cursor:pointer;}
   .br-stage.on{border-color:var(--accent);color:var(--accent-ink);background:var(--accent-soft);}
+  .ck-pos{display:flex;flex-direction:column;gap:6px;}
+  .ck-row{display:grid;grid-template-columns:46px repeat(5,minmax(0,1fr));gap:6px;align-items:center;}
+  .ck-p{font-size:11.5px;font-weight:900;color:var(--text-dim);}
+  .ck-n{border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:6px 4px;text-align:center;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .ck-n.mine{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);font-weight:900;}
+  .ck-prize{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;}
+  .ck-prize div{border:1px solid var(--border);background:var(--surface-2);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;}
+  .ck-prize span{font-size:11.5px;color:var(--text-dim);}
+  .ck-prize b{font-size:14px;}
+  .ck-rules{margin:0;padding-left:18px;font-size:13px;line-height:1.6;}
+  .ck-rules b{margin-right:4px;}
+  .ck-teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:6px;}
   .br-now{font-size:10.5px;color:#fff;background:#e5484d;border-radius:5px;padding:0 5px;margin-left:3px;}
   /* 🔌 설치 가이드 */
   .guide-list{display:flex;flex-direction:column;gap:8px;}
@@ -1306,6 +1318,86 @@
     var isPro = /^pro$/i.test(a.pro.status);
     return '<span class="pro" title="딥롤에 등록된 '+(isPro?'프로(전 · 현역)':'스트리머')+' · '+esc(a.name+'#'+a.tag)+'">'+esc((a.pro.team?a.pro.team+' ':'')+a.pro.name)+' · '+(isPro?'프로':'스트리머')+'</span>';
   }
+  // ---- 🏆 찌공배 천상계 5파전 (낙저밧도상 서열정리 CK) — 대회 포스터 이미지를 옮겨 적음 ----
+  // 팀이 정해지면 CK.teams 에 [TOP, JG, MID, AD, SUP] 다섯 팀, 풀리그 결과는 CK.games 에 [팀 번호, 팀 번호, 이긴 팀 번호],
+  // 결승은 CK.final = [팀 번호, 팀 번호, 이긴 판, 이긴 판] 으로 넣으면 순위표 · 결승이 저절로 채워진다 (팀 번호는 0부터).
+  var CK = {
+    title: '찌공배 천상계 5파전', sub: '낙저밧도상 서열정리 CK',
+    date: '2026-12-13', time: '18:00', me: '상호',
+    prize: [['총 상금', '11만개'], ['우승 상금', '9만개 (+ 저맵조아 1만개)'], ['결승 MOM', '1만개 (탈락자 10명 투표 선정)']],
+    pos: [
+      ['TOP', ['칸','너구리','애디','우태','따혁']],
+      ['JG',  ['준밧드','저라뎃','스맵','도일','상호']],
+      ['MID', ['로키','쿼드','케이니','미르','풍연']],
+      ['AD',  ['최기명','하브','밤바','불','헤나']],
+      ['SUP', ['성훈','정훈','아키아','플레타','리헨즈']]
+    ],
+    rules: [
+      ['팀 구성', '이상호 한 명 선픽 후 사다리 타고 스네이크 룰로 진행'],
+      ['예선 (단판 풀리그)', '동시 진행, 사다리 순서대로 1경기씩 휴식 (진영 사다리 결정)'],
+      ['결승전 (Bo3 / 3판 2선승제)', '풀리그 1·2위 진출 (동률 시 승자승), 풀리그 1위 팀 1팀 진영 선택권'],
+      ['밴픽 규정', '풀리그 일반 밴픽 (피어리스 X) / 결승전만 하드 피어리스 밴픽 적용'],
+      ['MOM 선정', '5명의 정글 인권위원회 + 찌공형님 의견 반영']
+    ],
+    teams: [],  // 예: [['칸','상호','로키','최기명','성훈'], …]
+    games: [],  // 예: [0, 1, 0] = 1팀 vs 2팀, 1팀 승
+    final: null // 예: [0, 2, 2, 1]
+  };
+  var CK_TAB = 'info', CK_OPEN = true;
+  try { CK_OPEN = localStorage.getItem('ck-open') !== '0'; } catch(e) {}
+  function ckTeamName(i){ var t = CK.teams[i]; return (i+1)+'팀'+(t ? ' ('+t[1]+')' : ''); } // 정글 이름으로 팀 구분
+  function ckMine(i){ var t = CK.teams[i]; return !!t && t.indexOf(CK.me) >= 0; }
+  // 풀리그 순위: 승 많은 순 → 동률은 승자승 → 팀 번호
+  function ckTable(){
+    var rec = CK.teams.map(function(t, i){ return { i:i, w:0, l:0 }; });
+    CK.games.forEach(function(g){ var win = g[2], lose = g[0]===win ? g[1] : g[0]; if(rec[win]) rec[win].w++; if(rec[lose]) rec[lose].l++; });
+    function h2h(a, b){ var x = CK.games.filter(function(g){ return (g[0]===a.i && g[1]===b.i) || (g[0]===b.i && g[1]===a.i); })[0]; return x ? (x[2]===a.i ? -1 : 1) : 0; }
+    return rec.slice().sort(function(a, b){ return (b.w-a.w) || h2h(a, b) || (a.i-b.i); });
+  }
+  function ckHTML(){
+    var today = todayKey(), dd = Math.round((new Date(CK.date) - new Date(today)) / 86400000);
+    var head = '<h2 style="font-weight:800;font-size:17px;margin:0 '+(CK_OPEN?'0 3px':'')+';display:flex;align-items:center;gap:6px;">'+
+      '<button type="button" data-action="ck-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(CK_OPEN?'▾':'▸')+' 🏆 '+esc(CK.title)+'</button>'+helpBtn('ck')+
+      (CK_OPEN?'':'<button type="button" class="btn" data-action="ck-toggle" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
+      helpText('ck', '찌공배 천상계 5파전(낙저밧도상 서열정리 CK) 대회 포스터를 옮겨 적은 칸이에요. 이상호는 정글(상호)로 나가요. 팀이 사다리 · 스네이크 룰로 정해지고 풀리그 · 결승 결과가 나오면 팀 · 경기 탭에 넣어 드려요. 제목을 누르면 접고 펼 수 있어요.');
+    if(!CK_OPEN) return '<section class="card">'+head+'</section>';
+    var sub = '<p class="lg-top"><b>'+esc(CK.sub)+'</b> · 5파전 서열정리 '+lgDay(CK.date)+' '+CK.time+
+      (dd>0 ? ' <span class="br-now" style="background:var(--accent);">D-'+dd+'</span>' : (dd===0 ? ' <span class="br-now">오늘</span>' : ' · 끝남'))+
+      ' · 총 상금 '+esc(CK.prize[0][1])+' <span class="dim">· 출처 대회 포스터</span></p>';
+    var tabs = '<div class="br-stages">'+[['info','대회 정보'],['players','참가 선수'],['games','팀 · 경기']].map(function(t){
+      return '<button type="button" class="br-stage'+(CK_TAB===t[0]?' on':'')+'" data-action="ck-tab" data-tab="'+t[0]+'">'+t[1]+'</button>';
+    }).join('')+'</div>';
+    var body;
+    if(CK_TAB==='players'){
+      body = '<div class="lg-legend"><b>참가 선수 명단</b><span class="dim">포지션별 5인 · 상호 = 이상호</span></div>'+
+        '<div class="ck-pos">'+CK.pos.map(function(p){
+          return '<div class="ck-row"><span class="ck-p">'+p[0]+'</span>'+p[1].map(function(n){
+            return '<span class="ck-n'+(n===CK.me?' mine':'')+'">'+esc(n)+'</span>'; }).join('')+'</div>';
+        }).join('')+'</div>';
+    } else if(CK_TAB==='games'){
+      if(!CK.teams.length){
+        body = '<div class="empty">아직 팀이 정해지지 않았어요. 대회 날('+lgDay(CK.date)+') 이상호 한 명 선픽 → 사다리 → 스네이크 룰로 다섯 팀이 꾸려지면 여기에 팀 · 풀리그 순위 · 결승이 들어가요.</div>';
+      } else {
+        var POS = ['TOP','JG','MID','AD','SUP'];
+        body = '<div class="lg-legend"><b>팀</b></div><div class="ck-teams">'+CK.teams.map(function(t, i){
+            return '<div class="lg-g'+(ckMine(i)?' mine':'')+'"><h4>'+esc(ckTeamName(i))+'</h4>'+t.map(function(n, k){
+              return '<div class="lg-p'+(n===CK.me?' mine':'')+'"><span>'+esc(n)+'</span><span class="tm">'+POS[k]+'</span></div>'; }).join('')+'</div>';
+          }).join('')+'</div>'+
+          '<div class="lg-legend"><b>풀리그 순위</b><span class="q">1·2위 결승</span><span class="dim">단판 · 동률은 승자승</span></div>'+
+          '<table class="lg-rt2"><thead><tr><th class="rk">순위</th><th class="nm">팀</th><th>경기</th><th>승</th><th>패</th></tr></thead><tbody>'+
+          ckTable().map(function(r, k){
+            return '<tr class="'+(k<2?'q':'x')+(ckMine(r.i)?' mine':'')+'"><td class="rk">'+(k+1)+'</td><td class="nm">'+esc(ckTeamName(r.i))+'</td><td>'+(r.w+r.l)+'</td><td>'+r.w+'</td><td>'+r.l+'</td></tr>';
+          }).join('')+'</tbody></table>'+
+          (CK.final ? '<div class="lg-legend"><b>결승 (Bo3)</b></div><div class="lg-rows"><div class="lg-row'+(ckMine(CK.final[0])||ckMine(CK.final[1])?' mine':'')+'"><span class="no">결승</span><span class="grp">Bo3</span>'+
+            '<span class="pl r">'+esc(ckTeamName(CK.final[0]))+'</span><span class="mid">'+CK.final[2]+' : '+CK.final[3]+'</span><span class="pl">'+esc(ckTeamName(CK.final[1]))+'</span></div></div>' : '');
+      }
+    } else {
+      body = '<div class="lg-legend"><b>상금</b></div><div class="ck-prize">'+CK.prize.map(function(p){ return '<div><span>'+esc(p[0])+'</span><b>'+esc(p[1])+'</b></div>'; }).join('')+'</div>'+
+        '<div class="lg-legend"><b>대회 방식 및 규칙</b></div><ul class="ck-rules">'+CK.rules.map(function(r){ return '<li><b>'+esc(r[0])+'</b> '+esc(r[1])+'</li>'; }).join('')+'</ul>';
+    }
+    return '<section class="card" id="ck-card">'+head+sub+tabs+body+'</section>';
+  }
+
   function sllHTML(){
     var title = SLL ? SLL.title : 'SLL';
     var head = '<h2 style="font-weight:800;font-size:17px;margin:0 '+(SLL_OPEN?'0 3px':'')+';display:flex;align-items:center;gap:6px;">'+
@@ -1753,7 +1845,7 @@
           // ⟳ 공지 새로고침은 '최근 방송 공지' 제목 옆으로 옮김 (sidebarHTML)
         '</div>'+
       '</div>'+
-      '<div class="layout"><div style="display:flex;flex-direction:column;gap:18px;">'+calendarHTML()+unscheduledHTML()+leagueHTML()+sllHTML()+'</div><div style="display:flex;flex-direction:column;gap:18px;">'+memoBlockHTML()+sidebarHTML()+guideHTML()+adminHTML()+filesHTML()+'</div></div>'+
+      '<div class="layout"><div style="display:flex;flex-direction:column;gap:18px;">'+calendarHTML()+unscheduledHTML()+leagueHTML()+sllHTML()+ckHTML()+'</div><div style="display:flex;flex-direction:column;gap:18px;">'+memoBlockHTML()+sidebarHTML()+guideHTML()+adminHTML()+filesHTML()+'</div></div>'+
       // 📝 메모장 겹쳐 보기 창 (⧉ 띄워 보기로 열고, 열어 둔 채로 다른 칸도 쓸 수 있다)
       memoPanelHTML()+
       '<div id="modal-slot"></div>';
@@ -2195,6 +2287,8 @@
     if(action==='league-ko-score'){ openKoScore(el.getAttribute('data-id'), el.getAttribute('data-t'), el.getAttribute('data-a'), el.getAttribute('data-b')); return; }
     if(action==='league-ko-clear'){ if(confirm('이 경기 스코어를 지울까요?')) saveKoScore(el.getAttribute('data-id'), el.getAttribute('data-a'), el.getAttribute('data-b'), null, null, null, null); return; }
     if(action==='league-score-clear'){ if(confirm('이 경기 스코어를 지울까요?')) saveLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k'), null, null); return; }
+    if(action==='ck-toggle'){ CK_OPEN=!CK_OPEN; try{ localStorage.setItem('ck-open', CK_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
+    if(action==='ck-tab'){ CK_TAB=el.getAttribute('data-tab')||'info'; stashMemoDraft(); render(); return; }
     if(action==='sll-toggle'){ SLL_OPEN=!SLL_OPEN; try{ localStorage.setItem('sll-open', SLL_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='sll-tier-refresh'){
       el.disabled = true;
