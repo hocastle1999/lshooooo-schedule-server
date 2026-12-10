@@ -268,10 +268,10 @@ app.post('/api/sanction-rules', async (req, res) => {
 // 조별: '날짜|왼쪽|오른쪽' · 토너먼트: 'ko|r16-1(…qf-1, sf-1, final)|왼쪽|오른쪽' (선수가 바뀌면 다른 열쇠라 예전 점수가 안 붙음)
 const LEAGUE_KEY_RE = /^(\d{4}-\d{2}-\d{2}|ko\|(r16-[1-8]|qf-[1-4]|sf-[12]|final))\|[^|]{1,20}\|[^|]{1,20}$/;
 app.post('/api/league-score', async (req, res) => {
-  const { key, a, b, pa, pb } = req.body || {};
+  const { key, a, b, pa, pb, sets } = req.body || {};
   if (typeof key !== 'string' || !LEAGUE_KEY_RE.test(key)) return res.status(400).json({ error: '경기를 찾지 못했어요' });
   const scores = (await getState('leagueScores', {})) || {};
-  if (a === null && b === null) delete scores[key];
+  if (a === null && b === null) { delete scores[key]; delete scores[key + '|sets']; }
   else {
     const ok = (n) => Number.isInteger(n) && n >= 0 && n <= 99;
     if (!ok(a) || !ok(b)) return res.status(400).json({ error: '스코어는 0~99 숫자로 넣어주세요' });
@@ -280,6 +280,11 @@ app.post('/api/league-score', async (req, res) => {
     if (key.startsWith('ko|') && a === b && pa != null && pb != null) {
       if (!ok(pa) || !ok(pb) || pa === pb) return res.status(400).json({ error: '승부차기 점수는 서로 다른 0~99 숫자로 넣어주세요' });
       scores[key] = [a, b, pa, pb];
+    }
+    // 토너먼트 다전제: 경기별 스코어 "3:2 · 2:1 · 3:3(4:3)"
+    if (key.startsWith('ko|')) {
+      if (typeof sets === 'string' && /^\d{1,2}:\d{1,2}(\(\d{1,2}:\d{1,2}\))?( · \d{1,2}:\d{1,2}(\(\d{1,2}:\d{1,2}\))?){0,6}$/.test(sets)) scores[key + '|sets'] = sets;
+      else delete scores[key + '|sets'];
     }
   }
   await setState('leagueScores', scores);

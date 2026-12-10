@@ -355,6 +355,12 @@
   .ko-m .t{font-size:11px;font-weight:800;margin-bottom:3px;}
   .ko-m.fin{border-color:var(--accent);}
   .ko-m.can{cursor:pointer;}
+  .ko-games{margin:10px 0 4px;border-top:1px solid var(--border);padding-top:8px;}
+  .ko-games .hint{margin:0 0 6px;}
+  .ko-g{display:grid;grid-template-columns:44px minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:5px;align-items:center;margin-bottom:5px;font-size:12px;}
+  .ko-g .n{font-weight:800;}
+  .ko-g .pkl{font-size:10.5px;color:var(--text-dim);margin-left:4px;}
+  .ko-g input{width:100%;min-width:0;text-align:center;padding:5px 4px;font-weight:700;}
   .ko-sets{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px;padding-top:4px;border-top:1px dashed var(--border);}
   .ko-sets span{font-size:9.5px;font-weight:700;color:var(--text-dim);background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:0 3px;font-variant-numeric:tabular-nums;}
   .ko-sets span.l{border-left:2px solid var(--accent);}
@@ -1212,10 +1218,15 @@
     if(parts.length<2 || parts.some(function(m){ return !m; })) return null;
     return parts.map(function(m){ return m[3]!=null ? [+m[1], +m[2], +m[3], +m[4]] : [+m[1], +m[2]]; });
   }
+  function lgParseOne(str){ var g = lgParseSets(str+' · 0:0'); return g ? [g[0]] : null; } // 한 경기만 넣었을 때
   function lgKoScore(id, a, b){
     if(!a || !b) return null;
     var x = (STATE.leagueScores||{})[lgKoKey(id, a, b)];
-    if(x && x.length>=2) return x;
+    if(x && x.length>=2){
+      var st = (STATE.leagueScores||{})[lgKoKey(id, a, b)+'|sets'];
+      if(st){ x = x.slice(); x.sets = lgParseSets(st) || lgParseOne(st); }
+      return x;
+    }
     var live = lgKoLive(id, a, b);
     var o = (LEAGUE.knockout.scores||{})[id]; // 코드에 넣어 둔 결과
     if(o && !o.sets && (LEAGUE.knockout.sets||{})[id]){ o = o.slice(); o.sets = lgParseSets(LEAGUE.knockout.sets[id]); }
@@ -1239,25 +1250,30 @@
       '<h3>🏆 '+esc(title)+' 스코어</h3><p class="hint" style="margin:2px 0 0;">'+(id.indexOf('qf')===0 ? '8강은 3판 2선승이라 이긴 판 수(예: 2 : 1)를 넣어 주세요' : '숲뿌리그 토너먼트 · 비기면 아래에 승부차기 점수도 넣어 주세요')+'</p>'+
       '<form id="league-ko-form"><input type="hidden" name="id" value="'+esc(id)+'"><input type="hidden" name="pa_" value="'+esc(a)+'"><input type="hidden" name="pb_" value="'+esc(b)+'">'+
         '<div class="lg-score-form">'+
-          '<div class="field"><label>'+esc(a)+'</label>'+num('a', sc&&sc[0], true)+'</div><span class="colon">:</span>'+
-          '<div class="field"><label>'+esc(b)+'</label>'+num('b', sc&&sc[1], true)+'</div>'+
+          '<div class="field"><label>'+esc(a)+'</label>'+num('a', sc&&sc[0], id.indexOf('r16')===0)+'</div><span class="colon">:</span>'+
+          '<div class="field"><label>'+esc(b)+'</label>'+num('b', sc&&sc[1], id.indexOf('r16')===0)+'</div>'+
         '</div>'+
         '<div class="lg-score-form pk"><div class="field"><label>승부차기</label>'+num('pa', sc&&sc[2])+'</div><span class="colon">:</span>'+
           '<div class="field"><label>승부차기</label>'+num('pb', sc&&sc[3])+'</div></div>'+
+        (id.indexOf('r16')===0 ? '' : '<div class="ko-games"><p class="hint">경기별 스코어 (다전제) · 넣으면 위의 이긴 판 수는 저절로 계산돼요. 비긴 경기는 승부차기도</p>'+
+          [0,1,2].map(function(k){ var g = sc && sc.sets && sc.sets[k];
+            return '<div class="ko-g"><span class="n">'+(k+1)+'경기</span>'+num('g'+k+'a', g&&g[0])+'<span>:</span>'+num('g'+k+'b', g&&g[1])+
+              '<span class="pkl">승부차기</span>'+num('g'+k+'pa', g&&g[2])+'<span>:</span>'+num('g'+k+'pb', g&&g[3])+'</div>';
+          }).join('')+'</div>')+
         '<div class="modal-actions">'+(mine?'<button type="button" class="btn" data-action="league-ko-clear" data-id="'+esc(id)+'" data-a="'+esc(a)+'" data-b="'+esc(b)+'">스코어 지우기</button>':'<span></span>')+
           '<button type="submit" class="btn primary">저장</button></div>'+
       '</form>', '');
     var inp = document.querySelector('#league-ko-form input[name=a]'); if(inp){ inp.focus(); inp.select(); }
   }
-  function saveKoScore(id, a, b, sa, sb, pa, pb){
-    var body = { key: lgKoKey(id, a, b), a: sa, b: sb };
-    if(sa!==null && sa===sb){
+  function saveKoScore(id, a, b, sa, sb, pa, pb, sets){
+    var body = { key: lgKoKey(id, a, b), a: sa, b: sb, sets: sets || '' };
+    if(sa!==null && sa===sb && !sets){
       if(pa===null || pb===null || pa===pb){ toast('비겼으면 승부차기 점수(서로 다르게)도 넣어 주세요'); return; }
       body.pa = pa; body.pb = pb;
     }
     return api('POST', '/api/league-score', body).then(function(r){
       STATE.leagueScores = r.leagueScores; closeModal();
-      toast(sa===null ? '스코어를 지웠어요' : a+' '+sa+' : '+sb+' '+b+(body.pa!=null ? ' (승부차기 '+pa+' : '+pb+')' : '')+' 저장했어요');
+      toast(sa===null ? '스코어를 지웠어요' : a+' '+sa+' : '+sb+' '+b+(body.pa!=null ? ' (승부차기 '+pa+' : '+pb+')' : '')+(sets ? ' ['+sets+']' : '')+' 저장했어요');
       stashMemoDraft(); render();
     }).catch(function(e){ toast('저장 실패: '+e.message); });
   }
@@ -2489,6 +2505,22 @@
     if(koForm){
       ev.preventDefault();
       var fk = new FormData(koForm), num = function(n){ var v = parseInt(fk.get(n), 10); return isNaN(v) ? null : v; };
+      var games = [], bad = '';
+      [0,1,2].forEach(function(k){
+        var ga = num('g'+k+'a'), gb = num('g'+k+'b'), gpa = num('g'+k+'pa'), gpb = num('g'+k+'pb');
+        if(ga===null && gb===null) return;
+        if(ga===null || gb===null){ bad = (k+1)+'경기 스코어를 둘 다 넣어 주세요'; return; }
+        if(ga===gb && (gpa===null || gpb===null || gpa===gpb)){ bad = (k+1)+'경기가 비겼으면 승부차기 점수(서로 다르게)도 넣어 주세요'; return; }
+        games.push(ga===gb ? [ga, gb, gpa, gpb] : [ga, gb]);
+      });
+      if(bad){ toast(bad); return; }
+      if(games.length){
+        var wa = 0, wb = 0;
+        games.forEach(function(g){ var aWin = g[0]>g[1] || (g[0]===g[1] && g[2]>g[3]); if(aWin) wa++; else wb++; });
+        var sets = games.map(function(g){ return g[0]+':'+g[1]+(g.length>2 ? '('+g[2]+':'+g[3]+')' : ''); }).join(' · ');
+        saveKoScore(fk.get('id'), fk.get('pa_'), fk.get('pb_'), wa, wb, null, null, sets);
+        return;
+      }
       if(num('a')===null || num('b')===null){ toast('두 스코어를 다 넣어주세요'); return; }
       saveKoScore(fk.get('id'), fk.get('pa_'), fk.get('pb_'), num('a'), num('b'), num('pa'), num('pb'));
       return;
