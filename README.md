@@ -110,7 +110,7 @@ SOOP 방송 화면에 붙는 Tampermonkey 스크립트 두 가지. 매니저마�
 | 채팅(후원, 참여자 목록, 매니저, 주의 시청자, 금지 단어, 전자비서, 방송 시작·종료) | SOOP 채팅 서버에 직접 접속 (`soop-chat.js`) | 실시간 |
 | 공지 목록 | SOOP 방송국 게시판 크롤링 (Playwright) | 2시간마다 + ⟳ |
 | 공지 전체 본문 · 올린 시각 · 게시물 주소 | 방송국 게시판 공개 API (`api-channel.sooplive.com`) | 공지 가져올 때 같이 |
-| 숲뿌리그 토너먼트 결과 | asdfc.kr 메인 화면 HTML의 토너먼트 칸(`section.soop-ko`: 칸 제목 · 선수 · 골 · is-win · 기록 확인 중/집계 중, `asdfc.js` → `GET /api/league/ko`) | 2분 기억(화면도 2분마다), 숲뿌리그 칸 **⟳ 새로 고침** 버튼은 20초에 한 번까지 바로(토너먼트 · 오늘 경기별 리뷰 · 등급 · 매니저 스코어 함께). 점수 순서 = 매니저가 칸에 넣은 것 → asdfc(이름이 같을 때, 칸에 asdfc 표시) → 코드 `LEAGUE.knockout.scores` (asdfc 가 비김인데 이긴 쪽 표시가 없으면 코드 먼저). 16강 칸에 공식 대진표의 MATCH 번호(왼쪽 1·3·5·7, 오른쪽 2·4·6·8) |
+| 숲뿌리그 토너먼트 결과 | asdfc.kr 메인 화면 HTML의 토너먼트 칸(`section.soop-ko`: 칸 제목 · 선수 · 골 · is-win · 기록 확인 중/집계 중, `asdfc.js` → `GET /api/league/ko`) | 2분 기억(화면도 2분마다), 숲뿌리그 칸 **⟳ 새로 고침** 버튼은 20초에 한 번까지 바로(토너먼트 · 오늘 경기별 리뷰 · 등급 · 매니저 스코어 함께). 점수 순서 = 매니저가 칸에 넣은 것 → asdfc(이름이 같을 때, 칸에 asdfc 표시) → 코드 `LEAGUE.knockout.scores` (asdfc 가 비김인데 이긴 쪽 표시가 없으면 코드 먼저). 열 제목에 형식(16강 단판, 8강 · 4강 · 결승 Bo3 3판 2선승). 16강 칸에 공식 대진표의 MATCH 번호(왼쪽 1·3·5·7, 오른쪽 2·4·6·8) |
 | 숲뿌리그 조별 순위 등급 | asdfc.kr 공개 API (`/api/streamers/{아이디}` 의 grade만, `asdfc.js` → `GET /api/league/grades`) | 32명, 0.6초 간격, 6시간 기억 (실패는 30분), 화면은 1시간마다 |
 | 숲뿌리그 경기별 리뷰 · 점수 | asdfc.kr 데일리 리포트 HTML (`asdfc.kr/reports/YYYY-MM-DD` 의 "숲뿌리그 N일차 경기별 리뷰", `asdfc.js` → `GET /api/league/reviews`) | 12/7~12/13 리포트, 지난 날짜는 한 번 받으면 계속 기억, 오늘·아직 없는 것만 30분마다 (화면도 30분마다) |
 | 숲뿌리그 선수 정보 (등급 · 넥슨 순위 · SSR · 전적) | FC CREATOR RANK 공개 API (`asdfc.kr/api/streamers/{아이디}`, `asdfc.js`) | 이름을 누를 때만, 30분 캐시 (매니저 모두 같이 씀) |

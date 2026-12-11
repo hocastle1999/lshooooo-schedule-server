@@ -817,7 +817,7 @@
     // 토너먼트 (조추첨식 공지 이미지): 각 조 1 · 2위 16명. 12/10 16강 · 8강, 12/11 결승(잠실 DN 콜로세움)
     // 16강 대진 [조, 순위, 조, 순위] — 위에서부터, 왼쪽 4경기 이긴 사람끼리 · 오른쪽 4경기 이긴 사람끼리 올라가 결승
     knockout: {
-      r16: '2026-12-10', final: '2026-12-11', place: '잠실 DN 콜로세움',
+      r16: '2026-12-10', final: '2026-12-11', place: '잠실 DN 콜로세움', // 16강 단판, 8강 · 4강 · 결승 3판 2선승(Bo3)
       left:  [['A',1,'B',2],['C',1,'D',2],['E',1,'F',2],['G',1,'H',2]],
       right: [['B',1,'A',2],['D',1,'C',2],['F',1,'E',2],['H',1,'G',2]],
       // 끝난 경기 결과 [왼쪽, 오른쪽(, 승부차기)] — 매니저가 칸을 눌러 넣은 스코어가 있으면 그게 먼저
@@ -1046,9 +1046,9 @@
     var d1 = lgMD(K.r16), d2 = lgMD(K.final);
     return '<div class="lg-legend"><b>토너먼트</b><span class="dim">각 조 1·2위 16명 · 조 경기가 다 안 끝난 조는 (잠정)</span></div>'+
       '<div class="ko-wrap"><div class="ko-grid">'+
-      col('16강 · '+d1, '', r16.slice(0,4))+col('8강 · '+d1, '', qf.slice(0,2))+col('4강 · '+d2, '', [sf[0]])+
-      col('결승 · '+d2, K.place, [fin])+
-      col('4강 · '+d2, '', [sf[1]])+col('8강 · '+d1, '', qf.slice(2))+col('16강 · '+d1, '', r16.slice(4))+
+      col('16강 · '+d1, '단판', r16.slice(0,4))+col('8강 · '+d1, 'Bo3', qf.slice(0,2))+col('4강 · '+d2, 'Bo3', [sf[0]])+
+      col('결승 · '+d2, 'Bo3 · '+K.place, [fin])+
+      col('4강 · '+d2, 'Bo3', [sf[1]])+col('8강 · '+d1, 'Bo3', qf.slice(2))+col('16강 · '+d1, '단판', r16.slice(4))+
       '</div></div>';
   }
   // 경기 결과 (asdfc 형식): MATCH n · 조 · 왼쪽 이름 포트 · 점수/vs · 포트 오른쪽 이름. 줄을 누르면 스코어 넣기
@@ -1247,7 +1247,7 @@
     var sc = lgKoScore(id, a, b), mine = (STATE.leagueScores||{})[lgKoKey(id, a, b)], one = id.indexOf('r16')===0; // 16강만 단판
     var num = function(n, v, req){ return '<input type="number" name="'+n+'" min="0" max="99" inputmode="numeric" value="'+(v==null?'':v)+'"'+(req?' required':'')+'>'; };
     showModal('<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button>'+
-      '<h3>🏆 '+esc(title)+' 스코어</h3><p class="hint" style="margin:2px 0 0;font-size:12.5px;">'+(one ? '숲뿌리그 토너먼트 · 비기면 아래에 승부차기 점수도 넣어 주세요' : '다전제 · 아래에 경기별 스코어를 넣으면 이긴 판 수가 저절로 올라가요')+'</p>'+
+      '<h3>🏆 '+esc(title)+' 스코어</h3><p class="hint" style="margin:2px 0 0;font-size:12.5px;">'+(one ? '숲뿌리그 토너먼트 · 비기면 아래에 승부차기 점수도 넣어 주세요' : '3판 2선승(Bo3) · 아래에 경기별 스코어를 넣으면 이긴 판 수가 저절로 올라가요')+'</p>'+
       '<form id="league-ko-form"><input type="hidden" name="id" value="'+esc(id)+'"><input type="hidden" name="pa_" value="'+esc(a)+'"><input type="hidden" name="pb_" value="'+esc(b)+'">'+
         '<div class="lg-score-form">'+
           '<div class="field"><label>'+esc(a)+(one?'':' 이긴 판')+'</label>'+num('a', sc&&sc[0], one)+'</div><span class="colon">:</span>'+
