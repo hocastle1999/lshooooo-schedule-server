@@ -11,6 +11,7 @@ const backup = require('./backup');
 const push = require('./push');
 const asdfc = require('./asdfc');
 const sll = require('./sll');
+const ck = require('./ck');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -65,6 +66,7 @@ watch.mount(app);
 push.mount(app); // 🔔 방송 알림 (웹 푸시)
 asdfc.mount(app); // ⚽ 숲뿌리그 선수 정보 (asdfc.kr 스쿼드 · 공식경기)
 sll.mount(app); // 🎮 SLL 대회 정보 (SOOP e스포츠 GGGL)
+ck.mount(app); // 🏆 찌공배 CK 풀리그 순위 (구글 시트 → OBS 송출 /ck-overlay.html)
 
 // 지금 돌고 있는 버전 (배포 확인용, /deploy-site 가 씀). Render 가 배포한 커밋을 RENDER_GIT_COMMIT 으로 넣어준다.
 const STARTED_AT = Date.now();
