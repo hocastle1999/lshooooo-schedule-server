@@ -63,7 +63,7 @@
       var mem = r.members.filter(function(n){ return n; });
       html += '<tr class="' + (started && r.rank <= 2 ? 'top' : '') + (changed ? ' new' : '') + '">' +
         '<td class="rk">' + (started ? r.rank : '-') + '</td>' +
-        '<td class="tm"><b>' + esc(r.team) + '</b>' + (started && r.rank <= 2 ? '<span class="tag">' + (done ? '결승 진출' : '결승권') + '</span>' : '') +
+        '<td class="tm"><b>' + esc(/팀$/.test(r.team) ? r.team : r.team + ' 팀') + '</b>' + (started && r.rank <= 2 ? '<span class="tag">' + (done ? '결승 진출' : '결승권') + '</span>' : '') +
           (showMem && mem.length ? '<span class="mem">' + mem.map(function(n){ return n === '상호' ? '<i>' + esc(n) + '</i>' : esc(n); }).join(' · ') + '</span>' : '') + '</td>' +
         '<td class="w">' + r.win + '</td><td class="l">' + r.loss + '</td><td class="h">' + r.h2h + '</td></tr>';
     });
