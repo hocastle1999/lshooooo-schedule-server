@@ -910,13 +910,13 @@
     LEAGUE.groups.forEach(function(g){ g.players.forEach(function(p){ if(p[2]) ids.push(p[2]); }); });
     return fetch('/api/league/grades?ids='+encodeURIComponent(ids.join(','))).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
       if(!j) return;
-      if(JSON.stringify(j.grades)!==JSON.stringify(LG_GRADE)){ LG_GRADE = j.grades; render(); }
+      if(JSON.stringify(j.grades)!==JSON.stringify(LG_GRADE)){ LG_GRADE = j.grades; renderBg(); }
       if(j.pending) setTimeout(loadLgGrades, 15000); // 서버가 천천히 받는 중
     }).catch(function(){});
   }
   function loadLgReviews(force){
     return fetch('/api/league/reviews'+(force?'?force=1':'')).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
-      if(j && j.days && JSON.stringify(j.days)!==JSON.stringify(LG_RV)){ LG_RV = j.days; render(); }
+      if(j && j.days && JSON.stringify(j.days)!==JSON.stringify(LG_RV)){ LG_RV = j.days; if(force) render(); else renderBg(); }
     }).catch(function(){});
   }
   // 승자: 1 = 왼쪽, -1 = 오른쪽, 0 = 무승부
@@ -1245,7 +1245,7 @@
       LG_KO_ERR = j.stale ? 'asdfc.kr 에서 새로 받지 못해 예전 정보' : '';
       var changed = JSON.stringify(j.matches)!==JSON.stringify(LG_KO);
       LG_KO = j.matches; LG_KO_AT = j.at;
-      if(changed || force) render();
+      if(force) render(); else if(changed) renderBg();
     }).catch(function(e){ LG_KO_ERR = e.message || '받지 못했어요'; if(force) render(); });
   }
   function openKoScore(id, title, a, b){
@@ -1412,7 +1412,7 @@
   };
   var CK_TAB = 'info', CK_OPEN = true;
   try { CK_OPEN = localStorage.getItem('ck-open') !== '0'; } catch(e) {}
-  // 팀 · 풀리그 · 결승은 📊 서열정리 시트에서 읽는다 (서버 ck.js → /api/ck/standings, 송출 화면과 같은 데이터)
+  // 팀 · 풀리그 · 결승은 📊 서열정리 시트에서 읽는다 (서버 ck.js → /api/ck/standings)
   var CK_SHEET = null, CK_SHEET_ERR = '', CK_SHEET_JSON = '';
   async function loadCk(){
     try {
@@ -2058,6 +2058,15 @@
   function closeModal(){
     var slot=document.getElementById('modal-slot');
     if(slot) slot.innerHTML='';
+    if(renderLater){ renderLater=false; stashMemoDraft(); render(); } // 창이 떠 있는 동안 미뤄 둔 다시 그리기
+  }
+  // 뒤에서 받아 온 정보(로그인 이름 · 숲뿌리그 등급 · 리뷰 · 토너먼트)로 화면을 다시 그릴 때 쓴다.
+  // render() 는 #modal-slot 까지 새로 만들어서 떠 있는 창(패치 노트 등)이 저절로 닫히므로,
+  // 창이 떠 있으면 미뤄 두었다가 창을 닫을 때 그린다.
+  var renderLater = false;
+  function renderBg(){
+    if(document.querySelector('#modal-slot .overlay')){ renderLater = true; return; }
+    stashMemoDraft(); render();
   }
   var uploading = false;
   window.__toast = function(m){ toast(m); }; // push-ui.js 가 쓴다
@@ -2642,7 +2651,7 @@
     openNotesModal(false);
   }
   loadState().then(showNotesOncePerDay).catch(function(){});
-  api('GET', '/api/me').then(function(r){ ME = r; stashMemoDraft(); render(); }).catch(function(){});
+  api('GET', '/api/me').then(function(r){ ME = r; renderBg(); }).catch(function(){});
   loadAdmin();
   setInterval(loadAdmin, 60000);
   loadSll();
