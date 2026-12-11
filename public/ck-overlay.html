@@ -56,7 +56,7 @@
     var started = d.played > 0;
     var html = '<div class="head"><h1><small>찌공배 천상계 5파전 · 낙저밧도상 서열정리 CK</small>풀리그 순위</h1>' +
       '<div class="prog">' + (done ? '풀리그 종료' : d.played + ' / ' + d.total + ' 경기') + '</div></div>' +
-      '<table><thead><tr><th>순위</th><th class="tm">팀</th><th>승</th><th>패</th><th>승자승</th></tr></thead><tbody>';
+      '<table><thead><tr><th>순위</th><th class="tm">팀</th><th>승</th><th>패</th></tr></thead><tbody>';
     d.rows.forEach(function(r){
       var key = r.win + '-' + r.loss, changed = last[r.team] != null && last[r.team] !== key;
       last[r.team] = key;
@@ -65,9 +65,9 @@
         '<td class="rk">' + (started ? r.rank : '-') + '</td>' +
         '<td class="tm"><b>' + esc(/팀$/.test(r.team) ? r.team : r.team + ' 팀') + '</b>' + (started && r.rank <= 2 ? '<span class="tag">' + (done ? '결승 진출' : '결승권') + '</span>' : '') +
           (showMem && mem.length ? '<span class="mem">' + mem.map(function(n){ return n === '상호' ? '<i>' + esc(n) + '</i>' : esc(n); }).join(' · ') + '</span>' : '') + '</td>' +
-        '<td class="w">' + r.win + '</td><td class="l">' + r.loss + '</td><td class="h">' + r.h2h + '</td></tr>';
+        '<td class="w">' + r.win + '</td><td class="l">' + r.loss + '</td></tr>';
     });
-    html += '</tbody></table><div class="foot"><span>승 → 동률이면 승자승 · 1·2위 결승 (Bo3)</span><span>' + (d.stale ? '⚠ 잠시 이전 순위' : '') + '</span></div>';
+    html += '</tbody></table><div class="foot"><span>※ 승이 같으면 승자승(맞대결 승리 팀이 위) · 1·2위 결승 진출</span><span>' + (d.stale ? '⚠ 잠시 이전 순위' : '') + '</span></div>';
     board.innerHTML = html;
   }
   function tick(){
