@@ -485,6 +485,14 @@
   /* 🎮 SLL (SOOP 롤 리그) */
   .sll-mine{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:7px 10px;font-size:13px;margin:0 0 8px;}
   .sll-mine b{color:var(--accent-ink);}
+  /* 🎮 SLL 대진표 탭 (경기 칸은 숲뿌리그 토너먼트의 .ko-* 모양을 같이 씀) */
+  .sll-bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(460px,100%),1fr));gap:12px 16px;margin-bottom:12px;}
+  .sll-bg h4{margin:0 0 6px;font-size:13px;font-weight:800;}
+  .sll-br{display:grid;gap:8px;}
+  .sll-adv{border:1px dashed var(--border);border-radius:8px;padding:5px 8px;font-size:11.5px;color:var(--text-dim);}
+  .sll-adv b{color:var(--text);margin-left:4px;}
+  .sll-adv.mine{border-color:var(--accent);background:var(--accent-soft);}
+  .sll-adv.mine b{color:var(--accent-ink);}
   .sll-day{font-size:12px;font-weight:800;color:var(--text-dim);margin:10px 0 5px;}
   .sll-day:first-child{margin-top:0;}
   .sll-day.today{color:var(--accent-ink);}
@@ -1342,6 +1350,55 @@
     }); }); }); });
     return out.sort(function(a,b){ return a.m.date < b.m.date ? -1 : (a.m.date > b.m.date ? 1 : 0); });
   }
+  // 🎮 SLL 대진표 탭: 8강은 듀얼 토너먼트(조마다 4팀 · 1R → 승자전 / 패자전 → 최종전, 승자전 승자 1위 · 최종전 승자 2위 진출),
+  // 4강/결승은 단판 토너먼트. 팀이 아직 안 정해진 칸은 '1경기 승자' 처럼 어디서 올라오는지 적는다.
+  function sllBracketHTML(){
+    if(!SLL.stages.length) return '<div class="empty">아직 대진이 없어요.</div>';
+    function rnd(g, label){ return (g.rounds.filter(function(r){ return r.label===label; })[0] || { matches: [] }).matches; }
+    function winner(m){ return m ? m.teams.filter(function(t){ return t.win; })[0] || null : null; }
+    function box(m, title, ph){
+      if(!m) return '';
+      var A = m.teams[0], B = m.teams[1], mine = (A && A.mine) || (B && B.mine);
+      var sc = m.finish || (A && B && (A.score || B.score));
+      function side(t, k){
+        var name = t && t.title ? esc(t.title) : '<span style="opacity:.75;">'+esc((ph || [])[k] || '미정')+'</span>';
+        return '<div class="ko-p'+(t && t.mine ? ' mine' : '')+(t && t.lose ? ' lose' : '')+'"><span>'+name+'</span>'+(sc && t ? '<b>'+(t.score || 0)+'</b>' : '')+'</div>';
+      }
+      return '<div class="ko-m'+(mine ? ' mine' : '')+'"><div class="t">'+esc(title)+' <small>'+sllWhen(m.date)+(m.bo ? ' · Bo'+m.bo : '')+'</small></div>'+side(A, 0)+side(B, 1)+'</div>';
+    }
+    function col(title, inner){ return '<div class="ko-col"><div class="ko-h" style="min-height:0;">'+title+'</div><div class="ko-list">'+inner+'</div></div>'; }
+    function adv(icon, label, t, ph){ return '<div class="sll-adv'+(t && t.mine ? ' mine' : '')+'">'+icon+' '+label+'<b>'+(t ? esc(t.title) : '<span style="font-weight:600;color:var(--text-dim);">'+ph+'</span>')+'</b></div>'; }
+    function grid(cols, inner){ return '<div class="ko-wrap"><div class="sll-br" style="grid-template-columns:repeat('+cols+',minmax(140px,1fr));min-width:'+(cols*150)+'px;">'+inner+'</div></div>'; }
+    var html = '';
+    SLL.stages.forEach(function(st){
+      var dual = st.type === 'DUAL';
+      html += '<div class="lg-legend"><b>'+esc(st.title)+'</b><span class="dim">'+
+        (dual ? '듀얼 토너먼트 · 조마다 승자전 승자 1위, 최종전(승자전 패자 vs 패자전 승자) 승자 2위 진출' : '토너먼트 · 지면 탈락')+'</span></div><div class="sll-bgs">';
+      st.groups.forEach(function(g){
+        var r1 = rnd(g, '1R'), up = rnd(g, '2R')[0], lo = rnd(g, '패자 1R')[0], fin = rnd(g, '패자 2R')[0], inner;
+        if(dual && r1.length === 2 && up && lo && fin){
+          inner = grid(3,
+            col('1라운드', box(r1[0], '1경기')+box(r1[1], '2경기'))+
+            col('승자전 · 패자전', box(up, '승자전', ['1경기 승자', '2경기 승자'])+box(lo, '패자전', ['1경기 패자', '2경기 패자']))+
+            col('최종전', box(fin, '최종전', ['승자전 패자', '패자전 승자'])+adv('🥇', '1위 진출', winner(up), '승자전 승자')+adv('🥈', '2위 진출', winner(fin), '최종전 승자')));
+        } else {
+          // 그 밖의 방식(단판 토너먼트 등): 라운드마다 한 줄. 마지막 라운드가 한 경기면 우승 칸
+          var rs = g.rounds.filter(function(r){ return r.label.indexOf('패자') < 0; }).concat(g.rounds.filter(function(r){ return r.label.indexOf('패자') === 0; }));
+          var last = rs[rs.length-1], champ = last && last.matches.length === 1 && rs.length > 1;
+          inner = grid(rs.length + (champ ? 1 : 0), rs.map(function(r, ri){
+            var prev = ri > 0 ? rs[ri-1] : null;
+            return col((r.matches[0] && r.matches[0].etc ? esc(r.matches[0].etc.replace(/ ?\d경기$/, '')) : esc(r.label)), r.matches.map(function(m, k){
+              var ph = prev && r.label.indexOf('패자') < 0 ? [prev.matches[2*k], prev.matches[2*k+1]].map(function(pm, j){ return pm ? ((pm.etc || (prev.label+' '+(2*k+j+1)+'경기'))+' 승자') : '미정'; }) : null;
+              return box(m, m.etc || (r.label+' '+(k+1)+'경기'), ph);
+            }).join(''));
+          }).join('')+(champ ? col('우승', adv('🏆', '우승', winner(last.matches[0]), '결승전 승자')) : ''));
+        }
+        html += '<div class="sll-bg">'+(st.groups.length > 1 ? '<h4>'+esc(g.title)+'</h4>' : '')+inner+'</div>';
+      });
+      html += '</div>';
+    });
+    return html;
+  }
   function sllMatchHTML(x){
     var m = x.m, A = m.teams[0], B = m.teams[1];
     var mine = (A && A.mine) || (B && B.mine);
@@ -1510,7 +1567,7 @@
       '<button type="button" data-action="sll-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(SLL_OPEN?'▾':'▸')+' 🎮 '+esc(title)+'</button>'+helpBtn('sll')+
       (SLL ? '<a class="btn" href="'+esc(SLL.url)+'" target="_blank" rel="noopener" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;" title="SOOP e스포츠 대회 페이지 새 창으로">🔗 대회 페이지</a>' : '')+
       (SLL_OPEN?'':'<button type="button" class="btn" data-action="sll-toggle" style="'+(SLL?'':'margin-left:auto;')+'padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
-      helpText('sll', 'SOOP e스포츠(GGGL)의 SLL(롤) 대회 페이지에서 일정 · 대진 · 점수 · 참가팀을 3분마다 자동으로 받아 오는 칸이에요. 참가팀 탭에서 선수의 롤 아이디를 누르면 딥롤 전적 페이지가 열리고, 옆에 딥롤에서 찾은 솔랭 티어와 딥롤에 등록된 프로 · 스트리머 이름이 나와요(처음엔 \'딥롤 확인 중…\', 몇 분 안에 채워져요). 이상호 팀은 초록색으로 표시하고, 다음 경기를 맨 위에 보여 줘요. 대진은 추첨이 끝나면 팀 이름이, 경기가 끝나면 점수가 저절로 들어와요. 제목을 누르면 접고 펼 수 있어요.');
+      helpText('sll', 'SOOP e스포츠(GGGL)의 SLL(롤) 대회 페이지에서 일정 · 대진 · 점수 · 참가팀을 3분마다 자동으로 받아 오는 칸이에요. 참가팀 탭에서 선수의 롤 아이디를 누르면 딥롤 전적 페이지가 열리고, 옆에 딥롤에서 찾은 솔랭 티어와 딥롤에 등록된 프로 · 스트리머 이름이 나와요(처음엔 \'딥롤 확인 중…\', 몇 분 안에 채워져요). 이상호 팀은 초록색으로 표시하고, 다음 경기를 맨 위에 보여 줘요. 대진표 탭은 8강 듀얼 토너먼트(조별 1라운드 → 승자전 · 패자전 → 최종전)와 4강 · 결승을 그림으로 보여 줘요. 대진은 추첨이 끝나면 팀 이름이, 경기가 끝나면 점수가 저절로 들어와요. 제목을 누르면 접고 펼 수 있어요.');
     if(!SLL_OPEN) return '<section class="card" id="sll-card">'+head+'</section>';
     if(!SLL) return '<section class="card" id="sll-card">'+head+'<div class="empty">'+(SLL_ERR ? '대회 정보를 받지 못했어요 ('+esc(SLL_ERR)+')' : '대회 정보를 받는 중…')+'</div></section>';
     var today = todayKey(), all = sllMatches();
@@ -1529,9 +1586,12 @@
     }
     var tabs = '<div class="br-stages">'+
       '<button type="button" class="br-stage'+(SLL_TAB===''?' on':'')+'" data-action="sll-tab" data-tab="">일정 · 대진</button>'+
+      '<button type="button" class="br-stage'+(SLL_TAB==='bracket'?' on':'')+'" data-action="sll-tab" data-tab="bracket">대진표</button>'+
       '<button type="button" class="br-stage'+(SLL_TAB==='team'?' on':'')+'" data-action="sll-tab" data-tab="team">참가팀 '+SLL.teams.length+'</button></div>';
     var body;
-    if(SLL_TAB==='team'){
+    if(SLL_TAB==='bracket'){
+      body = sllBracketHTML();
+    } else if(SLL_TAB==='team'){
       var tierBar = '<div class="sll-tierbar"><span>팀 · 선수 · 롤 아이디 출처 SOOP e스포츠 참가 신청서 · 프로/스트리머 이름 · 솔랭 티어 출처 <a href="https://www.deeplol.gg" target="_blank" rel="noopener" style="color:inherit;">딥롤(deeplol.gg)</a> · 티어는 하루 한 번 자동으로 새로 받아요'+(SLL.lolBusy ? ' · <b>딥롤에서 받는 중…</b>' : '')+'</span>'+
         '<button type="button" class="btn" data-action="sll-tier-refresh"'+(SLL.lolBusy?' disabled':'')+' title="참가 선수 모두의 솔랭 티어를 딥롤에서 지금 다시 받기 (10분에 한 번)">⟳ 티어 새로 고침</button></div>';
       body = !SLL.teams.length ? '<div class="empty">아직 참가팀이 없어요.</div>' :
