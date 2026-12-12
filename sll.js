@@ -47,6 +47,7 @@ function slimTeam(t) {
   })).sort((a, b) => (order.indexOf(a.role) + 1 || 9) - (order.indexOf(b.role) + 1 || 9));
   return {
     idx: t.idx, title: t.teamTitle || '', status: t.status || '', ups: t.thumbsUpCnt || 0,
+    img: t.teamImage ? 'https://sports.img.sooplive.com/' + t.teamImage : '', // 팀 로고 (없으면 대진표에 색 칸)
     confirmed: t.status === 'CONFIRM' || t.status === 'CONFIRMED',
     mine: members.some((m) => m.id === ME), members,
   };

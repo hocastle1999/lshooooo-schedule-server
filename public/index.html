@@ -23,6 +23,8 @@
     --accent-soft:#D9F2EC;
     --warm:#E08A2C;
     --warm-soft:#FBE7CE;
+    /* 🎮 SLL 대진표: SOOP e스포츠 대회 페이지 색 그대로 (어두운 모드도 같은 값) */
+    --gb-bg:#1B1D2E; --gb-team:#252740; --gb-team-bd:#171821; --gb-score:#2C2F4A; --gb-dim:#93939C; --gb-bo:#9B9FD2; --gb-line:#4A4E72; --gb-text:#FFFFFF; --gb-pick:#0545B1;
     --danger:#C24545;
     --sun:#D93838;
     --sat:#2F6FDB;
@@ -40,6 +42,7 @@
       --bg:#12151A; --surface:#191E24; --surface-2:#20262E; --border:#2B333C;
       --text:#EDF1F4; --text-dim:#8D99A6; --accent:#33D9C2; --accent-ink:#C9FBF3;
       --accent-soft:#173A36; --warm:#F0A94E; --warm-soft:#3A2A14; --danger:#E17777; --sun:#F07272; --sat:#6AA5FF;
+      --gb-bg:#1B1D2E; --gb-team:#252740; --gb-team-bd:#171821; --gb-score:#2C2F4A; --gb-dim:#93939C; --gb-bo:#9B9FD2; --gb-line:#4A4E72; --gb-text:#FFFFFF; --gb-pick:#0545B1;
       --pitch:#1F4E35; --pitch-line:rgba(255,255,255,.22);
       --ev-red:#F07272; --ev-red-soft:#3D1E22; --ev-red-ink:#FFD9D9;
       --ev-blue:#6AA5FF; --ev-blue-soft:#1A2B45; --ev-blue-ink:#D6E6FF;
@@ -485,14 +488,46 @@
   /* 🎮 SLL (SOOP 롤 리그) */
   .sll-mine{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:7px 10px;font-size:13px;margin:0 0 8px;}
   .sll-mine b{color:var(--accent-ink);}
-  /* 🎮 SLL 대진표 탭 (경기 칸은 숲뿌리그 토너먼트의 .ko-* 모양을 같이 씀) */
-  .sll-bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(460px,100%),1fr));gap:12px 16px;margin-bottom:12px;}
-  .sll-bg h4{margin:0 0 6px;font-size:13px;font-weight:800;}
-  .sll-br{display:grid;gap:8px;}
-  .sll-adv{border:1px dashed var(--border);border-radius:8px;padding:5px 8px;font-size:11.5px;color:var(--text-dim);}
-  .sll-adv b{color:var(--text);margin-left:4px;}
-  .sll-adv.mine{border-color:var(--accent);background:var(--accent-soft);}
-  .sll-adv.mine b{color:var(--accent-ink);}
+  /* 🎮 SLL 대진표 탭: SOOP e스포츠 대회 페이지(대진/일정) 모양 그대로 */
+  .gb-stages{display:flex;align-items:center;gap:8px;margin:2px 0 10px;font-size:14px;font-weight:700;}
+  .gb-stages button{background:none;border:none;padding:0;font:inherit;color:var(--text-dim);cursor:pointer;}
+  .gb-stages button.on{color:#3B8CFF;}
+  .gb-stages i{font-style:normal;color:var(--border);}
+  .gb-head{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;}
+  .gb-head b{font-size:15px;}
+  .gb-head span{font-size:12px;color:var(--text-dim);}
+  .gb-head span em{font-style:normal;font-weight:700;color:var(--text);margin-left:4px;}
+  .gb-panel{background:var(--gb-bg);border-radius:12px;padding:14px 16px 18px;color:var(--gb-text);}
+  .gb-groups{display:flex;gap:8px;margin-bottom:12px;}
+  .gb-groups button{border:none;border-radius:999px;padding:6px 18px;font-size:12px;font-weight:700;background:var(--gb-team);color:var(--gb-dim);cursor:pointer;}
+  .gb-groups button.on{background:#0A7CFF;color:#fff;}
+  .gb-scroll{overflow-x:auto;padding-bottom:4px;}
+  .gb-sec{display:flex;align-items:stretch;gap:44px;width:max-content;}
+  .gb-sec + .gb-sec{margin-top:14px;}
+  .gb-col{display:flex;flex-direction:column;width:200px;}
+  .gb-rh{text-align:center;font-size:10.5px;color:var(--gb-dim);padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid var(--gb-team);}
+  .gb-rh b{display:block;font-size:12px;color:var(--gb-text);margin-top:2px;}
+  .gb-rh b small{font-size:10.5px;font-weight:600;color:var(--gb-bo);margin-left:4px;}
+  .gb-list{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:10px;}
+  .gb-pair{flex:1;display:flex;flex-direction:column;justify-content:space-around;position:relative;}
+  .gb-m{position:relative;padding:6px 0;}
+  .gb-mt{display:flex;align-items:baseline;gap:5px;height:22px;font-size:10.5px;color:var(--gb-dim);white-space:nowrap;overflow:hidden;}
+  .gb-mt b{color:var(--gb-text);font-size:11px;}
+  .gb-mt .bo{color:var(--gb-bo);}
+  .gb-t{display:flex;align-items:center;height:30px;margin:2px 0;background:var(--gb-team);border:1px solid var(--gb-team-bd);border-radius:6px;overflow:hidden;}
+  .gb-t.mine{box-shadow:inset 0 0 0 2px var(--accent);}
+  .gb-t.lose{opacity:.5;}
+  .gb-th{flex:none;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;object-fit:cover;}
+  .gb-tn{flex:1;min-width:0;margin-left:9px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .gb-t.tbd .gb-tn{margin-left:10px;color:var(--gb-dim);}
+  .gb-sc{flex:none;width:30px;height:26px;margin-right:3px;border-radius:4px;background:var(--gb-score);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;}
+  .gb-t.win .gb-sc{background:var(--gb-pick);}
+  /* 연결선: 팀 두 줄의 가운데 = 위에서 6(여백) + 22(제목) + 34 = 62px, 경기 칸 가운데보다 11px 아래 */
+  .gb-m.out::after{content:"";position:absolute;left:100%;top:62px;width:22px;border-top:1px solid var(--gb-line);}
+  .gb-m.in::before{content:"";position:absolute;right:100%;top:62px;width:22px;border-top:1px solid var(--gb-line);}
+  .gb-pair::after{content:"";position:absolute;left:calc(100% + 22px);top:calc(25% + 11px);bottom:calc(25% - 11px);border-left:1px solid var(--gb-line);}
+  .gb-champ{margin-top:6px;font-size:11px;color:var(--gb-dim);}
+  .gb-champ b{color:#FFD15C;margin-left:4px;}
   .sll-day{font-size:12px;font-weight:800;color:var(--text-dim);margin:10px 0 5px;}
   .sll-day:first-child{margin-top:0;}
   .sll-day.today{color:var(--accent-ink);}
@@ -1350,54 +1385,55 @@
     }); }); }); });
     return out.sort(function(a,b){ return a.m.date < b.m.date ? -1 : (a.m.date > b.m.date ? 1 : 0); });
   }
-  // 🎮 SLL 대진표 탭: 8강은 듀얼 토너먼트(조마다 4팀 · 1R → 승자전 / 패자전 → 최종전, 승자전 승자 1위 · 최종전 승자 2위 진출),
-  // 4강/결승은 단판 토너먼트. 팀이 아직 안 정해진 칸은 '1경기 승자' 처럼 어디서 올라오는지 적는다.
+  // 🎮 SLL 대진표 탭: SOOP e스포츠 대회 페이지 '대진/일정' 모양 그대로
+  //   단계(8강 / 4강/결승) 고르기 · 진행방식 · 조(A조/B조) 고르기 · 위는 승자조 라운드, 아래는 패자조 라운드, 경기 칸 사이 연결선
+  //   팀 칸 = 로고(없으면 대회 페이지처럼 팀 이름 끝 두 글자를 색 칸에, 색은 이름 글자 코드 합 % 12) · 이름 · 점수
+  var SLL_BR = { stage: 0, group: 0 };
+  var GB_COLORS = ['#EB322D','#E02365','#AC2DCB','#6137E1','#3350D7','#1672BF','#0D8AA3','#0A996E','#24993A','#6AAA10','#EA800D','#E74F08'];
+  function gbDay(d){ return d ? d.slice(5,7)+'-'+d.slice(8,10)+'('+'일월화수목금토'[new Date(d.slice(0,10)+'T00:00:00').getDay()]+') '+d.slice(11,16) : ''; }
+  function gbTeam(t){
+    if(!t || !t.title) return '<div class="gb-t tbd"><span class="gb-tn">TBD</span><span class="gb-sc">-</span></div>';
+    var info = (SLL.teams || []).filter(function(x){ return x.title === t.title; })[0], n = 0;
+    for(var i = 0; i < t.title.length; i++) n += t.title.charCodeAt(i);
+    var th = info && info.img ? '<img class="gb-th" src="'+esc(info.img)+'" alt="">' : '<span class="gb-th" style="background:'+GB_COLORS[n % 12]+'">'+esc(t.title.replace(/\s+$/, '').slice(-2))+'</span>';
+    return '<div class="gb-t'+(t.mine ? ' mine' : '')+(t.win ? ' win' : '')+(t.lose ? ' lose' : '')+'" title="'+esc(t.title)+'">'+th+'<span class="gb-tn">'+esc(t.title)+'</span><span class="gb-sc">'+(t.score == null ? 0 : t.score)+'</span></div>';
+  }
+  function gbMatch(m, cls){
+    return '<div class="gb-m '+cls+'"><div class="gb-mt">'+(m.etc ? '<b>'+esc(m.etc)+'</b>' : '')+'<span>'+gbDay(m.date)+'</span><span class="bo">Bo'+m.bo+'</span></div>'+gbTeam(m.teams[0])+gbTeam(m.teams[1])+'</div>';
+  }
+  // 라운드 여러 개를 왼쪽에서 오른쪽으로 (다음 라운드 경기 수가 절반이면 두 경기씩 묶어 ㄷ자 연결선)
+  function gbSection(rounds){
+    return '<div class="gb-sec">'+rounds.map(function(r, i){
+      var ms = r.matches, next = rounds[i+1], prev = rounds[i-1];
+      var d1 = ms[0] ? ms[0].date : '', d2 = ms.length ? ms[ms.length-1].date : '';
+      var when = d1 ? gbDay(d1)+(d2 && d2 !== d1 ? ' ~ '+(d2.slice(0,10) === d1.slice(0,10) ? d2.slice(11,16) : gbDay(d2)) : '') : '';
+      var cls = (next ? 'out' : '')+(prev ? ' in' : '');
+      var body;
+      if(next && ms.length === next.matches.length*2){
+        body = '';
+        for(var k = 0; k < ms.length; k += 2) body += '<div class="gb-pair">'+gbMatch(ms[k], cls)+(ms[k+1] ? gbMatch(ms[k+1], cls) : '')+'</div>';
+      } else body = ms.map(function(m){ return gbMatch(m, cls); }).join('');
+      return '<div class="gb-col"><div class="gb-rh">'+when+'<b>'+esc(r.label)+(ms[0] && ms[0].bo ? '<small>Bo'+ms[0].bo+'</small>' : '')+'</b></div><div class="gb-list">'+body+'</div></div>';
+    }).join('')+'</div>';
+  }
   function sllBracketHTML(){
     if(!SLL.stages.length) return '<div class="empty">아직 대진이 없어요.</div>';
-    function rnd(g, label){ return (g.rounds.filter(function(r){ return r.label===label; })[0] || { matches: [] }).matches; }
-    function winner(m){ return m ? m.teams.filter(function(t){ return t.win; })[0] || null : null; }
-    function box(m, title, ph){
-      if(!m) return '';
-      var A = m.teams[0], B = m.teams[1], mine = (A && A.mine) || (B && B.mine);
-      var sc = m.finish || (A && B && (A.score || B.score));
-      function side(t, k){
-        var name = t && t.title ? esc(t.title) : '<span style="opacity:.75;">'+esc((ph || [])[k] || '미정')+'</span>';
-        return '<div class="ko-p'+(t && t.mine ? ' mine' : '')+(t && t.lose ? ' lose' : '')+'"><span>'+name+'</span>'+(sc && t ? '<b>'+(t.score || 0)+'</b>' : '')+'</div>';
-      }
-      return '<div class="ko-m'+(mine ? ' mine' : '')+'"><div class="t">'+esc(title)+' <small>'+sllWhen(m.date)+(m.bo ? ' · Bo'+m.bo : '')+'</small></div>'+side(A, 0)+side(B, 1)+'</div>';
-    }
-    function col(title, inner){ return '<div class="ko-col"><div class="ko-h" style="min-height:0;">'+title+'</div><div class="ko-list">'+inner+'</div></div>'; }
-    function adv(icon, label, t, ph){ return '<div class="sll-adv'+(t && t.mine ? ' mine' : '')+'">'+icon+' '+label+'<b>'+(t ? esc(t.title) : '<span style="font-weight:600;color:var(--text-dim);">'+ph+'</span>')+'</b></div>'; }
-    function grid(cols, inner){ return '<div class="ko-wrap"><div class="sll-br" style="grid-template-columns:repeat('+cols+',minmax(140px,1fr));min-width:'+(cols*150)+'px;">'+inner+'</div></div>'; }
-    var html = '';
-    SLL.stages.forEach(function(st){
-      var dual = st.type === 'DUAL';
-      html += '<div class="lg-legend"><b>'+esc(st.title)+'</b><span class="dim">'+
-        (dual ? '듀얼 토너먼트 · 조마다 승자전 승자 1위, 최종전(승자전 패자 vs 패자전 승자) 승자 2위 진출' : '토너먼트 · 지면 탈락')+'</span></div><div class="sll-bgs">';
-      st.groups.forEach(function(g){
-        var r1 = rnd(g, '1R'), up = rnd(g, '2R')[0], lo = rnd(g, '패자 1R')[0], fin = rnd(g, '패자 2R')[0], inner;
-        if(dual && r1.length === 2 && up && lo && fin){
-          inner = grid(3,
-            col('1라운드', box(r1[0], '1경기')+box(r1[1], '2경기'))+
-            col('승자전 · 패자전', box(up, '승자전', ['1경기 승자', '2경기 승자'])+box(lo, '패자전', ['1경기 패자', '2경기 패자']))+
-            col('최종전', box(fin, '최종전', ['승자전 패자', '패자전 승자'])+adv('🥇', '1위 진출', winner(up), '승자전 승자')+adv('🥈', '2위 진출', winner(fin), '최종전 승자')));
-        } else {
-          // 그 밖의 방식(단판 토너먼트 등): 라운드마다 한 줄. 마지막 라운드가 한 경기면 우승 칸
-          var rs = g.rounds.filter(function(r){ return r.label.indexOf('패자') < 0; }).concat(g.rounds.filter(function(r){ return r.label.indexOf('패자') === 0; }));
-          var last = rs[rs.length-1], champ = last && last.matches.length === 1 && rs.length > 1;
-          inner = grid(rs.length + (champ ? 1 : 0), rs.map(function(r, ri){
-            var prev = ri > 0 ? rs[ri-1] : null;
-            return col((r.matches[0] && r.matches[0].etc ? esc(r.matches[0].etc.replace(/ ?\d경기$/, '')) : esc(r.label)), r.matches.map(function(m, k){
-              var ph = prev && r.label.indexOf('패자') < 0 ? [prev.matches[2*k], prev.matches[2*k+1]].map(function(pm, j){ return pm ? ((pm.etc || (prev.label+' '+(2*k+j+1)+'경기'))+' 승자') : '미정'; }) : null;
-              return box(m, m.etc || (r.label+' '+(k+1)+'경기'), ph);
-            }).join(''));
-          }).join('')+(champ ? col('우승', adv('🏆', '우승', winner(last.matches[0]), '결승전 승자')) : ''));
-        }
-        html += '<div class="sll-bg">'+(st.groups.length > 1 ? '<h4>'+esc(g.title)+'</h4>' : '')+inner+'</div>';
-      });
-      html += '</div>';
-    });
-    return html;
+    var si = Math.min(SLL_BR.stage, SLL.stages.length-1), st = SLL.stages[si];
+    var gi = Math.min(SLL_BR.group, st.groups.length-1), g = st.groups[gi];
+    var how = { DUAL: '더블 엘리미네이션', SINGLE: '싱글 엘리미네이션', LEAGUE: '풀리그' }[st.type] || st.type;
+    var up = g.rounds.filter(function(r){ return r.label.indexOf('패자') < 0; }), lo = g.rounds.filter(function(r){ return r.label.indexOf('패자') === 0; });
+    var last = up[up.length-1], fin = !lo.length && last && last.matches.length === 1 ? last.matches[0] : null;
+    var champ = fin && fin.finish ? fin.teams.filter(function(t){ return t.win; })[0] : null;
+    return '<div class="gb-stages">'+SLL.stages.map(function(x, i){
+        return (i ? '<i>/</i>' : '')+'<button type="button" class="'+(i===si?'on':'')+'" data-action="sll-br" data-stage="'+i+'">'+esc(x.title)+'</button>'; }).join('')+'</div>'+
+      '<div class="gb-head"><b>'+esc(st.title)+'</b><span>진행방식<em>'+esc(how)+'</em></span></div>'+
+      '<div class="gb-panel">'+
+        (st.groups.length > 1 ? '<div class="gb-groups">'+st.groups.map(function(x, i){
+          return '<button type="button" class="'+(i===gi?'on':'')+'" data-action="sll-br" data-stage="'+si+'" data-group="'+i+'">'+esc(x.title)+'</button>'; }).join('')+'</div>' : '')+
+        '<div class="gb-scroll">'+(up.length ? gbSection(up) : '')+(lo.length ? gbSection(lo) : '')+'</div>'+
+        (champ ? '<div class="gb-champ">🏆 우승<b>'+esc(champ.title)+'</b></div>' : '')+
+      '</div>'+
+      '<p class="updated" style="margin:6px 0 0;font-size:11.5px;color:var(--text-dim);">출처 <a href="'+esc(SLL.url)+'/table" target="_blank" rel="noopener" style="color:inherit;">SOOP e스포츠 대회 페이지 대진/일정</a> · 경기가 끝나면 점수와 다음 칸 팀이 저절로 들어와요</p>';
   }
   function sllMatchHTML(x){
     var m = x.m, A = m.teams[0], B = m.teams[1];
@@ -1567,7 +1603,7 @@
       '<button type="button" data-action="sll-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(SLL_OPEN?'▾':'▸')+' 🎮 '+esc(title)+'</button>'+helpBtn('sll')+
       (SLL ? '<a class="btn" href="'+esc(SLL.url)+'" target="_blank" rel="noopener" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;" title="SOOP e스포츠 대회 페이지 새 창으로">🔗 대회 페이지</a>' : '')+
       (SLL_OPEN?'':'<button type="button" class="btn" data-action="sll-toggle" style="'+(SLL?'':'margin-left:auto;')+'padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
-      helpText('sll', 'SOOP e스포츠(GGGL)의 SLL(롤) 대회 페이지에서 일정 · 대진 · 점수 · 참가팀을 3분마다 자동으로 받아 오는 칸이에요. 참가팀 탭에서 선수의 롤 아이디를 누르면 딥롤 전적 페이지가 열리고, 옆에 딥롤에서 찾은 솔랭 티어와 딥롤에 등록된 프로 · 스트리머 이름이 나와요(처음엔 \'딥롤 확인 중…\', 몇 분 안에 채워져요). 이상호 팀은 초록색으로 표시하고, 다음 경기를 맨 위에 보여 줘요. 대진표 탭은 8강 듀얼 토너먼트(조별 1라운드 → 승자전 · 패자전 → 최종전)와 4강 · 결승을 그림으로 보여 줘요. 대진은 추첨이 끝나면 팀 이름이, 경기가 끝나면 점수가 저절로 들어와요. 제목을 누르면 접고 펼 수 있어요.');
+      helpText('sll', 'SOOP e스포츠(GGGL)의 SLL(롤) 대회 페이지에서 일정 · 대진 · 점수 · 참가팀을 3분마다 자동으로 받아 오는 칸이에요. 참가팀 탭에서 선수의 롤 아이디를 누르면 딥롤 전적 페이지가 열리고, 옆에 딥롤에서 찾은 솔랭 티어와 딥롤에 등록된 프로 · 스트리머 이름이 나와요(처음엔 \'딥롤 확인 중…\', 몇 분 안에 채워져요). 이상호 팀은 초록색으로 표시하고, 다음 경기를 맨 위에 보여 줘요. 대진표 탭은 대회 페이지 대진/일정과 같은 모양으로 단계(8강 / 4강/결승) · 조를 골라 볼 수 있어요. 대진은 추첨이 끝나면 팀 이름이, 경기가 끝나면 점수가 저절로 들어와요. 제목을 누르면 접고 펼 수 있어요.');
     if(!SLL_OPEN) return '<section class="card" id="sll-card">'+head+'</section>';
     if(!SLL) return '<section class="card" id="sll-card">'+head+'<div class="empty">'+(SLL_ERR ? '대회 정보를 받지 못했어요 ('+esc(SLL_ERR)+')' : '대회 정보를 받는 중…')+'</div></section>';
     var today = todayKey(), all = sllMatches();
@@ -2471,6 +2507,7 @@
         .catch(function(e){ toast((e && e.message) || '새로 고침 실패'); el.disabled = false; });
       return;
     }
+    if(action==='sll-br'){ SLL_BR.stage = +el.getAttribute('data-stage') || 0; SLL_BR.group = +el.getAttribute('data-group') || 0; var sb = document.getElementById('sll-card'); if(sb) sb.outerHTML = sllHTML(); return; }
     if(action==='sll-tab'){ SLL_TAB=el.getAttribute('data-tab')||''; stashMemoDraft(); render(); return; }
     if(action==='league-review-toggle'){ LG_RV_OPEN=!LG_RV_OPEN; try{ localStorage.setItem('lg-rv-open', LG_RV_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='league-refresh'){
