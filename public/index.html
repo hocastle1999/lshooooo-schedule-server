@@ -2047,7 +2047,7 @@
           // ⟳ 공지 새로고침은 '최근 방송 공지' 제목 옆으로 옮김 (sidebarHTML)
         '</div>'+
       '</div>'+
-      '<div class="layout"><div style="display:flex;flex-direction:column;gap:18px;">'+calendarHTML()+unscheduledHTML()+leagueHTML()+sllHTML()+ckHTML()+'</div><div style="display:flex;flex-direction:column;gap:18px;">'+memoBlockHTML()+sidebarHTML()+guideHTML()+adminHTML()+filesHTML()+'</div></div>'+
+      '<div class="layout"><div style="display:flex;flex-direction:column;gap:18px;">'+calendarHTML()+unscheduledHTML()+sllHTML()+ckHTML()+'</div><div style="display:flex;flex-direction:column;gap:18px;">'+memoBlockHTML()+sidebarHTML()+guideHTML()+adminHTML()+filesHTML()+'</div></div>'+
       // 📝 메모장 겹쳐 보기 창 (⧉ 띄워 보기로 열고, 열어 둔 채로 다른 칸도 쓸 수 있다)
       memoPanelHTML()+
       '<div id="modal-slot"></div>';
@@ -2753,12 +2753,7 @@
   setInterval(loadAdmin, 60000);
   loadSll();
   loadCk();
-  loadLgReviews();
-  loadLgGrades();
-  loadLgKo();
-  setInterval(function(){ if(!document.hidden) loadLgKo(); }, 2*60*1000); // ⚽ 숲뿌리그 토너먼트 (asdfc.kr, 서버 2분)
-  setInterval(function(){ if(!document.hidden) loadLgGrades(); }, 60*60*1000); // ⚽ 숲뿌리그 등급 (서버 6시간)
-  setInterval(function(){ if(!document.hidden) loadLgReviews(); }, 30*60*1000); // ⚽ 숲뿌리그 asdfc.kr 경기별 리뷰 (서버도 30분)
+  // ⚽ 숲뿌리그 칸은 대회가 끝나 화면에서 뺐다 (leagueHTML · loadLg* 코드는 남겨 둠, 다시 쓰려면 위 render() 와 여기에 되돌리기)
   setInterval(function(){ if(!document.hidden && CK_OPEN) loadCk(); }, 15000); // 🏆 찌공배 서열정리 시트 (서버 4초 기억)
   setInterval(function(){ if(!document.hidden) loadSll(); }, 3*60*1000); // 🎮 SLL 대회 정보 (서버도 3분 기억)
   // 방송 참여 중 매니저는 5초마다 따로 받아와서 그 칸만 다시 그린다
