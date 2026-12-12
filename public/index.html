@@ -1396,7 +1396,7 @@
     var info = (SLL.teams || []).filter(function(x){ return x.title === t.title; })[0], n = 0;
     for(var i = 0; i < t.title.length; i++) n += t.title.charCodeAt(i);
     var th = info && info.img ? '<img class="gb-th" src="'+esc(info.img)+'" alt="">' : '<span class="gb-th" style="background:'+GB_COLORS[n % 12]+'">'+esc(t.title.replace(/\s+$/, '').slice(-2))+'</span>';
-    return '<div class="gb-t'+(t.mine ? ' mine' : '')+(t.win ? ' win' : '')+(t.lose ? ' lose' : '')+'" title="'+esc(t.title)+'">'+th+'<span class="gb-tn">'+esc(t.title)+'</span><span class="gb-sc">'+(t.score == null ? 0 : t.score)+'</span></div>';
+    return '<div class="gb-t'+(t.mine ? ' mine' : '')+(t.win ? ' win' : '')+(t.lose ? ' lose' : '')+'" data-action="sll-team" data-title="'+esc(t.title)+'" style="cursor:pointer;" title="'+esc(t.title)+' · 눌러서 팀 보기">'+th+'<span class="gb-tn">'+esc(t.title)+'</span><span class="gb-sc">'+(t.score == null ? 0 : t.score)+'</span></div>';
   }
   function gbMatch(m, cls){
     return '<div class="gb-m '+cls+'"><div class="gb-mt">'+(m.etc ? '<b>'+esc(m.etc)+'</b>' : '')+'<span>'+gbDay(m.date)+'</span><span class="bo">Bo'+m.bo+'</span></div>'+gbTeam(m.teams[0])+gbTeam(m.teams[1])+'</div>';
@@ -1435,13 +1435,30 @@
       '</div>'+
       '<p class="updated" style="margin:6px 0 0;font-size:11.5px;color:var(--text-dim);">출처 <a href="'+esc(SLL.url)+'/table" target="_blank" rel="noopener" style="color:inherit;">SOOP e스포츠 대회 페이지 대진/일정</a> · 경기가 끝나면 점수와 다음 칸 팀이 저절로 들어와요</p>';
   }
+  // 참가팀 카드: 팀 이름 · 확정/접수 · 추천 · 선수(포지션 · 닉네임 · 팀장 · 프로/스트리머 · 롤 아이디 · 티어)
+  function sllTeamCardHTML(t){
+    return '<div class="sll-t'+(t.mine?' mine':'')+'"><h4><span class="nm" title="'+esc(t.title)+'">'+esc(t.title)+'</span>'+
+      '<span class="st'+(t.confirmed?' ok':'')+'">'+(t.confirmed?'확정':'접수')+'</span><span class="up" title="대회 페이지 추천 수">👍 '+t.ups+'</span></h4>'+
+      t.members.map(function(p){
+        return '<div class="sll-p'+(p.id===LEAGUE_ME_ID?' me':'')+'"><span class="pos">'+esc(p.role||'-')+'</span>'+
+          '<span class="who" title="'+esc(p.nick+' ('+p.id+')')+'"><b>'+esc(p.nick)+'</b>'+(p.leader?'<span class="lead">팀장</span>':'')+sllProHTML(p)+'</span>'+
+          ((p.lol||[]).length ? '<span class="lol">'+p.lol.map(sllLolHTML).join('')+'</span>' : '')+'</div>';
+      }).join('')+'</div>';
+  }
+  // 대진표 · 일정 탭에서 팀 이름을 누르면 그 팀 카드를 창으로 (대회 페이지처럼)
+  function openSllTeam(title){
+    var t = SLL && SLL.teams.filter(function(x){ return x.title === title; })[0];
+    if(!t) return;
+    showModal('<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button><h3>🎮 '+esc(t.title)+'</h3>'+sllTeamCardHTML(t)+
+      '<div class="modal-actions"><span class="dim" style="font-size:11.5px;">롤 아이디를 누르면 딥롤 전적</span><button type="button" class="btn" data-action="close-modal">닫기</button></div>', '');
+  }
   function sllMatchHTML(x){
     var m = x.m, A = m.teams[0], B = m.teams[1];
     var mine = (A && A.mine) || (B && B.mine);
     var hasSc = m.finish || (A && B && (A.score || B.score));
     var tm = function(t, right){
       if(!t || !t.title) return '<span class="tm tbd'+(right?'':' r')+'">미정</span>';
-      return '<span class="tm'+(right?'':' r')+(t.mine?' mine':'')+(t.lose?' lose':'')+'" title="'+esc(t.title)+'">'+
+      return '<span class="tm'+(right?'':' r')+(t.mine?' mine':'')+(t.lose?' lose':'')+'" data-action="sll-team" data-title="'+esc(t.title)+'" style="cursor:pointer;" title="'+esc(t.title)+' · 눌러서 팀 보기">'+
         (right && t.win ? '<span class="lg-wl w">승</span>' : '')+esc(t.title)+(!right && t.win ? '<span class="lg-wl w">승</span>' : '')+'</span>';
     };
     return '<div class="sll-m'+(mine?' mine':'')+(m.finish?' done':'')+'">'+
@@ -1631,15 +1648,7 @@
       var tierBar = '<div class="sll-tierbar"><span>팀 · 선수 · 롤 아이디 출처 SOOP e스포츠 참가 신청서 · 프로/스트리머 이름 · 솔랭 티어 출처 <a href="https://www.deeplol.gg" target="_blank" rel="noopener" style="color:inherit;">딥롤(deeplol.gg)</a> · 티어는 하루 한 번 자동으로 새로 받아요'+(SLL.lolBusy ? ' · <b>딥롤에서 받는 중…</b>' : '')+'</span>'+
         '<button type="button" class="btn" data-action="sll-tier-refresh"'+(SLL.lolBusy?' disabled':'')+' title="참가 선수 모두의 솔랭 티어를 딥롤에서 지금 다시 받기 (10분에 한 번)">⟳ 티어 새로 고침</button></div>';
       body = !SLL.teams.length ? '<div class="empty">아직 참가팀이 없어요.</div>' :
-        tierBar+'<div class="sll-teams">'+SLL.teams.slice().sort(function(a,b){ return (b.mine?1:0)-(a.mine?1:0); }).map(function(t){
-          return '<div class="sll-t'+(t.mine?' mine':'')+'"><h4><span class="nm" title="'+esc(t.title)+'">'+esc(t.title)+'</span>'+
-            '<span class="st'+(t.confirmed?' ok':'')+'">'+(t.confirmed?'확정':'접수')+'</span><span class="up" title="대회 페이지 추천 수">👍 '+t.ups+'</span></h4>'+
-            t.members.map(function(p){
-              return '<div class="sll-p'+(p.id===LEAGUE_ME_ID?' me':'')+'"><span class="pos">'+esc(p.role||'-')+'</span>'+
-                '<span class="who" title="'+esc(p.nick+' ('+p.id+')')+'"><b>'+esc(p.nick)+'</b>'+(p.leader?'<span class="lead">팀장</span>':'')+sllProHTML(p)+'</span>'+
-                ((p.lol||[]).length ? '<span class="lol">'+p.lol.map(sllLolHTML).join('')+'</span>' : '')+'</div>';
-            }).join('')+'</div>';
-        }).join('')+'</div>';
+        tierBar+'<div class="sll-teams">'+SLL.teams.slice().sort(function(a,b){ return (b.mine?1:0)-(a.mine?1:0); }).map(sllTeamCardHTML).join('')+'</div>';
     } else if(!all.length){
       body = '<div class="empty">아직 경기 일정이 없어요.</div>';
     } else {
@@ -2507,6 +2516,7 @@
         .catch(function(e){ toast((e && e.message) || '새로 고침 실패'); el.disabled = false; });
       return;
     }
+    if(action==='sll-team'){ openSllTeam(el.getAttribute('data-title')); return; }
     if(action==='sll-br'){ SLL_BR.stage = +el.getAttribute('data-stage') || 0; SLL_BR.group = +el.getAttribute('data-group') || 0; var sb = document.getElementById('sll-card'); if(sb) sb.outerHTML = sllHTML(); return; }
     if(action==='sll-tab'){ SLL_TAB=el.getAttribute('data-tab')||''; stashMemoDraft(); render(); return; }
     if(action==='league-review-toggle'){ LG_RV_OPEN=!LG_RV_OPEN; try{ localStorage.setItem('lg-rv-open', LG_RV_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
