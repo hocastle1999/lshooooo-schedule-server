@@ -1550,16 +1550,16 @@
   try { CK_OPEN = localStorage.getItem('ck-open') !== '0'; } catch(e) {}
   // 팀 · 풀리그 · 결승은 📊 서열정리 시트에서 읽는다 (서버 ck.js → /api/ck/standings)
   var CK_SHEET = null, CK_SHEET_ERR = '', CK_SHEET_JSON = '';
-  async function loadCk(){
+  async function loadCk(fresh){
     try {
-      var d = await api('GET', '/api/ck/standings');
+      var d = await api('GET', '/api/ck/standings'+(fresh?'?fresh=1':''));
       CK_SHEET_ERR = '';
       var j = JSON.stringify([d.rows, d.teams, d.games, d.final]);
-      if (CK_SHEET && j === CK_SHEET_JSON) return; // 바뀐 게 없으면 다시 그리지 않음
+      if (CK_SHEET && j === CK_SHEET_JSON && !fresh) return; // 바뀐 게 없으면 다시 그리지 않음 (새로 고침 버튼은 늘 다시 그림)
       CK_SHEET_JSON = j; CK_SHEET = d;
     } catch(e) {
       CK_SHEET_ERR = (e && e.message) || '실패';
-      if (CK_SHEET) return; // 잠깐 안 되면 마지막 내용 그대로
+      if (CK_SHEET && !fresh) return; // 잠깐 안 되면 마지막 내용 그대로
     }
     var box = document.getElementById('ck-card');
     if (box) box.outerHTML = ckHTML(); // 그 칸만 다시 그림
@@ -1615,8 +1615,9 @@
     var head = '<h2 style="font-weight:800;font-size:17px;margin:0 '+(CK_OPEN?'0 3px':'')+';display:flex;align-items:center;gap:6px;">'+
       '<button type="button" data-action="ck-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(CK_OPEN?'▾':'▸')+' 🏆 '+esc(CK.title)+'</button>'+helpBtn('ck')+
       '<a class="btn" href="'+esc(CK.sheet)+'" target="_blank" rel="noopener" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;" title="팀 구성 · 풀리그 결과 · 순위 구글 시트 새 창으로">📊 서열정리 시트</a>'+
+      (CK_OPEN?'<button type="button" class="btn" data-action="ck-refresh" style="padding:4px 10px;font-size:12px;flex:none;" title="서열정리 시트를 지금 바로 다시 읽기 (안 눌러도 15초마다 읽어요)">⟳ 새로 고침</button>':'')+
       (CK_OPEN?'':'<button type="button" class="btn" data-action="ck-toggle" style="padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
-      helpText('ck', '찌공배 천상계 5파전(낙저밧도상 서열정리 CK) 대회 포스터를 옮겨 적은 칸이에요. 이상호는 정글(상호)로 나가요. 팀이 사다리 · 스네이크 룰로 정해지고 팀 · 경기 탭은 오른쪽 📊 서열정리 시트(팀 구성 · 풀리그 대진과 승리 팀 · 결승)를 15초마다 읽어서 저절로 채워져요. 시트에서 고치면 여기에도 반영돼요. 제목을 누르면 접고 펼 수 있어요.');
+      helpText('ck', '찌공배 천상계 5파전(낙저밧도상 서열정리 CK) 대회 포스터를 옮겨 적은 칸이에요. 이상호는 정글(상호)로 나가요. 팀이 사다리 · 스네이크 룰로 정해지고 팀 · 경기 탭은 오른쪽 📊 서열정리 시트(팀 구성 · 풀리그 대진과 승리 팀 · 결승)를 15초마다 읽어서 저절로 채워져요. 시트에서 고치면 여기에도 반영되고, 바로 보고 싶으면 ⟳ 새로 고침을 누르세요. 제목을 누르면 접고 펼 수 있어요.');
     if(!CK_OPEN) return '<section class="card">'+head+'</section>';
     var sub = '<p class="lg-top"><b>'+esc(CK.sub)+'</b> · 5파전 서열정리 '+lgDay(CK.date)+' '+CK.time+
       (dd>0 ? ' <span class="br-now" style="background:var(--accent);">D-'+dd+'</span>' : (dd===0 ? ' <span class="br-now">오늘</span>' : ' · 끝남'))+
@@ -2599,6 +2600,14 @@
     if(action==='league-ko-clear'){ if(confirm('이 경기 스코어를 지울까요?')) saveKoScore(el.getAttribute('data-id'), el.getAttribute('data-a'), el.getAttribute('data-b'), null, null, null, null); return; }
     if(action==='league-score-clear'){ if(confirm('이 경기 스코어를 지울까요?')) saveLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k'), null, null); return; }
     if(action==='ck-toggle'){ CK_OPEN=!CK_OPEN; try{ localStorage.setItem('ck-open', CK_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
+    if(action==='ck-refresh'){
+      el.disabled = true; el.textContent = '읽는 중…';
+      loadCk(true).then(function(){
+        toast(CK_SHEET_ERR ? '시트를 읽지 못했어요: '+CK_SHEET_ERR : '서열정리 시트를 새로 읽었어요 ('+new Date().toLocaleTimeString('ko-KR')+')');
+        var b = document.querySelector('[data-action="ck-refresh"]'); if(b){ b.disabled = false; b.textContent = '⟳ 새로 고침'; }
+      });
+      return;
+    }
     if(action==='ck-tab'){ CK_TAB=el.getAttribute('data-tab')||'info'; stashMemoDraft(); render(); if(CK_TAB==='games') loadCk(); return; }
     if(action==='sll-toggle'){ SLL_OPEN=!SLL_OPEN; try{ localStorage.setItem('sll-open', SLL_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='sll-tier-refresh'){

@@ -72,7 +72,9 @@ async function load() {
 function mount(app) {
   app.get('/api/ck/standings', async (req, res) => {
     res.set('Cache-Control', 'no-store');
-    if (cache && Date.now() - cache.at < KEEP_MS) return res.json(cache.data);
+    // ?fresh=1 (⟳ 새로 고침 버튼): 기억해 둔 걸 건너뛰고 시트를 바로 다시 읽는다 (1초 안에 또 누르면 방금 읽은 것)
+    const keep = req.query.fresh ? 1000 : KEEP_MS;
+    if (cache && Date.now() - cache.at < keep) return res.json(cache.data);
     try {
       if (!pending) pending = load().finally(() => { pending = null; });
       const data = await pending;
