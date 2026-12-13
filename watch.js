@@ -582,69 +582,31 @@ function presentUsers() {
 }
 
 // ---- 매크로 돌리는 매니저 ----
-// 20초마다 최근 채팅(chatLog)을 보고, 지금 매니저 중 매크로를 돌리는 사람을 찾는다.
-//   · 채팅 공지 매크로: 최근 3분 안에 매니저들이 돌리는 공지(매장 대상 · 중계 채팅 공지 · 시네티 채팅 공지)의
-//     문구를 친 매니저. 공지는 150~250초마다 돌아서 같은 문구 반복으로는 3분 안에 못 잡는다.
-//   · 같은 문구 반복: 최근 10분 안에 같은 긴 문구(짧은 웃음·감탄 빼고)를 1분 넘게 띄워 3번 이상
-//     (사람이 스트리머에게 알리려고 같은 말을 두 번, 또는 몇 초 사이에 연달아 치는 건 매크로가 아니다.
-//      매크로는 몇 분 간격으로 돌아서 10분 안에 3번은 올라온다)
-//   · 명령어 자동 답변: 시청자가 !명령어를 친 뒤 1.5초 안에 답하기를 최근 10분 안에 2번 이상
-//     (자동 답변은 0~0.6초 만에 올라온다. 사람이 우연히 명령어 바로 뒤에 한 번 친 채팅은 잡지 않는다)
-// 매니저가 친 채팅 중 '!' 이 들어간 것(명령어)은 셋 다 보지 않는다.
-// 한 번 잡히면 15분 동안 표시한다 (매크로 간격 사이에 깜빡이지 않게).
+// 20초마다 최근 3분 채팅(chatLog)을 보고, 매니저(스트리머 빼고) 중 아래 두 공지 매크로를 친 사람을 찾는다.
+//   · 매장 대상 공지 ("───♰ 매장 대상 ♰────  ⋆ 타 스트리머 및 팬 비하 … ⋆ 1채팅 35반응 자제 부탁 드려요")
+//   · 중계 채팅 공지 ("【 중계 채팅 공지 】 ⋆ 선수 및 팀 비하 … ⋆⋆ 중계 시 제재 기준이 높습니다")
+// 이 두 공지만 매크로로 본다. 같은 말을 여러 번 치거나 명령어에 바로 답하는 건 사람도 하는 일이라 잡지 않는다.
+// 공지는 150~250초마다 돌아서, 한 번 잡히면 15분 동안 표시한다 (매크로 간격 사이에 깜빡이지 않게).
 const MACRO_WINDOW_MS = 3 * 60 * 1000;
-const MACRO_REPEAT_MS = 10 * 60 * 1000;
 const MACRO_KEEP_MS = 15 * 60 * 1000;
-const MACRO_REPLY_MS = 1500;
-const MACRO_REPLY_MIN = 2;
-const MACRO_REPEAT_MIN = 3;          // 같은 문구 반복으로 보는 횟수
-const MACRO_REPEAT_GAP_MS = 60 * 1000; // 이보다 가깝게 다시 친 같은 문구는 한 번으로 친다
-// 매니저들이 돌리는 공지 매크로의 특징 문구 (띄어쓰기·기호를 빼고 비교)
-const MACRO_PHRASES = ['매장대상', '중계채팅공지', '시네티채팅공지', '1채팅35반응', '중계시제재기준이높습니다', '영화감상에방해되는채팅', '매니저가아닌분들의채팅관리'];
+// 공지마다 특징 문구 (띄어쓰기·기호를 빼고 비교, 하나만 들어 있어도 그 공지로 본다)
+const MACRO_NOTICES = [
+  { reason: '매장 대상 공지', phrases: ['매장대상', '1채팅35반응'] },
+  { reason: '중계 채팅 공지', phrases: ['중계채팅공지', '중계시제재기준이높습니다', '매니저가아닌분들의채팅관리'] },
+];
 const macroSeen = new Map(); // 아이디 → { reason, at, sample }
-function macroNorm(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
 function macroKey(s) { return String(s || '').replace(/[^0-9A-Za-z가-힣]/g, ''); }
-function macroIgnorable(t) { return t.length < 6 || /^[ㅋㅎㅠㅜㄷㄱㅇ?!~.^;,\s]+$/.test(t); }
 function macroScan(force) {
   if ((!force && chatStatus.state !== 'live') || !managerIds.size) return;
-  const now = Date.now(), from = now - MACRO_REPEAT_MS;
-  let i = chatLog.length - 1;
-  while (i >= 0 && chatLog[i][0] >= from) i--;
-  const recent = chatLog.slice(i + 1);
-  const counts = new Map(); // 아이디 → Map(문구 → { n: 횟수, last: 마지막으로 센 시각 })
-  const replies = new Map(); // 아이디 → 명령어 바로 뒤에 친 횟수
-  for (let k = 0; k < recent.length; k++) {
-    const [ts, id, , msg] = recent[k];
+  const now = Date.now(), from = now - MACRO_WINDOW_MS;
+  for (let i = chatLog.length - 1; i >= 0 && chatLog[i][0] >= from; i--) {
+    const [ts, id, , msg] = chatLog[i];
     if (!managerIds.has(id) || id === STREAMER) continue;
-    // '!' 이 들어간 채팅은 명령어라서 매크로로 보지 않는다
-    if (/[!！]/.test(String(msg))) continue;
-    const t = macroNorm(msg);
-    // 채팅 공지 매크로 (최근 3분)
-    if (ts >= now - MACRO_WINDOW_MS) {
-      const key = macroKey(msg);
-      if (MACRO_PHRASES.some((p) => key.includes(p))) macroSeen.set(id, { reason: '채팅 공지 매크로', at: ts, sample: String(msg).replace(/\s+/g, ' ').slice(0, 80) });
-    }
-    // 명령어 자동 답변: 바로 앞 1.5초 안에 다른 사람이 친 !명령어가 있고, 그런 일이 10분 안에 2번 이상
-    // (웃음·감탄 같은 짧은 채팅은 답으로 안 침)
-    if (!macroIgnorable(t)) {
-      for (let j = k - 1; j >= 0 && ts - recent[j][0] <= MACRO_REPLY_MS; j--) {
-        const prev = recent[j];
-        if (prev[0] <= ts && prev[1] !== id && String(prev[3]).trim().startsWith('!')) {
-          const n = (replies.get(id) || 0) + 1;
-          replies.set(id, n);
-          if (n >= MACRO_REPLY_MIN) macroSeen.set(id, { reason: '명령어 자동 답변', at: ts, sample: String(prev[3]).trim().slice(0, 30) + ' → ' + String(msg).slice(0, 60) });
-          break;
-        }
-      }
-    }
-    if (macroIgnorable(t)) continue;
-    let m = counts.get(id);
-    if (!m) counts.set(id, (m = new Map()));
-    const c = m.get(t);
-    if (c && ts - c.last < MACRO_REPEAT_GAP_MS) continue; // 연달아 친 건 한 번으로
-    const n = c ? c.n + 1 : 1;
-    m.set(t, { n, last: ts });
-    if (n >= MACRO_REPEAT_MIN && !MACRO_PHRASES.some((p) => macroKey(msg).includes(p))) macroSeen.set(id, { reason: '같은 문구 반복', at: ts, sample: String(msg).slice(0, 80) });
+    const key = macroKey(msg);
+    const hit = MACRO_NOTICES.find((n) => n.phrases.some((p) => key.includes(p)));
+    if (!hit) continue;
+    const old = macroSeen.get(id);
+    if (!old || old.at < ts) macroSeen.set(id, { reason: hit.reason, at: ts, sample: String(msg).replace(/\s+/g, ' ').trim().slice(0, 80) });
   }
   for (const [id, v] of macroSeen) if (now - v.at > MACRO_KEEP_MS) macroSeen.delete(id);
 }
