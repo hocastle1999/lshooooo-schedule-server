@@ -1509,13 +1509,15 @@
   }
   // 🏆 찌공배 천상계 5파전 칸은 대회가 끝나 뺐다. 구글 시트 → 작업실 연결 코드(ck.js · loadCk · ckHTML)는 커밋 18c395e 에 있음.
 
+  var SLL_SCRIM_URL = 'https://sll-2026-winter.26sll.workers.dev/'; // 📈 2026 SLL WINTER 스크림 지표 (매니저가 준 링크)
   function sllHTML(){
     var title = SLL ? SLL.title : 'SLL';
     var head = '<h2 style="font-weight:800;font-size:17px;margin:0 '+(SLL_OPEN?'0 3px':'')+';display:flex;align-items:center;gap:6px;">'+
       '<button type="button" data-action="sll-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(SLL_OPEN?'▾':'▸')+' 🎮 '+esc(title)+'</button>'+helpBtn('sll')+
       (SLL ? '<a class="btn" href="'+esc(SLL.url)+'" target="_blank" rel="noopener" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;" title="SOOP e스포츠 대회 페이지 새 창으로">🔗 대회 페이지</a>' : '')+
-      (SLL_OPEN?'':'<button type="button" class="btn" data-action="sll-toggle" style="'+(SLL?'':'margin-left:auto;')+'padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
-      helpText('sll', 'SOOP e스포츠(GGGL)의 SLL(롤) 대회 페이지에서 대진 · 점수 · 참가 선수를 3분마다 자동으로 받아 오는 칸이에요. 대회 페이지 대진/일정과 같은 모양으로 단계(8강 / 4강/결승) · 조를 골라 볼 수 있고, 팀 칸을 누르면 두 팀 선수가 나오는 대진 상세 창이 떠요. 대진 상세 창에서 선수 이름 · 사진을 누르면 SOOP 방송국, 롤 아이디를 누르면 딥롤 전적이 열리고, 옆에 딥롤에서 찾은 솔랭 티어와 프로 · 스트리머 이름이 나와요(티어는 하루 한 번 자동, 아래 ⟳ 티어 새로 고침으로 바로). 대진 상세 창을 띄운 채로 메모장도 쓸 수 있어요. 이상호 팀은 초록색으로 표시하고, 다음 경기를 맨 위에 보여 줘요. 대진은 추첨이 끝나면 팀 이름이, 경기가 끝나면 점수가 저절로 들어와요. 제목을 누르면 접고 펼 수 있어요.');
+      '<a class="btn" href="'+SLL_SCRIM_URL+'" target="_blank" rel="noopener" style="'+(SLL?'':'margin-left:auto;')+'padding:4px 10px;font-size:12px;flex:none;" title="2026 SLL WINTER 스크림 지표 사이트 새 창으로">📈 스크림 지표</a>'+
+      (SLL_OPEN?'':'<button type="button" class="btn" data-action="sll-toggle" style="padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
+      helpText('sll', 'SOOP e스포츠(GGGL)의 SLL(롤) 대회 페이지에서 대진 · 점수 · 참가 선수를 3분마다 자동으로 받아 오는 칸이에요. 제목 줄 📈 스크림 지표는 2026 SLL WINTER 스크림 지표 사이트로 가는 링크예요. 대회 페이지 대진/일정과 같은 모양으로 단계(8강 / 4강/결승) · 조를 골라 볼 수 있고, 팀 칸을 누르면 두 팀 선수가 나오는 대진 상세 창이 떠요. 대진 상세 창에서 선수 이름 · 사진을 누르면 SOOP 방송국, 롤 아이디를 누르면 딥롤 전적이 열리고, 옆에 딥롤에서 찾은 솔랭 티어와 프로 · 스트리머 이름이 나와요(티어는 하루 한 번 자동, 아래 ⟳ 티어 새로 고침으로 바로). 대진 상세 창을 띄운 채로 메모장도 쓸 수 있어요. 이상호 팀은 초록색으로 표시하고, 다음 경기를 맨 위에 보여 줘요. 대진은 추첨이 끝나면 팀 이름이, 경기가 끝나면 점수가 저절로 들어와요. 제목을 누르면 접고 펼 수 있어요.');
     if(!SLL_OPEN) return '<section class="card" id="sll-card">'+head+'</section>';
     if(!SLL) return '<section class="card" id="sll-card">'+head+'<div class="empty">'+(SLL_ERR ? '대회 정보를 받지 못했어요 ('+esc(SLL_ERR)+')' : '대회 정보를 받는 중…')+'</div></section>';
     var today = todayKey(), all = sllMatches();
