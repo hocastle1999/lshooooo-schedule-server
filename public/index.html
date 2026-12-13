@@ -1963,7 +1963,7 @@
     // 몇 명이든 모두 보여준다 (넘치면 다음 줄로)
     var chips = m.list.map(function(u){
       var tip = u.id + (u.joinedAt ? ' · ' + new Date(u.joinedAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}) + ' 부터' : '');
-      // 🤖 매크로: 서버가 최근 채팅으로 찾은 매크로 돌리는 매니저 (매장 대상 공지 · 중계 채팅 공지)
+      // 🤖 매크로: 서버가 최근 채팅으로 찾은 매크로 돌리는 매니저 (매장 대상 · 중계 · 시네티 채팅 공지)
       if(u.macro){
         tip += '\n🤖 매크로 돌리는 중 (' + u.macro.reason + ', ' + new Date(u.macro.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}) + ')\n' + (u.macro.sample || '');
         return '<span class="mgr-chip macro" title="'+esc(tip)+'">'+esc(u.nick || u.id)+'<span class="mac">🤖 매크로</span></span>';
