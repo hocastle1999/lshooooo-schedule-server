@@ -1769,6 +1769,57 @@
 
   var activeMemo = null;
   var memoDrafts = {};   // 저장 전 입력 중인 내용 (탭을 옮기거나 화면이 다시 그려져도 유지)
+  // 📝 같이 쓰기: MEMO_BASE[id] = 지금 내 글이 출발한 서버 글, MEMO_REV[id] = 그 글의 고친 횟수.
+  // 20초 동기화가 STATE.memos 를 새 글로 바꿔도 여기는 그대로 둔다 (그래야 '내가 고친 것'만 골라 서버 글과 합칠 수 있다).
+  var MEMO_BASE = {}, MEMO_REV = {};
+  var MEMO_COMPOSING = false; // 한글 조합 중 (이때 글칸을 다시 그리거나 값을 바꾸면 조합 중인 마지막 글자가 사라진다)
+  var MEMO_PEND = null;       // 조합 중이라 미뤄 둔 서버 글 {id, text, rev, from}
+  // 바뀐 곳 한 군데: a 의 [start, end) 를 ins 로 바꾸면 b (서버 server.js 의 diffRegion · mergeText 와 같은 방식)
+  function memoDiff(a, b){
+    var p = 0, n = Math.min(a.length, b.length);
+    while(p < n && a.charCodeAt(p) === b.charCodeAt(p)) p++;
+    var q = 0;
+    while(q < n - p && a.charCodeAt(a.length-1-q) === b.charCodeAt(b.length-1-q)) q++;
+    return { start: p, end: a.length - q, ins: b.slice(p, b.length - q) };
+  }
+  function memoMerge(base, mine, theirs){
+    if(mine === theirs || theirs === base) return mine;
+    if(mine === base) return theirs;
+    var m = memoDiff(base, mine), t = memoDiff(base, theirs);
+    if(m.end <= t.start && !(m.start === t.start && m.end === t.end)) return base.slice(0, m.start)+m.ins+base.slice(m.end, t.start)+t.ins+base.slice(t.end);
+    if(t.end <= m.start) return base.slice(0, t.start)+t.ins+base.slice(t.end, m.start)+m.ins+base.slice(m.end);
+    var u0 = Math.min(m.start, t.start), u1 = Math.max(m.end, t.end);
+    var mu = mine.slice(u0, mine.length-(base.length-u1)), tu = theirs.slice(u0, theirs.length-(base.length-u1));
+    return base.slice(0, u0)+(mu === tu ? tu : tu+mu)+base.slice(u1);
+  }
+  // 글칸 값을 바꿀 때 커서가 같은 글자 옆에 남도록 옮긴다
+  function memoMapPos(pos, d, oldLen){
+    if(pos <= d.start) return pos;
+    if(pos >= d.end) return pos + d.ins.length - (d.end - d.start);
+    return d.start + d.ins.length;
+  }
+  function memoTA(id){
+    var ta = document.querySelector('#memo-form .memo-box'), idEl = document.querySelector('#memo-form input[name=id]');
+    return ta && idEl && idEl.value === id ? ta : null;
+  }
+  // 서버 글(text, rev)을 받았을 때: from = 그 서버 글에 이미 들어간 내 글 (저장 응답이면 보낸 글, 받아오기면 MEMO_BASE).
+  // 지금 글칸의 내 글과 합쳐서 글칸을 바꾸고, 아직 서버에 없는 내 글은 다시 저장한다.
+  function memoApply(id, text, rev, from){
+    if(MEMO_COMPOSING && memoTA(id)){ MEMO_PEND = { id: id, text: text, rev: rev, from: MEMO_PEND && MEMO_PEND.id === id ? MEMO_PEND.from : from }; return; }
+    var page = (STATE.memos||[]).find(function(x){ return x.id === id; });
+    if(!page) return;
+    var ta = memoTA(id);
+    var local = ta ? ta.value : (memoDrafts[id] !== undefined ? memoDrafts[id] : from);
+    var next = memoMerge(from, local, text);
+    page.text = text; page.rev = rev; MEMO_BASE[id] = text; MEMO_REV[id] = rev;
+    if(next === text) delete memoDrafts[id]; else { memoDrafts[id] = next; scheduleMemoAutosave(id); }
+    if(ta && next !== local){
+      var d = memoDiff(local, next), a = ta.selectionStart, b = ta.selectionEnd, top = ta.scrollTop, focused = document.activeElement === ta;
+      ta.value = next;
+      if(focused){ try { ta.setSelectionRange(memoMapPos(a, d), memoMapPos(b, d)); } catch(e){} }
+      ta.scrollTop = top;
+    }
+  }
   try { activeMemo = localStorage.getItem('activeMemo'); } catch(e){}
   function currentMemoPage(){
     var pages = STATE.memos||[];
@@ -1782,12 +1833,13 @@
     }).join('')+'<button type="button" class="memo-tab add" data-action="memo-add" title="페이지 추가" aria-label="페이지 추가">＋</button>';
     var body = '<div class="empty">메모 페이지가 없어요.</div>';
     if(page){
+      if(memoDrafts[page.id]===undefined || MEMO_BASE[page.id]===undefined){ MEMO_BASE[page.id] = page.text; MEMO_REV[page.id] = page.rev||0; }
       var text = memoDrafts[page.id]!==undefined ? memoDrafts[page.id] : page.text;
-      var dirty = memoDrafts[page.id]!==undefined && memoDrafts[page.id]!==page.text;
+      var dirty = memoDrafts[page.id]!==undefined;
       body = '<form id="memo-form">'+
         '<input type="hidden" name="id" value="'+esc(page.id)+'">'+
         '<textarea class="memo-box" name="memo" placeholder="'+esc(page.title)+' 메모를 자유롭게 적어두세요">'+esc(text)+'</textarea>'+
-        '<div class="memo-foot"><span class="memo-saved" id="memo-saved-label">'+(dirty?'입력 중… (5분마다 자동 저장)':'')+'</span>'+
+        '<div class="memo-foot"><span class="memo-saved"><span id="memo-saved-label">'+(dirty?'입력 중…':'')+'</span> <b id="memo-writers" style="color:var(--accent);"></b></span>'+
           '<span style="display:flex;gap:6px;">'+
             '<button type="button" class="btn memo-move" data-action="memo-move" data-id="'+esc(page.id)+'" data-dir="-1" title="왼쪽으로 옮기기" aria-label="왼쪽으로 옮기기">◀</button>'+
             '<button type="button" class="btn memo-move" data-action="memo-move" data-id="'+esc(page.id)+'" data-dir="1" title="오른쪽으로 옮기기" aria-label="오른쪽으로 옮기기">▶</button>'+
@@ -1799,7 +1851,7 @@
     }
     return '<section class="card">'+
       '<h2 style="font-weight:800;font-size:17px;margin:0 0 10px;">메모장'+helpBtn('memo')+'<button type="button" class="btn" data-action="open-unicode" title="유니코드 텍스트 변환기" style="margin-left:7px;padding:2px 9px;font-size:12px;vertical-align:middle;">🔤 글자 변환</button></h2>'+
-      helpText('memo', '일정, CK, 매크로 등 페이지별로 나눠 적어두는 메모장입니다. 같이 쓰는 사람 모두에게 보입니다. 탭은 끌어서(또는 ◀ ▶ 버튼으로) 순서를 바꿀 수 있어요.')+
+      helpText('memo', '일정, CK, 매크로 등 페이지별로 나눠 적어두는 메모장입니다. 같이 쓰는 사람 모두에게 보입니다. 여러 명이 동시에 써도 돼요: 치는 글은 잠깐 멈추면 바로 저장되고, 다른 사람이 쓴 글은 2초 안에 내 화면에 합쳐져요 (지금 쓰는 사람은 아래에 ✏️ 로 표시). 탭은 끌어서(또는 ◀ ▶ 버튼으로) 순서를 바꿀 수 있어요.')+
       '<div class="memo-tabs">'+tabs+'</div>'+body+
     '</section>';
   }
@@ -2055,7 +2107,16 @@
     var panel = document.querySelector('.memo-panel .mp-scroll');
     if(panel && k.panelTop !== null) panel.scrollTop = k.panelTop;
   }
+  var renderWaitT = null;
   function render(){
+    // 메모장에서 한글을 조합하는 중이면 화면을 다시 그리지 않고 조합이 끝난 뒤로 미룬다 (조합 중인 마지막 글자가 사라지지 않게)
+    var cta = document.activeElement;
+    if(MEMO_COMPOSING && cta && cta.classList && cta.classList.contains('memo-box')){
+      clearTimeout(renderWaitT);
+      renderWaitT = setTimeout(function(){ stashMemoDraft(); render(); }, 400);
+      return;
+    }
+    clearTimeout(renderWaitT);
     var memoKept = memoKeep();
     document.getElementById('app').innerHTML =
       '<div class="top">'+
@@ -2316,34 +2377,56 @@
     if(label && idEl && idEl.value===id) label.textContent = text;
   }
   // silent=true 는 자동 저장 (토스트 없이 조용히 저장)
+  // 저장: 고치기 시작한 원래 글(base)을 같이 보내서, 그 사이 다른 사람이 고친 내용을 지우지 않고 합친다.
+  // 같은 페이지 저장은 한 번에 하나씩 (응답이 오기 전에 또 보내면 base 가 어긋난다).
+  var memoSaving = {};
   async function saveMemo(id, text, silent){
-    clearTimeout(memoTimers[id]); delete memoTimers[id];
+    clearTimeout(memoTimers[id]); delete memoTimers[id]; delete memoFirst[id];
+    if(memoSaving[id] || (MEMO_PEND && MEMO_PEND.id === id)){ scheduleMemoAutosave(id, 500); return; }
+    var page = (STATE.memos||[]).find(function(x){ return x.id === id; });
+    var base = MEMO_BASE[id] !== undefined ? MEMO_BASE[id] : (page ? page.text : undefined);
+    memoSaving[id] = true;
     memoLabelFor(id, '저장 중…');
     try {
-      var r = await api('POST', '/api/memos/'+encodeURIComponent(id), {text:text});
-      STATE.memos = r.memos || STATE.memos;
-      // 저장하는 사이에 더 입력했다면 그 내용은 초안으로 남겨둠
-      if(memoDrafts[id]===text) delete memoDrafts[id];
-      else if(memoDrafts[id]!==undefined) scheduleMemoAutosave(id); // 저장하는 사이에 친 글자도 다음 자동 저장에 들어가게
-      memoLabelFor(id, memoDrafts[id]!==undefined ? '저장 안 됨' : (silent?'자동 저장됨 ':'저장됨 ')+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
+      var r = await api('POST', '/api/memos/'+encodeURIComponent(id), {text:text, base:base});
+      memoSaving[id] = false;
+      memoApply(id, r.text !== undefined ? r.text : text, r.rev, text); // 저장하는 사이에 친 글자는 초안으로 남아 다음 저장에 들어간다
+      memoLabelFor(id, memoDrafts[id]!==undefined ? '입력 중…' : '저장됨 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
       if(!silent) toast('메모를 저장했습니다');
     } catch(e){
+      memoSaving[id] = false;
       memoLabelFor(id, '저장 실패 — 다시 시도 중');
-      toast('저장 실패: '+e.message);
+      if(!silent) toast('저장 실패: '+e.message);
       scheduleMemoAutosave(id, 5000);
     }
   }
-  // 자동 저장은 5분마다: 처음 고친 때부터 5분 뒤에 저장한다 (계속 입력해도 미뤄지지 않음).
+  // 자동 저장: 치다가 0.7초 쉬면 저장 (계속 쳐도 2.5초마다는 저장) → 같이 쓰는 사람 화면에 2초 안에 보인다.
   // 탭을 옮기거나 페이지를 닫을 때, 저장 버튼을 누를 때는 바로 저장한다. delay 를 주면 그 시간 뒤로 다시 맞춘다(실패 후 재시도).
-  var MEMO_AUTOSAVE_MS = 5 * 60 * 1000;
+  var MEMO_IDLE_MS = 700, MEMO_MAX_MS = 2500, memoFirst = {};
   function scheduleMemoAutosave(id, delay){
-    if(memoTimers[id] && !delay) return;
+    var now = Date.now();
+    if(!memoFirst[id]) memoFirst[id] = now;
     clearTimeout(memoTimers[id]);
     memoTimers[id] = setTimeout(function(){
-      delete memoTimers[id];
+      delete memoTimers[id]; delete memoFirst[id];
       if(memoDrafts[id]!==undefined) saveMemo(id, memoDrafts[id], true);
-    }, delay||MEMO_AUTOSAVE_MS);
+    }, delay || Math.max(0, Math.min(MEMO_IDLE_MS, memoFirst[id] + MEMO_MAX_MS - now)));
   }
+  // 같이 쓰기: 메모장이 보이면 2초마다 서버 글이 바뀌었는지 묻고, 바뀌었으면 내 글칸에 합쳐 넣는다.
+  async function pollMemo(){
+    if(document.hidden) return;
+    var idEl = document.querySelector('#memo-form input[name=id]');
+    if(!idEl) return;
+    var id = idEl.value, rev0 = MEMO_REV[id];
+    if(memoSaving[id] || MEMO_PEND) return;
+    var r;
+    try { r = await api('GET', '/api/memo/'+encodeURIComponent(id)+'?rev='+(rev0||0)+(memoTimers[id] ? '&typing=1' : '')); } catch(e){ return; }
+    var w = document.getElementById('memo-writers'), idNow = document.querySelector('#memo-form input[name=id]');
+    if(w && idNow && idNow.value === id) w.textContent = r.writers && r.writers.length ? '✏️ '+r.writers.join(' · ')+' 님이 쓰는 중' : '';
+    if(r.same || memoSaving[id] || MEMO_PEND || MEMO_REV[id] !== rev0 || r.rev === (rev0||0)) return; // 그 사이 내가 저장했으면 이번 건 버린다
+    memoApply(id, r.text, r.rev, MEMO_BASE[id] !== undefined ? MEMO_BASE[id] : r.text);
+  }
+  setInterval(pollMemo, 2000);
   // 탭을 옮기기 전에 저장 안 된 내용이 있으면 바로 저장
   function flushMemoDrafts(){
     Object.keys(memoDrafts).forEach(function(id){
@@ -2355,7 +2438,8 @@
     var idEl = document.querySelector('#memo-form input[name=id]');
     if(ta && idEl){
       var p = (STATE.memos||[]).find(function(x){return x.id===idEl.value;});
-      if(p && ta.value!==p.text) memoDrafts[p.id]=ta.value; else delete memoDrafts[idEl.value];
+      var base = MEMO_BASE[idEl.value] !== undefined ? MEMO_BASE[idEl.value] : (p ? p.text : '');
+      if(p && ta.value!==base) memoDrafts[p.id]=ta.value; else delete memoDrafts[idEl.value];
     }
   }
   function selectMemo(id){
@@ -2624,10 +2708,24 @@
       stashMemoDraft();
       var label = document.getElementById('memo-saved-label');
       var idEl = document.querySelector('#memo-form input[name=id]');
-      if(label && idEl) label.textContent = memoDrafts[idEl.value]!==undefined ? '입력 중… (5분마다 자동 저장)' : '';
+      if(label && idEl) label.textContent = memoDrafts[idEl.value]!==undefined ? '입력 중…' : '';
       if(idEl && memoDrafts[idEl.value]!==undefined) scheduleMemoAutosave(idEl.value);
     }
   });
+  // 한글 조합 중인지 기억: 조합 중에는 글칸을 다시 그리지 않고, 서버 글을 합쳐 넣는 것도 조합이 끝난 뒤로 미룬다
+  // (예전엔 조합 중에 화면이 다시 그려지거나 저장 응답이 글칸을 덮으면 마지막 글자가 사라졌다)
+  function memoCompEnd(){
+    MEMO_COMPOSING = false;
+    setTimeout(function(){
+      if(MEMO_COMPOSING || !MEMO_PEND) return;
+      var p = MEMO_PEND; MEMO_PEND = null;
+      stashMemoDraft();
+      memoApply(p.id, p.text, p.rev, p.from);
+    }, 0);
+  }
+  document.addEventListener('compositionstart', function(ev){ if(ev.target.classList && ev.target.classList.contains('memo-box')) MEMO_COMPOSING = true; });
+  document.addEventListener('compositionend', function(ev){ if(ev.target.classList && ev.target.classList.contains('memo-box')) memoCompEnd(); });
+  document.addEventListener('focusout', function(ev){ if(ev.target.classList && ev.target.classList.contains('memo-box') && MEMO_COMPOSING) memoCompEnd(); });
 
   document.addEventListener('change', function(ev){
     if(ev.target && ev.target.id==='file-input'){
@@ -2756,7 +2854,7 @@
     Object.keys(memoDrafts).forEach(function(id){
       try {
         fetch('/api/memos/'+encodeURIComponent(id), {method:'POST', keepalive:true,
-          headers:{'Content-Type':'application/json'}, body:JSON.stringify({text:memoDrafts[id]})});
+          headers:{'Content-Type':'application/json'}, body:JSON.stringify({text:memoDrafts[id], base:MEMO_BASE[id]})});
       } catch(e){}
     });
   });

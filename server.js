@@ -98,9 +98,44 @@ app.get('/api/state', async (req, res) => {
 const MAX_MEMO_PAGES = 12;
 const MAX_MEMO_CHARS = 100000;
 function newMemoId() { return 'm' + Date.now() + '-' + Math.random().toString(36).slice(2, 7); }
+// 📝 메모장 같이 쓰기
+// - 메모는 서버 메모리에도 들고 있는다 (2초마다 '바뀌었나?' 묻는 데 Redis 를 쓰지 않게). 백업 되돌리기 때 비운다.
+// - 메모를 바꾸는 요청은 한 줄로 세워 차례로 처리한다 (동시에 저장하면 서로 덮어써서 방금 쓴 글이 사라지던 문제).
+// - 저장할 때 '내가 고치기 시작한 원래 글(base)'을 같이 보내면, 그 사이 다른 사람이 고친 내용과 합친다 (mergeText).
+let memoCache = null;
+let memoQueue = Promise.resolve();
+function memoLock(fn) { const p = memoQueue.then(fn, fn); memoQueue = p.catch(() => {}); return p; }
+async function saveMemos(memos) { memoCache = memos; await setState('memos', memos); }
+// 바뀐 곳 한 군데: a 의 [start, end) 를 ins 로 바꾸면 b
+function diffRegion(a, b) {
+  let p = 0; const n = Math.min(a.length, b.length);
+  while (p < n && a.charCodeAt(p) === b.charCodeAt(p)) p++;
+  let q = 0;
+  while (q < n - p && a.charCodeAt(a.length - 1 - q) === b.charCodeAt(b.length - 1 - q)) q++;
+  return { start: p, end: a.length - q, ins: b.slice(p, b.length - q) };
+}
+// base 에서 mine(내 글)과 theirs(그 사이 서버에 저장된 글)로 갈라진 것을 합친다. 고친 곳이 겹치면 둘 다 남긴다 (지워지는 것보단 낫게).
+function mergeText(base, mine, theirs) {
+  if (mine === theirs || theirs === base) return mine;
+  if (mine === base) return theirs;
+  const m = diffRegion(base, mine), t = diffRegion(base, theirs);
+  if (m.end <= t.start && !(m.start === t.start && m.end === t.end)) return base.slice(0, m.start) + m.ins + base.slice(m.end, t.start) + t.ins + base.slice(t.end);
+  if (t.end <= m.start) return base.slice(0, t.start) + t.ins + base.slice(t.end, m.start) + m.ins + base.slice(m.end);
+  const u0 = Math.min(m.start, t.start), u1 = Math.max(m.end, t.end);
+  const mu = mine.slice(u0, mine.length - (base.length - u1)), tu = theirs.slice(u0, theirs.length - (base.length - u1));
+  return base.slice(0, u0) + (mu === tu ? tu : tu + mu) + base.slice(u1);
+}
+// 지금 그 페이지에 글을 쓰는 사람 (페이지 id → { 이름: 마지막으로 친 때 })
+const memoTyping = {};
+function markTyping(id, name) { if (!name) return; (memoTyping[id] = memoTyping[id] || {})[name] = Date.now(); }
+function typingOthers(id, me) {
+  const m = memoTyping[id] || {}, now = Date.now();
+  return Object.keys(m).filter((n) => n !== me && now - m[n] < 6000);
+}
 async function loadMemos() {
+  if (memoCache) return memoCache;
   let memos = await getState('memos', null);
-  if (Array.isArray(memos) && memos.length) return memos;
+  if (Array.isArray(memos) && memos.length) return (memoCache = memos);
   const legacy = await getState('memo', '');
   memos = [
     { id: newMemoId(), title: '일정', text: '' },
@@ -108,7 +143,7 @@ async function loadMemos() {
     { id: newMemoId(), title: '매크로', text: typeof legacy === 'string' ? legacy : '' },
     { id: newMemoId(), title: '기타', text: '' },
   ];
-  await setState('memos', memos);
+  await saveMemos(memos);
   return memos;
 }
 // ---- 제재 기준 ----
@@ -120,7 +155,7 @@ async function loadSanctionRules() {
   const page = memos.find((m) => /제재\s*기준/.test(m.title));
   const rules = { text: page ? page.text : '', updatedAt: Date.now() };
   await setState('sanctionRules', rules);
-  if (page && memos.length > 1) await setState('memos', memos.filter((m) => m !== page));
+  if (page && memos.length > 1) await memoLock(() => saveMemos(memos.filter((m) => m !== page)));
   return rules;
 }
 
@@ -300,56 +335,76 @@ app.post('/api/league-score', async (req, res) => {
 
 function cleanTitle(t) { return String(t == null ? '' : t).trim().slice(0, 20); }
 
-app.post('/api/memos', async (req, res) => {
+app.post('/api/memos', (req, res) => memoLock(async () => {
   const title = cleanTitle((req.body || {}).title);
   if (!title) return res.status(400).json({ error: '페이지 이름을 입력해주세요' });
   const memos = await loadMemos();
   if (memos.length >= MAX_MEMO_PAGES) return res.status(400).json({ error: '페이지는 최대 ' + MAX_MEMO_PAGES + '개까지 만들 수 있어요' });
-  const page = { id: newMemoId(), title, text: '' };
+  const page = { id: newMemoId(), title, text: '', rev: 0 };
   memos.push(page);
-  await setState('memos', memos);
+  await saveMemos(memos);
   res.json({ ok: true, memos, id: page.id });
-});
+}));
 
 // 페이지(탭) 순서 바꾸기. ids 에 없는 페이지(그 사이 다른 사람이 추가한 것 등)는 뒤에 그대로 둔다.
-app.post('/api/memo-order', async (req, res) => {
+app.post('/api/memo-order', (req, res) => memoLock(async () => {
   const ids = Array.isArray((req.body || {}).ids) ? req.body.ids.map(String) : null;
   if (!ids) return res.status(400).json({ error: '순서 정보가 필요합니다' });
   const memos = await loadMemos();
   const rank = (m) => { const i = ids.indexOf(m.id); return i < 0 ? ids.length : i; };
   const next = memos.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i).map((x) => x.m);
-  await setState('memos', next);
+  await saveMemos(next);
   res.json({ ok: true, memos: next });
+}));
+
+// 같이 쓰기: 메모장을 보고 있는 화면이 2초마다 묻는다. rev(고친 횟수)가 같으면 글은 안 보낸다.
+// typing=1 이면 이 사람이 지금 치고 있다고 표시. writers = 지금 같이 쓰고 있는 다른 사람 이름.
+app.get('/api/memo/:id', async (req, res) => {
+  const memos = await loadMemos();
+  const page = memos.find((m) => m.id === req.params.id);
+  if (!page) return res.status(404).json({ error: '해당 페이지를 찾을 수 없습니다' });
+  const me = auth.who(req);
+  if (req.query.typing === '1') markTyping(page.id, me);
+  const rev = page.rev || 0, writers = typingOthers(page.id, me);
+  if (String(rev) === String(req.query.rev)) return res.json({ same: true, rev, writers });
+  res.json({ rev, text: page.text, writers });
 });
 
 // 한 페이지의 내용 또는 이름만 수정 (다른 사람이 쓰는 다른 페이지는 건드리지 않음)
-app.post('/api/memos/:id', async (req, res) => {
+// text 와 함께 base(고치기 시작한 원래 글)를 보내면 그 사이 다른 사람이 고친 내용과 합쳐서 저장하고,
+// 합친 결과가 보낸 글과 다르면 text 로 돌려준다 (같으면 rev 만).
+app.post('/api/memos/:id', (req, res) => memoLock(async () => {
   const { id } = req.params;
-  const { text, title } = req.body || {};
+  const { text, title, base } = req.body || {};
   const memos = await loadMemos();
   const page = memos.find((m) => m.id === id);
   if (!page) return res.status(404).json({ error: '해당 페이지를 찾을 수 없습니다' });
+  let merged = null;
   if (typeof text === 'string') {
-    if (text.length > MAX_MEMO_CHARS) return res.status(413).json({ error: '메모가 너무 깁니다' });
-    page.text = text;
+    const next = typeof base === 'string' && base !== page.text ? mergeText(base, text, page.text) : text;
+    if (next.length > MAX_MEMO_CHARS) return res.status(413).json({ error: '메모가 너무 깁니다' });
+    if (next !== page.text) { page.text = next; page.rev = (page.rev || 0) + 1; }
+    if (next !== text) merged = next;
+    markTyping(page.id, auth.who(req));
   }
   if (title !== undefined) {
     const t = cleanTitle(title);
     if (!t) return res.status(400).json({ error: '페이지 이름을 입력해주세요' });
     page.title = t;
   }
-  await setState('memos', memos);
+  await saveMemos(memos);
+  if (typeof text === 'string' && title === undefined) return res.json(merged === null ? { ok: true, rev: page.rev || 0 } : { ok: true, rev: page.rev || 0, text: merged });
   res.json({ ok: true, memos });
-});
+}));
 
-app.delete('/api/memos/:id', async (req, res) => {
+app.delete('/api/memos/:id', (req, res) => memoLock(async () => {
   const { id } = req.params;
   const memos = await loadMemos();
   if (memos.length <= 1) return res.status(400).json({ error: '마지막 페이지는 삭제할 수 없어요' });
   const next = memos.filter((m) => m.id !== id);
-  await setState('memos', next);
+  await saveMemos(next);
   res.json({ ok: true, memos: next });
-});
+}));
 
 // 날짜가 아직 정해지지 않은 일정(TBD) 목록
 app.post('/api/unscheduled', async (req, res) => {
@@ -564,7 +619,7 @@ app.listen(PORT, () => {
   console.log('==========================================');
   roulette.resume().catch((e) => console.error('[roulette] 복구 실패:', e.message));
   watch.resume().catch((e) => console.error('[watch] 복구 실패:', e.message));
-  backup.start({ onRestore: () => watch.reloadWatchlist() });
+  backup.start({ onRestore: () => { memoCache = null; watch.reloadWatchlist(); } });
   // 트래키파이 약관(무단 수집·복제 금지)에 맞춰, 예전에 받아 저장해 둔 트래키파이 데이터를 지운다.
   // 롤 월즈가 끝나서 월즈 일정·결과(worlds)도 지운다.
   for (const k of ['sanctions', 'channelCounts', 'userSummaries', 'broadcasts', 'worlds']) deleteState(k).catch(() => {});
