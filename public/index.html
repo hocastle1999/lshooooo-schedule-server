@@ -577,29 +577,6 @@
   .sll-m .tm.tbd{color:var(--text-dim);font-weight:600;}
   .sll-m .sc{font-size:14px;font-weight:900;white-space:nowrap;}
   .sll-m .vs{font-size:10.5px;font-weight:900;font-style:italic;color:var(--text-dim);}
-  .sll-tierbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--text-dim);margin:0 0 8px;}
-  .sll-tierbar .btn{margin-left:auto;padding:4px 10px;font-size:12px;}
-  .sll-teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:8px;}
-  .sll-t{border:1px solid var(--border);background:var(--surface-2);border-radius:10px;padding:8px 10px;min-width:0;}
-  .sll-t.mine{border-color:var(--accent);background:var(--accent-soft);}
-  .sll-t h4{margin:0 0 5px;font-size:13.5px;font-weight:800;display:flex;align-items:baseline;gap:6px;}
-  .sll-t h4 .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .sll-t h4 .up{margin-left:auto;flex:none;font-size:10.5px;font-weight:700;color:var(--text-dim);}
-  .sll-t .st{flex:none;font-size:10px;font-weight:800;border-radius:4px;padding:0 4px;background:var(--surface);border:1px solid var(--border);color:var(--text-dim);}
-  .sll-t .st.ok{background:var(--accent-soft);color:var(--accent-ink);border-color:var(--accent);}
-  .sll-p{display:grid;grid-template-columns:30px minmax(0,1fr);gap:6px;font-size:12.5px;padding:2px 0;align-items:baseline;}
-  .sll-p .pos{font-size:10.5px;font-weight:800;color:var(--text-dim);}
-  .sll-p .who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .sll-p .who b{font-weight:700;}
-  .sll-p .who .gn{font-size:10.5px;color:var(--text-dim);margin-left:4px;}
-  .sll-p.me .who b{color:var(--accent-ink);font-weight:900;}
-  .sll-p .lol{grid-column:2;display:flex;flex-direction:column;gap:1px;margin-top:-1px;}
-  .sll-p .lol > span{font-size:11px;color:var(--text-dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .sll-p .lol a{color:var(--sky);text-decoration:none;font-weight:700;}
-  .sll-p .lol a:hover{text-decoration:underline;}
-  .sll-p .lol .tier{font-weight:800;color:var(--text);margin-left:5px;}
-  .sll-p .pro{font-size:10px;font-weight:800;border-radius:4px;padding:0 4px;margin-left:5px;background:var(--accent-soft);color:var(--accent-ink);}
-  .sll-p .lead{font-size:9.5px;font-weight:800;border-radius:4px;padding:0 3px;margin-left:3px;background:var(--warm-soft);color:var(--text);}
   /* 일차 탭 버튼 (숲뿌리그) */
   .br-stages{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;}
   .br-stage{font:inherit;font-size:12.5px;font-weight:700;border:1px solid var(--border);background:var(--surface-2);color:var(--text-dim);border-radius:8px;padding:4px 10px;cursor:pointer;}
@@ -1401,7 +1378,7 @@
   }
 
   // ---- 🎮 SLL (SOOP 롤 리그) — 서버 /api/sll 이 SOOP e스포츠(GGGL) 대회 페이지 정보를 3분마다 새로 받아 준다 ----
-  var SLL = null, SLL_ERR = '', SLL_TAB = 'bracket'; // 'bracket' = 대진표 · 'team' = 참가팀 (일정 · 대진 탭은 대진표에 다 있어서 뺌)
+  var SLL = null, SLL_ERR = '';
   var SLL_OPEN = true;
   try { SLL_OPEN = localStorage.getItem('sll-open') !== '0'; } catch(e) {}
   // "2026-12-15T18:00:00" → "12/15(화) 18:00"
@@ -1473,17 +1450,9 @@
         '<div class="gb-scroll">'+(up.length ? gbSection(up, st.title+' : '+g.title+' : ') : '')+(lo.length ? gbSection(lo, st.title+' : '+g.title+' : ') : '')+'</div>'+
         (champ ? '<div class="gb-champ">🏆 우승<b>'+esc(champ.title)+'</b></div>' : '')+
       '</div>'+
-      '<p class="updated" style="margin:6px 0 0;font-size:11.5px;color:var(--text-dim);">출처 <a href="'+esc(SLL.url)+'/table" target="_blank" rel="noopener" style="color:inherit;">SOOP e스포츠 대회 페이지 대진/일정</a> · 경기가 끝나면 점수와 다음 칸 팀이 저절로 들어와요</p>';
-  }
-  // 참가팀 카드: 팀 이름 · 확정/접수 · 추천 · 선수(포지션 · 닉네임 · 팀장 · 프로/스트리머 · 롤 아이디 · 티어)
-  function sllTeamCardHTML(t){
-    return '<div class="sll-t'+(t.mine?' mine':'')+'"><h4><span class="nm" title="'+esc(t.title)+'">'+esc(t.title)+'</span>'+
-      '<span class="st'+(t.confirmed?' ok':'')+'">'+(t.confirmed?'확정':'접수')+'</span><span class="up" title="대회 페이지 추천 수">👍 '+t.ups+'</span></h4>'+
-      t.members.map(function(p){
-        return '<div class="sll-p'+(p.id===LEAGUE_ME_ID?' me':'')+'"><span class="pos">'+esc(p.role||'-')+'</span>'+
-          '<span class="who" title="'+esc(p.nick+' ('+p.id+')')+' · 눌러서 방송국"><a href="'+sllStation(p.id)+'" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;"><b>'+esc(p.nick)+'</b></a>'+(p.leader?'<span class="lead">팀장</span>':'')+sllProHTML(p)+'</span>'+
-          ((p.lol||[]).length ? '<span class="lol">'+p.lol.map(sllLolHTML).join('')+'</span>' : '')+'</div>';
-      }).join('')+'</div>';
+      '<p class="updated" style="margin:6px 0 0;font-size:11.5px;color:var(--text-dim);">출처 <a href="'+esc(SLL.url)+'/table" target="_blank" rel="noopener" style="color:inherit;">SOOP e스포츠 대회 페이지 대진/일정</a> · 경기가 끝나면 점수와 다음 칸 팀이 저절로 들어와요'+
+        ' · 팀 칸을 누르면 대진 상세 (선수 · 롤 아이디 출처 참가 신청서, 프로/스트리머 이름 · 솔랭 티어 출처 <a href="https://www.deeplol.gg" target="_blank" rel="noopener" style="color:inherit;">딥롤</a>, 티어는 하루 한 번 자동'+(SLL.lolBusy ? ' · <b>딥롤에서 받는 중…</b>' : '')+')'+
+        ' <button type="button" class="btn" data-action="sll-tier-refresh"'+(SLL.lolBusy?' disabled':'')+' style="padding:2px 8px;font-size:11px;" title="참가 선수 모두의 솔랭 티어를 딥롤에서 지금 다시 받기 (10분에 한 번)">⟳ 티어 새로 고침</button></p>';
   }
   // 대진 상세 창 (대회 페이지처럼): 팀 칸 · 팀 이름을 누르면 그 경기의 두 팀을 VS 로, 선수 이름 · 사진을 누르면 SOOP 방송국
   function sllStation(id){ return 'https://www.sooplive.com/station/'+encodeURIComponent(id); }
@@ -1677,7 +1646,7 @@
       '<button type="button" data-action="sll-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(SLL_OPEN?'▾':'▸')+' 🎮 '+esc(title)+'</button>'+helpBtn('sll')+
       (SLL ? '<a class="btn" href="'+esc(SLL.url)+'" target="_blank" rel="noopener" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;" title="SOOP e스포츠 대회 페이지 새 창으로">🔗 대회 페이지</a>' : '')+
       (SLL_OPEN?'':'<button type="button" class="btn" data-action="sll-toggle" style="'+(SLL?'':'margin-left:auto;')+'padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
-      helpText('sll', 'SOOP e스포츠(GGGL)의 SLL(롤) 대회 페이지에서 일정 · 대진 · 점수 · 참가팀을 3분마다 자동으로 받아 오는 칸이에요. 참가팀 탭에서 선수의 롤 아이디를 누르면 딥롤 전적 페이지가 열리고, 옆에 딥롤에서 찾은 솔랭 티어와 딥롤에 등록된 프로 · 스트리머 이름이 나와요(처음엔 \'딥롤 확인 중…\', 몇 분 안에 채워져요). 이상호 팀은 초록색으로 표시하고, 다음 경기를 맨 위에 보여 줘요. 대진표 탭은 대회 페이지 대진/일정과 같은 모양으로 단계(8강 / 4강/결승) · 조를 골라 볼 수 있어요. 대진은 추첨이 끝나면 팀 이름이, 경기가 끝나면 점수가 저절로 들어와요. 제목을 누르면 접고 펼 수 있어요.');
+      helpText('sll', 'SOOP e스포츠(GGGL)의 SLL(롤) 대회 페이지에서 대진 · 점수 · 참가 선수를 3분마다 자동으로 받아 오는 칸이에요. 대회 페이지 대진/일정과 같은 모양으로 단계(8강 / 4강/결승) · 조를 골라 볼 수 있고, 팀 칸을 누르면 두 팀 선수가 나오는 대진 상세 창이 떠요. 대진 상세 창에서 선수 이름 · 사진을 누르면 SOOP 방송국, 롤 아이디를 누르면 딥롤 전적이 열리고, 옆에 딥롤에서 찾은 솔랭 티어와 프로 · 스트리머 이름이 나와요(티어는 하루 한 번 자동, 아래 ⟳ 티어 새로 고침으로 바로). 대진 상세 창을 띄운 채로 메모장도 쓸 수 있어요. 이상호 팀은 초록색으로 표시하고, 다음 경기를 맨 위에 보여 줘요. 대진은 추첨이 끝나면 팀 이름이, 경기가 끝나면 점수가 저절로 들어와요. 제목을 누르면 접고 펼 수 있어요.');
     if(!SLL_OPEN) return '<section class="card" id="sll-card">'+head+'</section>';
     if(!SLL) return '<section class="card" id="sll-card">'+head+'<div class="empty">'+(SLL_ERR ? '대회 정보를 받지 못했어요 ('+esc(SLL_ERR)+')' : '대회 정보를 받는 중…')+'</div></section>';
     var today = todayKey(), all = sllMatches();
@@ -1694,19 +1663,9 @@
         (next ? '<span>· 다음 경기 '+sllWhen(next.m.date)+' '+esc([next.stage, next.group, next.round].filter(Boolean).join(' '))+'</span>'
               : '<span style="color:var(--text-dim);">· '+(drawn ? '남은 경기 없음' : '대진 추첨 전')+'</span>')+'</div>';
     }
-    var tabs = '<div class="br-stages">'+
-      '<button type="button" class="br-stage'+(SLL_TAB==='bracket'?' on':'')+'" data-action="sll-tab" data-tab="bracket">대진표</button>'+
-      '<button type="button" class="br-stage'+(SLL_TAB==='team'?' on':'')+'" data-action="sll-tab" data-tab="team">참가팀 '+SLL.teams.length+'</button></div>';
-    var body;
-    if(SLL_TAB==='team'){
-      var tierBar = '<div class="sll-tierbar"><span>팀 · 선수 · 롤 아이디 출처 SOOP e스포츠 참가 신청서 · 프로/스트리머 이름 · 솔랭 티어 출처 <a href="https://www.deeplol.gg" target="_blank" rel="noopener" style="color:inherit;">딥롤(deeplol.gg)</a> · 티어는 하루 한 번 자동으로 새로 받아요'+(SLL.lolBusy ? ' · <b>딥롤에서 받는 중…</b>' : '')+'</span>'+
-        '<button type="button" class="btn" data-action="sll-tier-refresh"'+(SLL.lolBusy?' disabled':'')+' title="참가 선수 모두의 솔랭 티어를 딥롤에서 지금 다시 받기 (10분에 한 번)">⟳ 티어 새로 고침</button></div>';
-      body = !SLL.teams.length ? '<div class="empty">아직 참가팀이 없어요.</div>' :
-        tierBar+'<div class="sll-teams">'+SLL.teams.slice().sort(function(a,b){ return (b.mine?1:0)-(a.mine?1:0); }).map(sllTeamCardHTML).join('')+'</div>';
-    } else {
-      body = sllBracketHTML();
-    }
-    return '<section class="card" id="sll-card">'+head+sub+mineBox+tabs+body+'</section>';
+    // 탭 없이 대진표만 (일정 · 대진, 참가팀 탭은 대진표 · 대진 상세 창에 다 있어서 뺌. 딥롤 티어는 그대로 받아 대진 상세 창에 보여 줌)
+    var body = sllBracketHTML();
+    return '<section class="card" id="sll-card">'+head+sub+mineBox+body+'</section>';
   }
   var LEAGUE_ME_ID = 'lshooooo';
   // 딥롤에서 받는 중이면 끝날 때까지 10초마다 (평소엔 3분마다)
@@ -2650,7 +2609,6 @@
     }
     if(action==='sll-vs'){ openSllVs(el.getAttribute('data-a'), el.getAttribute('data-b'), el.getAttribute('data-sub')); return; }
     if(action==='sll-br'){ SLL_BR.stage = +el.getAttribute('data-stage') || 0; SLL_BR.group = +el.getAttribute('data-group') || 0; var sb = document.getElementById('sll-card'); if(sb) sb.outerHTML = sllHTML(); return; }
-    if(action==='sll-tab'){ SLL_TAB=el.getAttribute('data-tab')||'bracket'; stashMemoDraft(); render(); return; }
     if(action==='league-review-toggle'){ LG_RV_OPEN=!LG_RV_OPEN; try{ localStorage.setItem('lg-rv-open', LG_RV_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='league-refresh'){
       el.disabled = true; el.textContent = '받는 중…';
