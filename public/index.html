@@ -1398,7 +1398,7 @@
   }
 
   // ---- 🎮 SLL (SOOP 롤 리그) — 서버 /api/sll 이 SOOP e스포츠(GGGL) 대회 페이지 정보를 3분마다 새로 받아 준다 ----
-  var SLL = null, SLL_ERR = '', SLL_TAB = ''; // '' = 일정 · 'team' = 참가팀
+  var SLL = null, SLL_ERR = '', SLL_TAB = 'bracket'; // 'bracket' = 대진표 · 'team' = 참가팀 (일정 · 대진 탭은 대진표에 다 있어서 뺌)
   var SLL_OPEN = true;
   try { SLL_OPEN = localStorage.getItem('sll-open') !== '0'; } catch(e) {}
   // "2026-12-15T18:00:00" → "12/15(화) 18:00"
@@ -1504,21 +1504,6 @@
       '<div class="gv-top">'+top(A)+'<div class="gv-vs">VS</div>'+top(B)+'</div>'+
       '<div class="gv-cols">'+list(A)+list(B)+'</div></div>', '');
     document.querySelector('#modal-slot .modal').classList.add('gv-modal');
-  }
-  function sllMatchHTML(x){
-    var m = x.m, A = m.teams[0], B = m.teams[1];
-    var mine = (A && A.mine) || (B && B.mine);
-    var hasSc = m.finish || (A && B && (A.score || B.score));
-    var tm = function(t, right){
-      if(!t || !t.title) return '<span class="tm tbd'+(right?'':' r')+'">미정</span>';
-      return '<span class="tm'+(right?'':' r')+(t.mine?' mine':'')+(t.lose?' lose':'')+'"'+gbVsAttr(m, x.sub)+' title="'+esc(t.title)+' · 눌러서 대진 상세">'+
-        (right && t.win ? '<span class="lg-wl w">승</span>' : '')+esc(t.title)+(!right && t.win ? '<span class="lg-wl w">승</span>' : '')+'</span>';
-    };
-    return '<div class="sll-m'+(mine?' mine':'')+(m.finish?' done':'')+'">'+
-      '<div class="meta"><span class="t">'+esc(m.date.slice(11,16))+'</span><span>'+esc([x.stage, x.group, x.round].filter(Boolean).join(' · '))+'</span>'+
-        (m.etc ? '<span class="etc">'+esc(m.etc)+'</span>' : '')+(m.bo ? '<span>Bo'+m.bo+'</span>' : '')+(m.finish ? '<span>끝남</span>' : '')+'</div>'+
-      '<div class="vsrow">'+tm(A, false)+(hasSc ? '<span class="sc">'+(A&&A.score!=null?A.score:0)+' : '+(B&&B.score!=null?B.score:0)+'</span>' : '<span class="vs">VS</span>')+tm(B, true)+'</div>'+
-    '</div>';
   }
   // 롤 아이디 한 개: 딥롤 링크 · 솔랭 티어 · 딥롤이 아는 프로/스트리머 이름
   var SLL_TIER = { IRON:'아이언', BRONZE:'브론즈', SILVER:'실버', GOLD:'골드', PLATINUM:'플래티넘', EMERALD:'에메랄드', DIAMOND:'다이아', MASTER:'마스터', GRANDMASTER:'그랜드마스터', CHALLENGER:'챌린저' };
@@ -1691,32 +1676,16 @@
               : '<span style="color:var(--text-dim);">· '+(drawn ? '남은 경기 없음' : '대진 추첨 전')+'</span>')+'</div>';
     }
     var tabs = '<div class="br-stages">'+
-      '<button type="button" class="br-stage'+(SLL_TAB===''?' on':'')+'" data-action="sll-tab" data-tab="">일정 · 대진</button>'+
       '<button type="button" class="br-stage'+(SLL_TAB==='bracket'?' on':'')+'" data-action="sll-tab" data-tab="bracket">대진표</button>'+
       '<button type="button" class="br-stage'+(SLL_TAB==='team'?' on':'')+'" data-action="sll-tab" data-tab="team">참가팀 '+SLL.teams.length+'</button></div>';
     var body;
-    if(SLL_TAB==='bracket'){
-      body = sllBracketHTML();
-    } else if(SLL_TAB==='team'){
+    if(SLL_TAB==='team'){
       var tierBar = '<div class="sll-tierbar"><span>팀 · 선수 · 롤 아이디 출처 SOOP e스포츠 참가 신청서 · 프로/스트리머 이름 · 솔랭 티어 출처 <a href="https://www.deeplol.gg" target="_blank" rel="noopener" style="color:inherit;">딥롤(deeplol.gg)</a> · 티어는 하루 한 번 자동으로 새로 받아요'+(SLL.lolBusy ? ' · <b>딥롤에서 받는 중…</b>' : '')+'</span>'+
         '<button type="button" class="btn" data-action="sll-tier-refresh"'+(SLL.lolBusy?' disabled':'')+' title="참가 선수 모두의 솔랭 티어를 딥롤에서 지금 다시 받기 (10분에 한 번)">⟳ 티어 새로 고침</button></div>';
       body = !SLL.teams.length ? '<div class="empty">아직 참가팀이 없어요.</div>' :
         tierBar+'<div class="sll-teams">'+SLL.teams.slice().sort(function(a,b){ return (b.mine?1:0)-(a.mine?1:0); }).map(sllTeamCardHTML).join('')+'</div>';
-    } else if(!all.length){
-      body = '<div class="empty">아직 경기 일정이 없어요.</div>';
     } else {
-      // 날짜별로 묶어서
-      var html = '', lastDay = '';
-      all.forEach(function(x){
-        var d = x.m.date.slice(0,10);
-        if(d !== lastDay){
-          if(lastDay) html += '</div>';
-          html += '<div class="sll-day'+(d===today?' today':'')+'">'+lgDay(d)+(d===today?' <span class="br-now">오늘</span>':'')+'</div><div class="sll-ms">';
-          lastDay = d;
-        }
-        html += sllMatchHTML(x);
-      });
-      body = html+'</div>';
+      body = sllBracketHTML();
     }
     return '<section class="card" id="sll-card">'+head+sub+mineBox+tabs+body+'</section>';
   }
@@ -2571,7 +2540,7 @@
     }
     if(action==='sll-vs'){ openSllVs(el.getAttribute('data-a'), el.getAttribute('data-b'), el.getAttribute('data-sub')); return; }
     if(action==='sll-br'){ SLL_BR.stage = +el.getAttribute('data-stage') || 0; SLL_BR.group = +el.getAttribute('data-group') || 0; var sb = document.getElementById('sll-card'); if(sb) sb.outerHTML = sllHTML(); return; }
-    if(action==='sll-tab'){ SLL_TAB=el.getAttribute('data-tab')||''; stashMemoDraft(); render(); return; }
+    if(action==='sll-tab'){ SLL_TAB=el.getAttribute('data-tab')||'bracket'; stashMemoDraft(); render(); return; }
     if(action==='league-review-toggle'){ LG_RV_OPEN=!LG_RV_OPEN; try{ localStorage.setItem('lg-rv-open', LG_RV_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='league-refresh'){
       el.disabled = true; el.textContent = '받는 중…';
