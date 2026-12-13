@@ -13,7 +13,7 @@
 // 확인하다가 방송이 켜지면 자동으로 들어간다. 그래서 서버가 잠들지 않게 한다 (keepawake.js).
 
 const { SoopChat } = require('./soop-chat');
-const { getState, setState } = require('./store');
+const { getState, setState, deleteState, listAppend, listAll, hashSet, hashDel, hashAll } = require('./store');
 const keepAwake = require('./keepawake');
 const push = require('./push');
 
@@ -311,7 +311,11 @@ function resyncManagers() {
 // 입장·퇴장 알림마다 참여자 전체를 훑지 않도록 Map 으로만 처리한다 (시청자가 많아도 가볍게).
 const conns = new Map(); // 아이디 → 지금 접속 수
 // 나간 시청자: 아이디 → { nick, joinedAt, leftAt, kicked } — 최근 24시간 · 최대 3만 명, 5분마다 저장
-const DEPARTED_KEY = 'viewerHistory';
+const DEPARTED_KEY = 'viewerHistory'; // 예전 형식 (통째로 한 값) — 처음 켤 때 새 형식으로 옮기고 지움
+// 새 형식: 해시 (아이디 → [닉, 들어온 때, 나간 때, 강퇴]). 5분마다 바뀐 사람만 보내고 빠진 사람만 지운다.
+// (예전엔 최대 3만 명 ~1.8MB를 5분마다 통째로 올려서 방송 중 Render 나가는 데이터가 크게 늘었다)
+const DEPARTED_HASH = 'viewerHistoryH';
+const departedSaved = new Map(); // 아이디 → 마지막으로 저장한 값 (JSON 글자) — 이것과 달라진 것만 보낸다
 const DEPARTED_MAX = 30000;
 const DEPARTED_KEEP_MS = 24 * 3600 * 1000;
 let departed = new Map();
@@ -328,8 +332,18 @@ async function departedSave() {
   if (!departedDirty) return;
   departedDirty = false;
   departedPrune();
-  try { await setState(DEPARTED_KEY, [...departed].map(([id, v]) => [id, v.nick, v.joinedAt, v.leftAt, v.kicked ? 1 : 0])); }
-  catch (e) { departedDirty = true; console.error('[watch] 나간 시청자 저장 실패:', e.message); }
+  const put = {}, now = new Map();
+  for (const [id, v] of departed) {
+    const row = [v.nick, v.joinedAt, v.leftAt, v.kicked ? 1 : 0], sig = JSON.stringify(row);
+    now.set(id, sig);
+    if (departedSaved.get(id) !== sig) put[id] = row;
+  }
+  const gone = [...departedSaved.keys()].filter((id) => !now.has(id));
+  try {
+    await hashSet(DEPARTED_HASH, put);
+    await hashDel(DEPARTED_HASH, gone);
+    departedSaved.clear(); for (const [id, sig] of now) departedSaved.set(id, sig);
+  } catch (e) { departedDirty = true; console.error('[watch] 나간 시청자 저장 실패:', e.message); }
 }
 
 function onPacket({ code, parts }) {
@@ -473,7 +487,11 @@ function wlSaveSoon() {
 // ---- 채팅 기록 (참여자 검색 → 채팅 검색) ----
 // 채팅 내용으로 누가 쳤는지 찾을 수 있게 최근 채팅을 모아 둔다. [ts, id, nick, message]
 // 최근 7일 · 최대 20000줄만, 2분마다 저장소에 저장 (서버가 다시 켜져도 남게).
-const CHAT_KEY = 'chatLog';
+// 저장은 2분 동안 새로 온 줄만 목록 끝에 덧붙이고 가장 최근 20000줄만 남긴다 (CHAT_LIST).
+// (예전엔 2만 줄 ~2MB를 2분마다 통째로 올려서 방송 중 Render 나가는 데이터가 한 시간에 ~60MB씩 늘었다)
+const CHAT_KEY = 'chatLog'; // 예전 형식 (통째로 한 값) — 처음 켤 때 새 형식으로 옮기고 지움
+const CHAT_LIST = 'chatLines';
+let chatNew = []; // 아직 저장 안 한 새 줄
 const CHAT_MAX = 20000;
 const CHAT_KEEP_MS = 7 * 24 * 3600 * 1000;
 let chatLog = [];
@@ -489,7 +507,9 @@ async function chatSave() {
   if (!chatDirty) return;
   chatDirty = false;
   chatTrim();
-  try { await setState(CHAT_KEY, chatLog); } catch (e) { chatDirty = true; console.error('[watch] 채팅 기록 저장 실패:', e.message); }
+  const lines = chatNew; chatNew = [];
+  try { await listAppend(CHAT_LIST, lines, CHAT_MAX); }
+  catch (e) { chatNew = lines.concat(chatNew); chatDirty = true; console.error('[watch] 채팅 기록 저장 실패:', e.message); }
 }
 
 // ---- 금지 단어 ----
@@ -530,7 +550,10 @@ function wlChatAdd(c) {
 function onChat(c) {
   if (c.userId && c.nickname) nickNow.set(c.userId, c.nickname);
   if (c.userId && c.message) {
-    chatLog.push([c.ts || Date.now(), normId(c.userId), c.nickname || '', String(c.message).slice(0, 300)]);
+    const line = [c.ts || Date.now(), normId(c.userId), c.nickname || '', String(c.message).slice(0, 300)];
+    chatLog.push(line);
+    chatNew.push(line);
+    if (chatNew.length > CHAT_MAX) chatNew = chatNew.slice(-CHAT_MAX);
     if (chatLog.length > CHAT_MAX + 1000) chatTrim();
     chatDirty = true;
   }
@@ -686,11 +709,26 @@ function ensureLoaded() {
       if (wc && typeof wc === 'object') wlChats = wc;
       const bw = await getState(BW_KEY, []);
       if (Array.isArray(bw)) bannedWords = bw;
-      const dh = await getState(DEPARTED_KEY, []);
-      if (Array.isArray(dh)) for (const r of dh) if (Array.isArray(r) && r[0]) departed.set(r[0], { nick: r[1] || '', joinedAt: r[2] || 0, leftAt: r[3] || 0, kicked: Boolean(r[4]) });
+      // 나간 시청자: 새 형식(해시)이 있으면 그것, 없으면 예전 형식을 읽어 새 형식으로 한 번 옮긴다
+      const dhH = await hashAll(DEPARTED_HASH);
+      let dRows = Object.entries(dhH).filter(([, r]) => Array.isArray(r)).map(([id, r]) => [id, r[0], r[1], r[2], r[3]]);
+      const dFromOld = !dRows.length;
+      if (dFromOld) { const dh = await getState(DEPARTED_KEY, []); if (Array.isArray(dh)) dRows = dh.filter((r) => Array.isArray(r) && r[0]); }
+      dRows.sort((a, b) => (a[3] || 0) - (b[3] || 0)); // 오래된 것부터 (departedPrune 이 앞에서부터 지움)
+      for (const r of dRows) if (!departed.has(r[0])) departed.set(r[0], { nick: r[1] || '', joinedAt: r[2] || 0, leftAt: r[3] || 0, kicked: Boolean(r[4]) });
+      if (!dFromOld) for (const [id, r] of Object.entries(dhH)) if (Array.isArray(r)) departedSaved.set(id, JSON.stringify(r));
       departedPrune();
-      const cl = await getState(CHAT_KEY, []);
-      if (Array.isArray(cl)) { chatLog = cl.concat(chatLog).sort((a, b) => a[0] - b[0]); chatTrim(); }
+      if (dFromOld && dRows.length) { departedDirty = true; await departedSave(); if (!departedDirty) await deleteState(DEPARTED_KEY); }
+      // 채팅 기록: 새 형식(목록)이 있으면 그것, 없으면 예전 형식을 읽어 새 형식으로 한 번 옮긴다
+      let cl = await listAll(CHAT_LIST);
+      const cFromOld = !cl.length;
+      if (cFromOld) { const old = await getState(CHAT_KEY, []); cl = Array.isArray(old) ? old : []; }
+      cl = cl.filter((r) => Array.isArray(r));
+      chatLog = cl.concat(chatLog).sort((a, b) => a[0] - b[0]); chatTrim();
+      if (cFromOld && cl.length) {
+        try { await listAppend(CHAT_LIST, cl.slice(-CHAT_MAX), CHAT_MAX); await deleteState(CHAT_KEY); }
+        catch (e) { console.error('[watch] 채팅 기록 옮기기 실패:', e.message); }
+      }
       const saved = await getState(SANCTIONS_KEY, null);
       if (saved && (typeof saved.rows === 'string' || Array.isArray(saved.items))) {
         sanctions = {

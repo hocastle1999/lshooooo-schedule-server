@@ -72,4 +72,43 @@ async function deleteState(key) {
   try { fs.unlinkSync(localFile(key)); } catch (e) { /* 이미 없으면 무시 */ }
 }
 
-module.exports = { getState, setState, deleteState, useRedis };
+// ---- 자주 바뀌는 큰 기록용: 통째로 다시 올리지 않고 바뀐 것만 보낸다 (Render 나가는 데이터 줄이기) ----
+const CHUNK = 500; // 한 번에 보내는 개수
+// 목록 끝에 덧붙이고, 가장 최근 max 개만 남긴다
+async function listAppend(key, items, max) {
+  if (!items.length) return;
+  if (useRedis) {
+    for (let i = 0; i < items.length; i += CHUNK) await redis.rpush(key, ...items.slice(i, i + CHUNK));
+    await redis.ltrim(key, -max, -1);
+    return;
+  }
+  localWrite(key, localRead(key, []).concat(items).slice(-max));
+}
+async function listAll(key) {
+  if (useRedis) { const v = await redis.lrange(key, 0, -1); return Array.isArray(v) ? v : []; }
+  const v = localRead(key, []); return Array.isArray(v) ? v : [];
+}
+// 해시: { 이름: 값 } 중 바뀐 것만 넣고, 없어진 것만 지운다
+async function hashSet(key, obj) {
+  const ents = Object.entries(obj);
+  if (!ents.length) return;
+  if (useRedis) {
+    for (let i = 0; i < ents.length; i += CHUNK) await redis.hset(key, Object.fromEntries(ents.slice(i, i + CHUNK)));
+    return;
+  }
+  localWrite(key, Object.assign(localRead(key, {}), obj));
+}
+async function hashDel(key, fields) {
+  if (!fields.length) return;
+  if (useRedis) {
+    for (let i = 0; i < fields.length; i += CHUNK) await redis.hdel(key, ...fields.slice(i, i + CHUNK));
+    return;
+  }
+  const o = localRead(key, {}); for (const f of fields) delete o[f]; localWrite(key, o);
+}
+async function hashAll(key) {
+  if (useRedis) { const v = await redis.hgetall(key); return v && typeof v === 'object' ? v : {}; }
+  const v = localRead(key, {}); return v && typeof v === 'object' ? v : {};
+}
+
+module.exports = { getState, setState, deleteState, useRedis, listAppend, listAll, hashSet, hashDel, hashAll };
