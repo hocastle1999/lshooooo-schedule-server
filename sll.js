@@ -5,14 +5,9 @@
 // 화면이 물어볼 때만 받고 3분 동안 기억한다 (매니저 모두 같이 씀). 실패하면 예전에 받은 것을 보낸다.
 // 다음 대회가 열리면 SLL_IDX 만 바꾸면 된다.
 //
-// 참가 선수가 적은 롤 아이디(이름#태그)는 딥롤(deeplol.gg) 공개 API로 솔랭 티어와 딥롤이 아는 프로 · 스트리머 이름을 찾는다.
-//   summoner/summoner(아이디 → puu_id · 프로/스트리머) → summoner/summoner-realtime(솔랭 티어)
-// 한 사람씩 0.8초 간격으로 천천히 찾고, 찾은 것은 저장소(sllLol)에 기록해 둔다 (SLL 칸을 지울 때까지 · 서버를 다시 켜도 그대로).
-//   · 프로/스트리머 이름 · 아이디는 한 번 찾으면 다시 묻지 않는다. 딥롤 실패만 30분 뒤 다시.
-//   · 솔랭 티어는 하루(한국 날짜) 한 번만 새로 받는다 + 참가팀 탭의 '⟳ 티어 새로 고침' 버튼 (10분에 한 번).
-// 화면은 3분마다 다시 받으면서 채워진다 (새로 고침 중에는 10초마다).
+// 참가 선수가 적은 롤 아이디(이름#태그)는 나눠서 딥롤 전적 페이지 링크만 붙인다 (딥롤에 묻지 않음).
+// 예전에는 딥롤 공개 API로 솔랭 티어 · 프로/스트리머 이름을 받아 왔다 (2026-12-13 뺌, 코드는 커밋 ac35497 의 sll.js '---- 딥롤 ----').
 
-const { getState, setState } = require('./store');
 const SLL_IDX = Number(process.env.SLL_IDX) || 3109; // 2026 SLL WINTER (시험할 때는 SLL_IDX=2052 같은 지난 대회로)
 const ME = 'lshooooo';
 const API = 'https://ggglapi.sooplive.com/api/v1/gggl/';
@@ -102,39 +97,7 @@ async function load() {
   return pending;
 }
 
-// ---- 딥롤 ----
-const DL_API = 'https://b2c-api-cdn.deeplol.gg/summoner/';
-const DL_FAIL_MS = 30 * 60 * 1000;
-const LOL_KEY = 'sllLol'; // 저장소: { '이름#태그'(소문자): { at, data } } — 찾은 것(없음 포함)만, 실패는 저장 안 함
-const lolCache = new Map(); // '이름#태그'(소문자) → { at, data }
-let lolLoaded = null;
-function lolLoad() {
-  if (!lolLoaded) lolLoaded = getState(LOL_KEY, {}).then((o) => {
-    for (const k of Object.keys(o || {})) if (!lolCache.has(k)) lolCache.set(k, o[k]);
-  }).catch((e) => console.error('[sll] 딥롤 기록 불러오기 실패:', e.message));
-  return lolLoaded;
-}
-async function lolSave() {
-  const o = {};
-  for (const [k, v] of lolCache) if (!v.data.error) o[k] = v;
-  try { await setState(LOL_KEY, o); } catch (e) { console.error('[sll] 딥롤 기록 저장 실패:', e.message); }
-}
-// 한 번 찾은 것은 계속 쓴다 (실패만 30분 뒤 다시)
-function lolFresh(hit) { return Boolean(hit) && (!hit.data.error || Date.now() - hit.at < DL_FAIL_MS); }
-// 한국 날짜 'YYYY-MM-DD'
-function kstDay(ts) { return new Date(ts + 9 * 3600 * 1000).toISOString().slice(0, 10); }
-// 티어를 새로 받아야 하나: 찾은 사람인데 티어를 받은 날이 오늘(한국)이 아니거나, 버튼으로 새로 고침을 눌렀을 때
-let tierForceAt = 0; // '⟳ 티어 새로 고침' 누른 때 (이보다 먼저 받은 티어는 다시)
-const TIER_BTN_GAP_MS = 10 * 60 * 1000;
-function tierStale(hit) {
-  if (!hit || !hit.data.found) return false;
-  if (hit.tierFailAt && Date.now() - hit.tierFailAt < DL_FAIL_MS) return false; // 방금 실패했으면 30분 쉼
-  const t = hit.tierAt || hit.at;
-  return kstDay(t) !== kstDay(Date.now()) || t < tierForceAt;
-}
-const lolQueue = []; // { id, mode: 'full' | 'tier' }
-let lolBusy = false;
-
+// ---- 롤 아이디 ----
 // 신청서에 잘못 적힌 롤 아이디 바로잡기: '적힌 이름#태그'(소문자) → '진짜 이름#태그' (매니저가 딥롤에서 확인해 준 것)
 const LOL_FIX = {
   '도니언#7777': '도니언#kkkk', // 서도일
@@ -154,96 +117,19 @@ function parseRiotIds(str) {
 function lolKey(id) { return (id.name + '#' + id.tag).toLowerCase(); }
 function deeplolUrl(id) { return 'https://www.deeplol.gg/summoner/KR/' + encodeURIComponent(id.name + '-' + id.tag); }
 
-async function dlGet(path) {
-  const res = await fetch(DL_API + path, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error('딥롤 응답 ' + res.status);
-  return res.json();
-}
-async function lookupLol(id) {
-  // 딥롤 화면처럼 이름은 두 번 인코딩해서 보낸다
-  const j = await dlGet('summoner?riot_id_name=' + encodeURIComponent(encodeURIComponent(id.name)) + '&riot_id_tag_line=' + encodeURIComponent(id.tag) + '&platform_id=KR');
-  const b = j && j.summoner_basic_info_dict;
-  if (!b || !b.puu_id) return { found: false };
-  const ps = b.pro_streamer_info_dict || {};
-  const out = {
-    found: true, puu: b.puu_id,
-    name: b.riot_id_name || id.name, tag: b.riot_id_tag_line || id.tag,
-    pro: ps.name && ps.name !== '-' ? { name: ps.name, team: ps.pro_team_al && ps.pro_team_al !== '-' ? ps.pro_team_al : '', status: ps.status || '' } : null,
-    tier: null,
-  };
-  await sleep(400);
-  out.tier = await lookupTier(b.puu_id);
-  return out;
-}
-// 솔랭 티어만 (없으면 null)
-async function lookupTier(puu) {
-  const r = await dlGet('summoner-realtime?platform_id=KR&summoner_id=&puu_id=' + encodeURIComponent(puu));
-  const solo = r && r.season_tier_info_dict && r.season_tier_info_dict.ranked_solo_5x5;
-  return solo && solo.tier ? { tier: solo.tier, div: solo.division || 0, lp: solo.league_points || 0, w: solo.wins || 0, l: solo.losses || 0 } : null;
-}
-async function lolWork() {
-  if (lolBusy) return;
-  lolBusy = true;
-  try {
-    while (lolQueue.length) {
-      const { id, mode } = lolQueue.shift();
-      const k = lolKey(id), hit = lolCache.get(k);
-      if (mode === 'tier' && hit && hit.data.found && hit.data.puu) {
-        if (!tierStale(hit)) continue;
-        // 티어만 새로: 실패하면 예전 티어 그대로 두고 30분 뒤 다시
-        try {
-          const tier = await lookupTier(hit.data.puu);
-          lolCache.set(k, { at: hit.at, tierAt: Date.now(), data: Object.assign({}, hit.data, { tier }) });
-          await lolSave();
-        } catch (e) {
-          hit.tierFailAt = Date.now();
-        }
-      } else {
-        if (lolFresh(hit) && !(hit && hit.data.found && tierStale(hit))) continue;
-        let data;
-        try { data = await lookupLol(id); } catch (e) { data = { error: e.message || '딥롤 실패' }; }
-        if (data.error && hit && hit.data.found) continue; // 예전에 찾은 기록은 지우지 않음
-        lolCache.set(k, { at: Date.now(), tierAt: Date.now(), data });
-        if (!data.error) await lolSave();
-      }
-      await sleep(800);
-    }
-  } finally { lolBusy = false; }
-}
-// 참가 선수마다 롤 아이디 목록 + 아는 만큼의 딥롤 정보를 붙이고, 모르는 것은 줄 세워 찾는다
+// 참가 선수마다 롤 아이디 목록(딥롤 전적 링크)을 붙인다
 function withLol(data) {
-  let queued = false;
   const teams = data.teams.map((t) => Object.assign({}, t, {
     members: t.members.map((m) => Object.assign({}, m, {
-      lol: parseRiotIds(m.game).map((id) => {
-        if (!id.tag) return { name: id.name, tag: '', url: '' };
-        const hit = lolCache.get(lolKey(id));
-        const mode = !lolFresh(hit) ? 'full' : tierStale(hit) ? (hit.data.puu ? 'tier' : 'full') : '';
-        if (mode && !lolQueue.some((q) => lolKey(q.id) === lolKey(id))) { lolQueue.push({ id, mode }); queued = true; }
-        const d = hit ? Object.assign({}, hit.data, { tierAt: hit.tierAt || hit.at }) : { pending: true };
-        delete d.puu;
-        return Object.assign({ name: id.name, tag: id.tag, url: deeplolUrl(id) }, d, mode === 'tier' ? { tierUpdating: true } : {});
-      }),
+      lol: parseRiotIds(m.game).map((id) => ({ name: id.name, tag: id.tag, url: id.tag ? deeplolUrl(id) : '' })),
     })),
   }));
-  if (queued) lolWork().catch(() => {});
-  return Object.assign({}, data, { teams, lolBusy: lolQueue.length > 0 || lolBusy, tierForceAt });
+  return Object.assign({}, data, { teams });
 }
 
 function mount(app) {
-  // '⟳ 티어 새로 고침': 찾은 사람 모두의 티어를 지금 다시 받는다 (매니저 모두 같이 씀, 10분에 한 번)
-  app.post('/api/sll/tier-refresh', async (req, res) => {
-    await lolLoad();
-    const wait = tierForceAt + TIER_BTN_GAP_MS - Date.now();
-    if (wait > 0) return res.status(429).json({ error: '방금 새로 고쳤어요. ' + Math.ceil(wait / 60000) + '분 뒤에 다시 눌러 주세요.', tierForceAt });
-    tierForceAt = Date.now();
-    try { withLol(await load()); } catch (e) { if (cache) withLol(cache.data); }
-    res.json({ ok: true, tierForceAt });
-  });
   app.get('/api/sll', async (req, res) => {
     try {
-      await lolLoad();
       res.json(withLol(await load()));
     } catch (e) {
       if (cache) return res.json(Object.assign({}, withLol(cache.data), { stale: true }));

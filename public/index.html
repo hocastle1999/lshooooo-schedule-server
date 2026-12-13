@@ -557,7 +557,6 @@
   .gv-nk .lead{margin-left:4px;font-size:13px;}
   .gv-nk .g{display:block;font-size:11.5px;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .gv-nk .g a{color:inherit;}
-  .gv-nk .g .tier{margin-left:5px;}
   .gv-empty{color:var(--text-dim);font-size:12.5px;text-align:center;padding:14px 0;}
   .sll-day{font-size:12px;font-weight:800;color:var(--text-dim);margin:10px 0 5px;}
   .sll-day:first-child{margin-top:0;}
@@ -1434,8 +1433,7 @@
         (champ ? '<div class="gb-champ">🏆 우승<b>'+esc(champ.title)+'</b></div>' : '')+
       '</div>'+
       '<p class="updated" style="margin:6px 0 0;font-size:11.5px;color:var(--text-dim);">출처 <a href="'+esc(SLL.url)+'/table" target="_blank" rel="noopener" style="color:inherit;">SOOP e스포츠 대회 페이지 대진/일정</a> · 경기가 끝나면 점수와 다음 칸 팀이 저절로 들어와요'+
-        ' · 팀 칸을 누르면 대진 상세 (선수 · 롤 아이디 출처 참가 신청서, 프로/스트리머 이름 · 솔랭 티어 출처 <a href="https://www.deeplol.gg" target="_blank" rel="noopener" style="color:inherit;">딥롤</a>, 티어는 하루 한 번 자동'+(SLL.lolBusy ? ' · <b>딥롤에서 받는 중…</b>' : '')+')'+
-        ' <button type="button" class="btn" data-action="sll-tier-refresh"'+(SLL.lolBusy?' disabled':'')+' style="padding:2px 8px;font-size:11px;" title="참가 선수 모두의 솔랭 티어를 딥롤에서 지금 다시 받기 (10분에 한 번)">⟳ 티어 새로 고침</button></p>';
+        ' · 팀 칸을 누르면 대진 상세 (선수 · 롤 아이디 출처 참가 신청서)</p>';
   }
   // 대진 상세 창 (대회 페이지처럼): 팀 칸 · 팀 이름을 누르면 그 경기의 두 팀을 VS 로, 선수 이름 · 사진을 누르면 SOOP 방송국
   function sllStation(id){ return 'https://www.sooplive.com/station/'+encodeURIComponent(id); }
@@ -1449,7 +1447,7 @@
         var st = sllStation(p.id);
         return '<li class="gv-p'+(p.id===LEAGUE_ME_ID ? ' me' : '')+'"><span class="pos">'+esc(p.role || '-')+'</span>'+
           '<a class="gv-av" href="'+st+'" target="_blank" rel="noopener" title="'+esc(p.nick)+' 방송국"><img src="'+sllAvatar(p.id)+'" alt="" loading="lazy" onerror="this.remove()"></a>'+
-          '<div class="gv-nk"><a class="n" href="'+st+'" target="_blank" rel="noopener" title="'+esc(p.nick+' ('+p.id+')')+' 방송국으로">'+esc(p.nick)+'</a>'+(p.leader ? '<span class="lead" title="팀장">🏅</span>' : '')+sllProHTML(p)+
+          '<div class="gv-nk"><a class="n" href="'+st+'" target="_blank" rel="noopener" title="'+esc(p.nick+' ('+p.id+')')+' 방송국으로">'+esc(p.nick)+'</a>'+(p.leader ? '<span class="lead" title="팀장">🏅</span>' : '')+
             '<span class="g">'+((p.lol || []).length ? p.lol.map(sllLolHTML).join(' ') : '')+'</span></div></li>';
       }).join('')+'</ul>';
     }
@@ -1476,36 +1474,16 @@
     if(right) ov.style.paddingRight = Math.max(16, vw - r.left + 16) + 'px';
     else ov.style.paddingLeft = Math.max(16, r.right + 16) + 'px';
   }
-  // 롤 아이디 한 개: 딥롤 링크 · 솔랭 티어 · 딥롤이 아는 프로/스트리머 이름
-  var SLL_TIER = { IRON:'아이언', BRONZE:'브론즈', SILVER:'실버', GOLD:'골드', PLATINUM:'플래티넘', EMERALD:'에메랄드', DIAMOND:'다이아', MASTER:'마스터', GRANDMASTER:'그랜드마스터', CHALLENGER:'챌린저' };
-  // 티어 받은 때: "오늘 11:36" / "12/8 23:10"
+  // 받은 때: "오늘 11:36" / "12/8 23:10" (숲뿌리그 코드가 씀)
   function sllAgo(ts){
     var d = new Date(ts), hm = ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
     return (todayKey()===d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2) ? '오늘' : (d.getMonth()+1)+'/'+d.getDate())+' '+hm;
   }
+  // 롤 아이디 한 개: 누르면 딥롤 전적 (딥롤 티어 · 프로/스트리머 이름 받기는 뺐다, 코드는 커밋 ac35497)
   function sllLolHTML(a){
     var label = a.name+(a.tag?'#'+a.tag:'');
-    if(!a.url) return '<span title="태그(#)가 없어 딥롤에서 찾지 못해요">'+esc(label)+'</span>';
-    var tip = '딥롤에서 전적 보기', extra = '';
-    if(a.pending) extra = '<span class="tier" style="font-weight:600;color:var(--text-dim);">딥롤 확인 중…</span>';
-    else if(a.error) extra = '<span class="tier" style="font-weight:600;color:var(--text-dim);">딥롤 실패</span>';
-    else if(a.found===false) extra = '<span class="tier" style="font-weight:600;color:var(--text-dim);">딥롤에 없음</span>';
-    else {
-      var t = a.tier, up = t && t.tier ? String(t.tier).toUpperCase() : '';
-      var tname = up ? (SLL_TIER[up]||up)+(/^(MASTER|GRANDMASTER|CHALLENGER)$/.test(up) ? '' : ' '+t.div)+' · '+t.lp+'LP' : '솔랭 없음';
-      if(t && t.tier) tip += ' · 솔랭 '+t.w+'승 '+t.l+'패';
-      if(a.tierAt) tip += ' · 티어 기준 '+sllAgo(a.tierAt);
-      if(a.tierUpdating) tname += ' ⟳';
-      extra = '<span class="tier"'+(up?'':' style="font-weight:600;color:var(--text-dim);"')+'>'+esc(tname)+'</span>';
-    }
-    return '<span><a href="'+esc(a.url)+'" target="_blank" rel="noopener" title="'+esc(tip)+'">'+esc(label)+'</a>'+extra+'</span>';
-  }
-  // 딥롤이 아는 프로 · 스트리머 이름 (롤 아이디 여러 개면 처음 찾은 것) → 닉네임 옆에
-  function sllProHTML(p){
-    var a = (p.lol||[]).filter(function(x){ return x.pro; })[0];
-    if(!a) return '';
-    var isPro = /^pro$/i.test(a.pro.status);
-    return '<span class="pro" title="딥롤에 등록된 '+(isPro?'프로(전 · 현역)':'스트리머')+' · '+esc(a.name+'#'+a.tag)+'">'+esc((a.pro.team?a.pro.team+' ':'')+a.pro.name)+' · '+(isPro?'프로':'스트리머')+'</span>';
+    if(!a.url) return '<span title="태그(#)가 없어 딥롤 링크를 만들지 못해요">'+esc(label)+'</span>';
+    return '<span><a href="'+esc(a.url)+'" target="_blank" rel="noopener" title="딥롤에서 전적 보기">'+esc(label)+'</a></span>';
   }
   // 🏆 찌공배 천상계 5파전 칸은 대회가 끝나 뺐다. 구글 시트 → 작업실 연결 코드(ck.js · loadCk · ckHTML)는 커밋 18c395e 에 있음.
 
@@ -1517,7 +1495,7 @@
       (SLL ? '<a class="btn" href="'+esc(SLL.url)+'" target="_blank" rel="noopener" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;" title="SOOP e스포츠 대회 페이지 새 창으로">🔗 대회 페이지</a>' : '')+
       '<a class="btn" href="'+SLL_SCRIM_URL+'" target="_blank" rel="noopener" style="'+(SLL?'':'margin-left:auto;')+'padding:4px 10px;font-size:12px;flex:none;" title="2026 SLL WINTER 스크림 지표 사이트 새 창으로">📈 스크림 지표</a>'+
       (SLL_OPEN?'':'<button type="button" class="btn" data-action="sll-toggle" style="padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
-      helpText('sll', 'SOOP e스포츠(GGGL)의 SLL(롤) 대회 페이지에서 대진 · 점수 · 참가 선수를 3분마다 자동으로 받아 오는 칸이에요. 제목 줄 📈 스크림 지표는 2026 SLL WINTER 스크림 지표 사이트로 가는 링크예요. 대회 페이지 대진/일정과 같은 모양으로 단계(8강 / 4강/결승) · 조를 골라 볼 수 있고, 팀 칸을 누르면 두 팀 선수가 나오는 대진 상세 창이 떠요. 대진 상세 창에서 선수 이름 · 사진을 누르면 SOOP 방송국, 롤 아이디를 누르면 딥롤 전적이 열리고, 옆에 딥롤에서 찾은 솔랭 티어와 프로 · 스트리머 이름이 나와요(티어는 하루 한 번 자동, 아래 ⟳ 티어 새로 고침으로 바로). 대진 상세 창을 띄운 채로 메모장도 쓸 수 있어요. 이상호 팀은 초록색으로 표시하고, 다음 경기를 맨 위에 보여 줘요. 대진은 추첨이 끝나면 팀 이름이, 경기가 끝나면 점수가 저절로 들어와요. 제목을 누르면 접고 펼 수 있어요.');
+      helpText('sll', 'SOOP e스포츠(GGGL)의 SLL(롤) 대회 페이지에서 대진 · 점수 · 참가 선수를 3분마다 자동으로 받아 오는 칸이에요. 제목 줄 📈 스크림 지표는 2026 SLL WINTER 스크림 지표 사이트로 가는 링크예요. 대회 페이지 대진/일정과 같은 모양으로 단계(8강 / 4강/결승) · 조를 골라 볼 수 있고, 팀 칸을 누르면 두 팀 선수가 나오는 대진 상세 창이 떠요. 대진 상세 창에서 선수 이름 · 사진을 누르면 SOOP 방송국, 롤 아이디를 누르면 딥롤 전적이 열려요. 대진 상세 창을 띄운 채로 메모장도 쓸 수 있어요. 이상호 팀은 초록색으로 표시하고, 다음 경기를 맨 위에 보여 줘요. 대진은 추첨이 끝나면 팀 이름이, 경기가 끝나면 점수가 저절로 들어와요. 제목을 누르면 접고 펼 수 있어요.');
     if(!SLL_OPEN) return '<section class="card" id="sll-card">'+head+'</section>';
     if(!SLL) return '<section class="card" id="sll-card">'+head+'<div class="empty">'+(SLL_ERR ? '대회 정보를 받지 못했어요 ('+esc(SLL_ERR)+')' : '대회 정보를 받는 중…')+'</div></section>';
     var today = todayKey(), all = sllMatches();
@@ -1534,17 +1512,11 @@
         (next ? '<span>· 다음 경기 '+sllWhen(next.m.date)+' '+esc([next.stage, next.group, next.round].filter(Boolean).join(' '))+'</span>'
               : '<span style="color:var(--text-dim);">· '+(drawn ? '남은 경기 없음' : '대진 추첨 전')+'</span>')+'</div>';
     }
-    // 탭 없이 대진표만 (일정 · 대진, 참가팀 탭은 대진표 · 대진 상세 창에 다 있어서 뺌. 딥롤 티어는 그대로 받아 대진 상세 창에 보여 줌)
+    // 탭 없이 대진표만 (일정 · 대진, 참가팀 탭은 대진표 · 대진 상세 창에 다 있어서 뺌)
     var body = sllBracketHTML();
     return '<section class="card" id="sll-card">'+head+sub+mineBox+body+'</section>';
   }
   var LEAGUE_ME_ID = 'lshooooo';
-  // 딥롤에서 받는 중이면 끝날 때까지 10초마다 (평소엔 3분마다)
-  var sllFollowT = null;
-  function sllFollow(){
-    clearTimeout(sllFollowT);
-    sllFollowT = setTimeout(function(){ loadSll().then(function(){ if(SLL && SLL.lolBusy) sllFollow(); }); }, 10000);
-  }
   async function loadSll(){
     try { SLL = await api('GET', '/api/sll'); SLL_ERR = ''; }
     catch(e){ SLL_ERR = (e && e.message) || '실패'; }
@@ -2470,12 +2442,6 @@
     if(action==='league-ko-clear'){ if(confirm('이 경기 스코어를 지울까요?')) saveKoScore(el.getAttribute('data-id'), el.getAttribute('data-a'), el.getAttribute('data-b'), null, null, null, null); return; }
     if(action==='league-score-clear'){ if(confirm('이 경기 스코어를 지울까요?')) saveLeagueScore(el.getAttribute('data-date'), +el.getAttribute('data-k'), null, null); return; }
     if(action==='sll-toggle'){ SLL_OPEN=!SLL_OPEN; try{ localStorage.setItem('sll-open', SLL_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
-    if(action==='sll-tier-refresh'){
-      el.disabled = true;
-      api('POST', '/api/sll/tier-refresh').then(function(){ toast('티어를 딥롤에서 새로 받는 중이에요. 1~2분 걸려요.'); sllFollow(); })
-        .catch(function(e){ toast((e && e.message) || '새로 고침 실패'); el.disabled = false; });
-      return;
-    }
     if(action==='sll-vs'){ openSllVs(el.getAttribute('data-a'), el.getAttribute('data-b'), el.getAttribute('data-sub')); return; }
     if(action==='sll-br'){ SLL_BR.stage = +el.getAttribute('data-stage') || 0; SLL_BR.group = +el.getAttribute('data-group') || 0; var sb = document.getElementById('sll-card'); if(sb) sb.outerHTML = sllHTML(); return; }
     if(action==='league-review-toggle'){ LG_RV_OPEN=!LG_RV_OPEN; try{ localStorage.setItem('lg-rv-open', LG_RV_OPEN?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
