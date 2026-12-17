@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         이상호 매니저 작업실 · 채팅 참여 인원 검색
 // @namespace    lshooooo-schedule-server
-// @version      1.4
+// @version      1.5
 // @description  SOOP '채팅 참여 인원' 창 위에 검색칸을 붙인다. 작업실이 아는 참여자 목록에서 찾고, 결과를 누르면 SOOP 원래 메뉴(강퇴 등)가 뜨고, 옆 버튼으로 닉네임·아이디를 복사한다. 매크로 돌리는 매니저에 🤖 표시. (주의 시청자 채팅 표시는 따로: 주의 시청자 채팅 표시 스크립트)
 // @author       __NAME__
 // @match        https://play.sooplive.com/*
@@ -24,12 +24,18 @@
 
   var css = document.createElement('style');
   css.textContent =
-    '#lsq-box{padding:8px 12px 6px;border-bottom:1px solid rgba(128,128,128,.25);}' +
+    // 글자색은 SOOP 에서 물려받으면 어두운 모드에서 어두운 글자가 돼 안 보인다 → 창 배경 밝기를 보고 직접 정한다
+    '#lsq-box{padding:8px 12px 6px;border-bottom:1px solid rgba(128,128,128,.25);color:#222;}' +
+    '#lsq-box .lsq-msg{color:#666;}#lsq-box .lsq-id{color:#777;}' +
+    '#lsq-box input::placeholder{color:#888;opacity:1;}' +
+    '#lsq-box.lsq-dark{color:#ECEFF3;}' +
+    '#lsq-box.lsq-dark .lsq-msg{color:#B9C0C8;}#lsq-box.lsq-dark .lsq-id{color:#A9B1BA;}' +
+    '#lsq-box.lsq-dark input::placeholder{color:#9AA3AD;}' +
     '#lsq-box .lsq-in{display:flex;gap:6px;align-items:center;}' +
     '#lsq-box input{flex:1;min-width:0;font:inherit;font-size:13px;padding:6px 9px;border-radius:7px;border:1px solid rgba(128,128,128,.45);background:transparent;color:inherit;outline:none;}' +
     '#lsq-box input:focus{border-color:#0E9C8A;}' +
     '#lsq-box .lsq-x{font:inherit;font-size:12px;border:none;background:none;color:inherit;opacity:.6;cursor:pointer;padding:4px;}' +
-    '#lsq-box .lsq-msg{font-size:11.5px;opacity:.7;margin:5px 2px 0;}' +
+    '#lsq-box .lsq-msg{font-size:11.5px;margin:5px 2px 0;}' +
     '#lsq-box .lsq-list{position:static !important;height:auto !important;transform:none !important;max-height:210px;overflow-y:auto;margin-top:4px;}' +
     '#lsq-box .lsq-list > div{display:flex;align-items:center;gap:3px;}' +
     '#lsq-box .lsq-list > div > a{flex:1;min-width:0;display:flex;align-items:center;gap:4px;padding:5px 4px;cursor:pointer;border-radius:6px;font-size:13px;overflow:hidden;white-space:nowrap;}' +
@@ -40,7 +46,6 @@
     '#lsq-box .lsq-b{font-size:10.5px;font-weight:700;border-radius:4px;padding:0 4px;line-height:16px;color:#fff;background:#888;}' +
     '#lsq-box .lsq-b.manager{background:#2F6FDB;}#lsq-box .lsq-b.topfan{background:#D93838;}#lsq-box .lsq-b.gudok{background:#8A4FD8;}#lsq-box .lsq-b.fan{background:#E08A2C;}#lsq-box .lsq-b.bj{background:#0E9C8A;}' +
     '#lsq-box .lsq-w{font-size:12px;}' +
-    '#lsq-box .lsq-id{opacity:.65;}' +
     // 매크로 돌리는 매니저 🤖 (SOOP 이 줄 안 글자 크기를 따로 정해서, 우리 것도 크기를 꼭 정해 준다)
     '#list_viewer .lsq-mac{display:inline-block !important;margin-left:5px;padding:0 5px;border-radius:4px;font-size:11px !important;line-height:16px !important;font-weight:700;color:#7A4A0E !important;background:#FBE7CE;vertical-align:1px;cursor:help;}';
   document.head.appendChild(css);
@@ -63,6 +68,16 @@
     }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(old);
     else old();
+  }
+
+  // 창 배경이 어두운지 (투명이면 부모로 올라가며 처음 칠해진 배경을 본다)
+  function isDark(el) {
+    for (; el && el.nodeType === 1; el = el.parentElement) {
+      var m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+      if (!m || (m.length > 3 && +m[3] === 0)) continue;
+      return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) < 128;
+    }
+    return false;
   }
 
   var timer = null, seq = 0;
@@ -105,7 +120,9 @@
   // '채팅 참여 인원' 창(#list_viewer)이 생기면 제목 줄 아래에 검색칸을 붙인다 (창이 다시 만들어지면 다시 붙임)
   function attach() {
     var lv = document.getElementById('list_viewer');
-    if (!lv || lv.querySelector('#lsq-box')) return;
+    if (!lv) return;
+    var old = lv.querySelector('#lsq-box');
+    if (old) { old.classList.toggle('lsq-dark', isDark(lv)); return; } // 모드를 바꿔도 1.5초 안에 따라감
     var head = lv.querySelector('.area_header');
     if (!head) return;
     var box = document.createElement('div');
@@ -116,6 +133,7 @@
       '<p class="lsq-msg"></p>' +
       '<div class="effective_list lsq-list"></div>';
     head.insertAdjacentElement('afterend', box);
+    box.classList.toggle('lsq-dark', isDark(lv));
     var input = box.querySelector('input');
     input.addEventListener('input', function () {
       clearTimeout(timer);
