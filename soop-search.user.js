@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         이상호 매니저 작업실 · 채팅 참여 인원 검색
 // @namespace    lshooooo-schedule-server
-// @version      1.3
-// @description  SOOP '채팅 참여 인원' 창 위에 검색칸을 붙인다. 작업실이 아는 참여자 목록에서 찾고, 결과를 누르면 SOOP 원래 메뉴(강퇴 등)가 뜬다. 매크로 돌리는 매니저에 🤖 표시. (주의 시청자 채팅 표시는 따로: 주의 시청자 채팅 표시 스크립트)
+// @version      1.4
+// @description  SOOP '채팅 참여 인원' 창 위에 검색칸을 붙인다. 작업실이 아는 참여자 목록에서 찾고, 결과를 누르면 SOOP 원래 메뉴(강퇴 등)가 뜨고, 옆 버튼으로 닉네임·아이디를 복사한다. 매크로 돌리는 매니저에 🤖 표시. (주의 시청자 채팅 표시는 따로: 주의 시청자 채팅 표시 스크립트)
 // @author       __NAME__
 // @match        https://play.sooplive.com/*
 // @grant        GM_xmlhttpRequest
@@ -31,7 +31,11 @@
     '#lsq-box .lsq-x{font:inherit;font-size:12px;border:none;background:none;color:inherit;opacity:.6;cursor:pointer;padding:4px;}' +
     '#lsq-box .lsq-msg{font-size:11.5px;opacity:.7;margin:5px 2px 0;}' +
     '#lsq-box .lsq-list{position:static !important;height:auto !important;transform:none !important;max-height:210px;overflow-y:auto;margin-top:4px;}' +
-    '#lsq-box .lsq-list > div > a{display:flex;align-items:center;gap:4px;padding:5px 4px;cursor:pointer;border-radius:6px;font-size:13px;}' +
+    '#lsq-box .lsq-list > div{display:flex;align-items:center;gap:3px;}' +
+    '#lsq-box .lsq-list > div > a{flex:1;min-width:0;display:flex;align-items:center;gap:4px;padding:5px 4px;cursor:pointer;border-radius:6px;font-size:13px;overflow:hidden;white-space:nowrap;}' +
+    '#lsq-box .lsq-cp{flex:none;font:inherit;font-size:11px;line-height:18px;padding:0 6px;border-radius:5px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;opacity:.75;cursor:pointer;}' +
+    '#lsq-box .lsq-cp:hover{opacity:1;border-color:#0E9C8A;}' +
+    '#lsq-box .lsq-cp.done{opacity:1;color:#fff;background:#0E9C8A;border-color:#0E9C8A;}' +
     '#lsq-box .lsq-list > div > a:hover{background:rgba(128,128,128,.15);}' +
     '#lsq-box .lsq-b{font-size:10.5px;font-weight:700;border-radius:4px;padding:0 4px;line-height:16px;color:#fff;background:#888;}' +
     '#lsq-box .lsq-b.manager{background:#2F6FDB;}#lsq-box .lsq-b.topfan{background:#D93838;}#lsq-box .lsq-b.gudok{background:#8A4FD8;}#lsq-box .lsq-b.fan{background:#E08A2C;}#lsq-box .lsq-b.bj{background:#0E9C8A;}' +
@@ -48,11 +52,24 @@
     });
   }
 
+  // 닉네임·아이디 복사 (SOOP 은 https 라 clipboard 가 되지만, 막혀 있으면 예전 방식으로)
+  function copyText(t) {
+    function old() {
+      var ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(old);
+    else old();
+  }
+
   var timer = null, seq = 0;
   function search(box, q) {
     var msg = box.querySelector('.lsq-msg'), list = box.querySelector('.lsq-list');
     q = q.trim();
-    if (!q) { list.innerHTML = ''; msg.textContent = '닉네임이나 아이디를 치면 작업실 참여자 목록에서 찾아요. 누르면 SOOP 메뉴가 떠요.'; return; }
+    if (!q) { list.innerHTML = ''; msg.textContent = '닉네임이나 아이디를 치면 작업실 참여자 목록에서 찾아요. 누르면 SOOP 메뉴가 뜨고, 옆 닉·ID 버튼은 복사해요.'; return; }
     var my = ++seq;
     msg.textContent = '찾는 중…';
     GM_xmlhttpRequest({
@@ -71,10 +88,13 @@
             ' tiernickname="" personalcon="" sub-month="-1" acc-sub-month="-1">' +
             (BADGE[u.grade] ? '<span class="lsq-b ' + u.grade + '">' + BADGE[u.grade] + '</span>' : '') +
             (u.watched ? '<span class="lsq-w" title="작업실 주의 시청자">⭐</span>' : '') +
-            '<span class="author">' + esc(u.nick) + '</span><span class="lsq-id">(' + esc(u.id) + ')</span></a></div>';
+            '<span class="author">' + esc(u.nick) + '</span><span class="lsq-id">(' + esc(u.id) + ')</span></a>' +
+            '<button type="button" class="lsq-cp" data-copy="' + esc(u.nick) + '" title="닉네임 복사">닉</button>' +
+            (u.id !== u.nick ? '<button type="button" class="lsq-cp" data-copy="' + esc(u.id) + '" title="아이디 복사">ID</button>' : '') +
+            '</div>';
         }).join('');
         msg.textContent = d.total
-          ? '참여 중 ' + d.viewerCount.toLocaleString() + '명 중 ' + d.total + '명' + (d.total > d.list.length ? ' (위에서 ' + d.list.length + '명만)' : '') + ' · 누르면 SOOP 메뉴'
+          ? '참여 중 ' + d.viewerCount.toLocaleString() + '명 중 ' + d.total + '명' + (d.total > d.list.length ? ' (위에서 ' + d.list.length + '명만)' : '') + ' · 누르면 SOOP 메뉴, 닉·ID 는 복사'
           : '지금 채팅방에 "' + q + '" 인 사람이 없어요.';
       },
       onerror: function () { if (my === seq) msg.textContent = '작업실에 연결하지 못했어요. 작업실이 잠들어 있으면 잠시 뒤 다시 쳐 보세요.'; },
@@ -104,6 +124,17 @@
     // SOOP 채팅 단축키(예: 채팅창으로 이동)가 검색칸 입력을 가로채지 않게
     input.addEventListener('keydown', function (e) { e.stopPropagation(); });
     box.querySelector('.lsq-x').addEventListener('click', function () { input.value = ''; search(box, ''); input.focus(); });
+    // 닉·ID 버튼: 복사만 하고 SOOP 메뉴는 띄우지 않는다
+    box.querySelector('.lsq-list').addEventListener('click', function (e) {
+      var b = e.target.closest('.lsq-cp');
+      if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      var t = b.getAttribute('data-copy');
+      copyText(t);
+      box.querySelectorAll('.lsq-cp.done').forEach(function (x) { x.classList.remove('done'); });
+      b.classList.add('done');
+      box.querySelector('.lsq-msg').textContent = '“' + t + '” 복사했어요';
+    });
     search(box, '');
   }
   attach();
