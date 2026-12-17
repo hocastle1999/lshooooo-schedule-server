@@ -157,6 +157,10 @@
   .vrow .mag{margin-left:auto;}
   .vrow .v-watch{margin-left:auto;padding:3px 8px;}
   .vrow .v-watch + .mag{margin-left:0;}
+  /* 닉네임(아이디) 같이 복사 */
+  .copy-both{font:inherit;font-size:12px;font-weight:700;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);border-radius:7px;padding:2px 7px;cursor:copy;}
+  .copy-both:hover{border-color:var(--accent);color:var(--accent);}
+  .copy-both.done{border-color:var(--ok);color:var(--ok);}
   .vempty{color:var(--text-dim);font-size:13px;text-align:center;padding:26px 8px;}
   .page-tab .cnt{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;margin-left:6px;padding:0 5px;text-align:center;}
   .wl-add{display:flex;gap:8px;flex-wrap:wrap;}
@@ -357,7 +361,7 @@
       <div class="vlist" id="vList"><div class="vempty">찾을 아이디나 닉네임을 입력해주세요.</div></div>
       <div class="hint">
         지금 방송에 들어와 있는 시청자와, 최근 24시간 안에 들어왔다 나간(강퇴 포함) 시청자, 그리고 최근 7일 안에 채팅을 친 시청자를 찾아요 (로그인한 시청자만). 정확히 같은 것 → 앞부분이 같은 것 → 들어 있는 것 순서로, 그 안에서 참여 중인 사람이 먼저 최대 100명까지 보여요. 채팅은 최근 7일 기록이 저장돼서 💬로 볼 수 있어요.
-        닉네임·아이디를 누르면 복사되고, 💬를 누르면 그 시청자의 최근 채팅이 보여요 (저장 기간·줄 수는 위 ! 버튼).
+        닉네임·아이디를 누르면 따로 복사되고, 📋 같이 복사는 "닉네임(아이디)"를 한 번에 복사해요. 💬를 누르면 그 시청자의 최근 채팅이 보여요 (저장 기간·줄 수는 위 ! 버튼).
       </div>
     </section>
   </div>
@@ -981,7 +985,8 @@
         (u.sanctionsAll.total ? '<span class="tag k" title="이상호 방송 제재 (전체 기간) · 최근 90일 ' + u.sanctions90.total + '건">제재 ' + u.sanctionsAll.total + '건 · 강퇴 ' + u.sanctionsAll.kicks + ' · 채금 ' + u.sanctionsAll.mutes + '</span>' : '');
       return '<div class="vrow">' +
         '<button type="button" class="copy vname" data-copy="' + esc(u.nick) + '" title="닉네임 복사">' + hl(u.nick, d.q) + '</button>' +
-        (u.id !== u.nick ? '<span class="uid">(<button type="button" class="copy" data-copy="' + esc(u.id) + '" title="아이디 복사">' + hl(u.id, d.q) + '</button>)</span>' : '') +
+        (u.id !== u.nick ? '<span class="uid">(<button type="button" class="copy" data-copy="' + esc(u.id) + '" title="아이디 복사">' + hl(u.id, d.q) + '</button>)</span>' +
+          '<button type="button" class="copy-both" data-copy="' + esc(u.nick + '(' + u.id + ')') + '" title="닉네임(아이디) 를 한 번에 복사">📋 같이 복사</button>' : '') +
         oldNickHTML({ oldNick: u.prevNick }) + tags + wlBtn(u.id, u.watched) + magBtn(u.id, u.nick, 'all') +
       '</div>';
     }).join('');
