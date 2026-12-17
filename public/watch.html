@@ -1185,7 +1185,6 @@
         wlStatus(w).html +
         wlSanctionHTML(w) +
         (w.lastChatAt ? '<span class="tag" title="마지막으로 채팅 친 시각">마지막 채팅 ' + ago(w.lastChatAt) + '</span>' : '') +
-        (w.chatCount ? '<span class="tag" title="따로 저장된 채팅 (💬 로 보기)">저장 채팅 ' + w.chatCount + '줄</span>' : '') +
         '<button type="button" class="wl-memo" data-wl-memo="' + esc(w.id) + '" title="메모 고치기">' + (w.memo ? '📝 ' + esc(w.memo) : '+ 메모') + '</button>' +
         '<span class="right">' + magBtn(w.id, nick, 'all') + '<button type="button" class="wl-del" data-wl-del="' + esc(w.id) + '">빼기</button></span>' +
       '</div>';
