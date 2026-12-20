@@ -739,13 +739,20 @@ function ensureLoaded() {
         rebuildIndex();
       }
     })();
+    loading.catch(() => { loading = null; }); // 실패하면 다음 호출 때 다시 읽는다
   }
   return loading;
 }
 
 // 서버가 켜질 때 호출: 채팅방에 들어가 참여자 확인을 시작한다.
+// 저장소를 못 읽어도 채팅방 연결은 먼저 한다 (2026-12-20: Upstash 한도 초과 때 복구가 실패하면서 채팅방에 아예 안 붙었다).
+// 복구는 1분마다 다시 해 본다.
 async function resume() {
-  await ensureLoaded();
+  try { await ensureLoaded(); }
+  catch (e) {
+    console.error('[watch] 복구 실패, 채팅방은 먼저 연결하고 1분 뒤 다시 읽어요:', e.message);
+    const retry = setInterval(() => { ensureLoaded().then(() => { clearInterval(retry); console.log('[watch] 복구 다시 읽기 성공'); }, () => {}); }, 60 * 1000);
+  }
   startChat();
 }
 
