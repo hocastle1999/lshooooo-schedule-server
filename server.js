@@ -1,7 +1,7 @@
 const express = require('express');
 const path = require('path');
 const { runCrawl } = require('./crawler');
-const { getState, setState, deleteState } = require('./store');
+const { getState, setState, deleteState, storeError } = require('./store');
 const roulette = require('./roulette');
 const watch = require('./watch');
 const keepAwake = require('./keepawake');
@@ -74,6 +74,10 @@ app.get('/api/version', (req, res) => res.json({ commit: process.env.RENDER_GIT_
 app.get('/api/managers', (req, res) => res.json(watch.managers()));
 
 app.get('/api/state', async (req, res) => {
+  try { await sendState(res); }
+  catch (e) { res.status(503).json({ error: '저장소를 읽지 못했어요: ' + e.message, storeError: storeError() || e.message }); }
+});
+async function sendState(res) {
   const sanctionRules = await loadSanctionRules(); // 메모장에서 옮겨오는 일이 있어서 memos 보다 먼저
   const [events, notices, unscheduled, memos, meta, files] = await Promise.all([
     getState('events', {}),
@@ -87,8 +91,8 @@ app.get('/api/state', async (req, res) => {
   // (20초마다 이 API를 부르기 때문에 파일 내용을 같이 보내면 안 됩니다).
   const patchNotes = await getState('patchNotes', { text: DEFAULT_PATCH_NOTES, updatedAt: 0 });
   const leagueScores = await getState('leagueScores', {});
-  res.json({ events, notices, unscheduled, memos, meta, files, sanctionRules, patchNotes, leagueScores, managers: watch.managers() });
-});
+  res.json({ events, notices, unscheduled, memos, meta, files, sanctionRules, patchNotes, leagueScores, managers: watch.managers(), storeError: storeError() });
+}
 
 // ---- 메모장 (여러 페이지) ----
 // memos = [{ id, title, text }]  — 탭으로 나뉜 메모 페이지들.
@@ -103,7 +107,7 @@ function newMemoId() { return 'm' + Date.now() + '-' + Math.random().toString(36
 let memoCache = null;
 let memoQueue = Promise.resolve();
 function memoLock(fn) { const p = memoQueue.then(fn, fn); memoQueue = p.catch(() => {}); return p; }
-async function saveMemos(memos) { memoCache = memos; await setState('memos', memos); }
+async function saveMemos(memos) { await setState('memos', memos); memoCache = memos; } // 저장이 된 뒤에만 메모리 값을 바꾼다
 // 바뀐 곳 한 군데: a 의 [start, end) 를 ins 로 바꾸면 b
 function diffRegion(a, b) {
   let p = 0; const n = Math.min(a.length, b.length);
@@ -141,7 +145,8 @@ async function loadMemos() {
     { id: newMemoId(), title: '매크로', text: typeof legacy === 'string' ? legacy : '' },
     { id: newMemoId(), title: '기타', text: '' },
   ];
-  await saveMemos(memos);
+  try { await saveMemos(memos); }
+  catch (e) { console.error('[memo] 기본 메모장 저장 안 함:', e.message); } // 저장소를 못 읽은 때 — 다음에 다시 읽는다
   return memos;
 }
 // ---- 제재 기준 ----
@@ -152,7 +157,8 @@ async function loadSanctionRules() {
   const memos = await loadMemos();
   const page = memos.find((m) => /제재\s*기준/.test(m.title));
   const rules = { text: page ? page.text : '', updatedAt: Date.now() };
-  await setState('sanctionRules', rules);
+  try { await setState('sanctionRules', rules); }
+  catch (e) { console.error('[sanction-rules] 저장 안 함:', e.message); return rules; } // 저장소를 못 읽은 때
   if (page && memos.length > 1) await memoLock(() => saveMemos(memos.filter((m) => m !== page)));
   return rules;
 }
@@ -614,6 +620,8 @@ app.post('/api/refresh', async (req, res) => {
   if (result.ok) res.json(result);
   else res.status(500).json(result);
 });
+
+process.on('unhandledRejection', (e) => console.error('[server] 처리 안 된 오류 (서버는 계속):', e && e.message ? e.message : e));
 
 app.listen(PORT, () => {
   console.log('==========================================');

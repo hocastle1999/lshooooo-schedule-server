@@ -43,13 +43,30 @@ function localWrite(key, value) {
   fs.writeFileSync(localFile(key), JSON.stringify(value, null, 2), 'utf8');
 }
 
+// ---- 서버 메모리에 들고 있기 ----
+// 이 서버 하나만 Upstash 에 쓰므로, 한 번 읽거나 쓴 값은 메모리에 두고 다시 묻지 않는다.
+// (예전엔 작업실 화면이 20초마다 부르는 /api/state 한 번에 GET 이 8번씩 나가서,
+//  2026-12-19 Upstash 무료 한도를 넘겨 읽기·쓰기가 모두 막혔다)
+// 첨부 파일 내용(file_…)은 크고 드물게 읽으니 메모리에 두지 않는다.
+const cache = new Map();
+const cacheable = (key) => !String(key).startsWith('file_');
+const clone = (v) => (v === null || typeof v !== 'object' ? v : structuredClone(v)); // 받은 쪽이 고쳐도 메모리 값은 그대로
+// 읽기에 실패한 키: 기본값을 돌려주지만, 그 기본값으로 진짜 데이터를 덮어쓰지 않게 다시 읽힐 때까지 쓰기를 막는다
+const readFailed = new Set();
+let lastError = null; // { message, at } — 작업실 화면 위 경고용
+
 async function getState(key, fallback) {
   if (useRedis) {
+    if (cache.has(key)) { const v = cache.get(key); return v === null || v === undefined ? fallback : clone(v); }
     try {
       const value = await redis.get(key);
-      return value === null || value === undefined ? fallback : value;
+      readFailed.delete(key);
+      if (cacheable(key)) cache.set(key, value === undefined ? null : value);
+      return value === null || value === undefined ? fallback : clone(value);
     } catch (e) {
-      console.error('[store] Redis 읽기 실패, 기본값 사용:', e.message);
+      readFailed.add(key);
+      lastError = { message: e.message, at: Date.now() };
+      console.error('[store] Redis 읽기 실패, 기본값 사용 (이 값은 저장 안 함):', e.message);
       return fallback;
     }
   }
@@ -58,7 +75,10 @@ async function getState(key, fallback) {
 
 async function setState(key, value) {
   if (useRedis) {
-    await redis.set(key, value);
+    if (readFailed.has(key)) throw new Error('저장소에서 "' + key + '" 를 못 읽은 상태라 덮어쓰지 않아요 (기본값으로 진짜 데이터가 지워지지 않게)');
+    try { await redis.set(key, value); }
+    catch (e) { lastError = { message: e.message, at: Date.now() }; throw e; }
+    if (cacheable(key)) cache.set(key, clone(value)); else cache.delete(key);
     return;
   }
   localWrite(key, value);
@@ -66,7 +86,7 @@ async function setState(key, value) {
 
 async function deleteState(key) {
   if (useRedis) {
-    try { await redis.del(key); } catch (e) { console.error('[store] Redis 삭제 실패:', e.message); }
+    try { await redis.del(key); cache.delete(key); } catch (e) { lastError = { message: e.message, at: Date.now() }; console.error('[store] Redis 삭제 실패:', e.message); }
     return;
   }
   try { fs.unlinkSync(localFile(key)); } catch (e) { /* 이미 없으면 무시 */ }
@@ -111,4 +131,9 @@ async function hashAll(key) {
   const v = localRead(key, {}); return v && typeof v === 'object' ? v : {};
 }
 
-module.exports = { getState, setState, deleteState, useRedis, listAppend, listAll, hashSet, hashDel, hashAll };
+// 최근 10분 안에 저장소 오류가 있었으면 그 내용 (작업실 화면 위 경고)
+function storeError() {
+  return lastError && Date.now() - lastError.at < 10 * 60 * 1000 ? lastError.message : null;
+}
+
+module.exports = { getState, setState, deleteState, useRedis, listAppend, listAll, hashSet, hashDel, hashAll, storeError };

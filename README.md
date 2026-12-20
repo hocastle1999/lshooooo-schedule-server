@@ -205,6 +205,10 @@ public/
 
 ### 저장소 키 (Upstash)
 
+- **서버 메모리에 들고 있기** (`store.js`): 이 서버 하나만 Upstash 에 쓰므로 한 번 읽거나 쓴 값은 메모리에 두고 다시 묻지 않음 (첨부 파일 내용 `file_…` 은 빼고). 예전엔 화면이 20초마다 부르는 `/api/state` 한 번에 GET 이 8번씩 나가서 2026-12-19 Upstash 무료 한도를 넘겼고, 읽기·쓰기가 다 막혀 서버가 계속 재시작됐음.
+- **못 읽은 값은 덮어쓰지 않음**: 읽기에 실패하면 화면엔 기본값을 보여 주지만, 그 키는 다시 읽힐 때까지 저장을 막음 (기본값으로 진짜 메모·일정이 지워지지 않게).
+- 처리 안 된 오류(`unhandledRejection`)는 기록만 하고 서버는 계속 돎. 최근 10분 안에 저장소 오류가 있으면 작업실 맨 위에 빨간 경고 띠 (`/api/state` 의 `storeError`).
+
 `events`, `unscheduled`, `memos`, `files`·`file_<id>`, `notices`, `meta`, `sanctionRules`, `patchNotes`·`patchNotesAdded`·`patchNotesAddedLines`, `roulette`(전자비서 포함), `roulette_log`, `watchlist`, `watchAlerts`, `bannedWords`, `chatLines`(목록) · `viewerHistoryH`(해시), `auditLog`, `backups`·`backup:<id>`, `pushSubs`, `pushLast`, `vapidKeys`, `leagueScores`
 
 ---

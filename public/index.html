@@ -232,6 +232,8 @@
   .audit-row .a{flex:1;}
   .audit-x{flex:none;font:inherit;font-size:12px;line-height:1;background:none;border:none;color:var(--text-dim);cursor:pointer;padding:2px 6px;border-radius:6px;}
   .audit-x:hover{color:var(--danger);background:var(--surface-2);}
+  /* 저장소(Upstash) 오류 경고 — 화면 맨 위 */
+  #storeBanner{position:sticky;top:0;z-index:60;background:var(--danger);color:#fff;padding:8px 12px;font-size:13px;font-weight:700;line-height:1.5;text-align:center;}
   .bk-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;padding:8px 0;border-bottom:1px solid var(--border);}
   .bk-row .k{font-size:11px;font-weight:700;border-radius:6px;padding:1px 7px;background:var(--surface-2);color:var(--text-dim);}
   .bk-row .c{color:var(--text-dim);font-size:11.5px;flex-basis:100%;}
@@ -2114,8 +2116,18 @@
   }
   // fromTimer: 20초 자동 동기화. 요청을 보낸 뒤 응답이 오기 전에 메모장을 눌러 치기 시작했을 수 있어서
   // 응답이 온 뒤에도 한 번 더 확인하고, 입력 중이면 이번엔 다시 그리지 않는다 (치던 글자·한글 조합이 끊기지 않게).
+  // 저장소 오류 경고 (서버가 최근 10분 안에 Upstash 읽기·쓰기에 실패했으면)
+  function storeBanner(msg){
+    var el = document.getElementById('storeBanner');
+    if(!msg){ if(el) el.remove(); return; }
+    if(!el){ el = document.createElement('div'); el.id = 'storeBanner'; document.body.insertBefore(el, document.body.firstChild); }
+    el.textContent = '⚠️ 저장소(Upstash)에 문제가 있어요. 지금 보이는 일정·메모가 비어 있거나 예전 것일 수 있고, 고쳐도 저장되지 않을 수 있어요. (' + String(msg).slice(0, 90) + ')';
+  }
   async function loadState(fromTimer){
-    var data = await api('GET', '/api/state');
+    var data;
+    try { data = await api('GET', '/api/state'); }
+    catch(e){ if(/저장소/.test(e.message)) storeBanner(e.message); throw e; }
+    storeBanner(data.storeError);
     STATE.events = data.events || {};
     STATE.notices = data.notices || [];
     STATE.unscheduled = data.unscheduled || [];
