@@ -275,12 +275,14 @@ async function backfillSanctions() {
 // 이 목록을 통째로 다시 만든다.
 const RESYNC_MS = 3 * 60 * 1000;
 let managerIds = new Set();
+let resyncPresent = new Map(); // 마지막으로 다시 맞출 때 방에 있던 매니저: 아이디 → 닉네임
 let lastResync = { at: 0, ok: false, count: 0 };
 let resyncing = false;
 function resyncManagers() {
   if (resyncing || chatStatus.state !== 'live') return;
   resyncing = true;
   const fresh = new Set();
+  const freshPresent = new Map();
   let gotList = false;
   const tmp = new SoopChat(STREAMER, { offlineRetryMs: 24 * 3600 * 1000 }).start();
   let done = false;
@@ -296,11 +298,16 @@ function resyncManagers() {
       return;
     }
     managerIds = fresh;
+    resyncPresent = freshPresent;
   };
   tmp.on('packet', ({ code, parts }) => {
     if (code !== 4 || parts.length <= 9) return;
     gotList = true;
-    for (let i = 1; i + 2 < parts.length; i += 3) if (isManager(parts[i + 2])) fresh.add(normId(parts[i]));
+    for (let i = 1; i + 2 < parts.length; i += 3) {
+      if (!isManager(parts[i + 2])) continue;
+      fresh.add(normId(parts[i]));
+      freshPresent.set(normId(parts[i]), parts[i + 1] || '');
+    }
   });
   tmp.on('status', (st) => { if (st.state !== 'live' && st.state !== 'connecting') finish(); });
   setTimeout(finish, 20000); // 목록은 접속 후 몇 초 안에 다 온다
@@ -571,7 +578,7 @@ function startChat() {
   chat = new SoopChat(STREAMER).start();
   chat.on('status', (s) => {
     // 끊겼다가 다시 들어가면 참여자 목록을 처음부터 다시 받는다.
-    if (s.state !== 'live') { viewers.clear(); conns.clear(); managerIds = new Set(); }
+    if (s.state !== 'live') { viewers.clear(); conns.clear(); managerIds = new Set(); resyncPresent = new Map(); }
     else connectedAt = Date.now();
     chatStatus = { state: s.state, message: s.message, title: s.title || '' };
     console.log(`[watch] ${STREAMER}: ${s.state} - ${s.message}`);
@@ -693,6 +700,14 @@ function managers() {
   const list = [];
   for (const [id, v] of presentUsers()) {
     if (managerIds.has(id)) list.push({ id, nick: v.nick, joinedAt: v.joinedAt || connectedAt, macro: macroOf(id) });
+  }
+  // 채팅방 연결이 입장 알림을 놓쳐도, 3분마다 새로 받는 전체 목록(6분 안의 것)에 있으면 참여 중으로 본다.
+  if (lastResync.ok && Date.now() - lastResync.at < 6 * 60 * 1000) {
+    const have = new Set(list.map((m) => m.id));
+    for (const [id, nick] of resyncPresent) {
+      if (have.has(id) || !managerIds.has(id)) continue;
+      list.push({ id, nick: nickNow.get(id) || nick, joinedAt: connectedAt, macro: macroOf(id) });
+    }
   }
   list.sort((a, b) => a.joinedAt - b.joinedAt);
   return { live: chatStatus.state === 'live', state: chatStatus.state, list, checkedAt: lastResync.at, checkOk: lastResync.ok };

@@ -148,7 +148,9 @@ class SoopChat extends EventEmitter {
       }, 1000);
     });
 
+    let lastMsgAt = Date.now();
     ws.on('message', (text) => {
+      lastMsgAt = Date.now();
       const pkt = parsePacket(text);
       if (!pkt) return;
       this.emit('packet', pkt);
@@ -156,7 +158,16 @@ class SoopChat extends EventEmitter {
         joined = true;
         this.retry = 0;
         clearInterval(this._joinTimer);
-        this._ping = setInterval(() => ws.readyState === 1 && ws.send(pingPacket()), 60_000);
+        // 1분마다 ping. 연결이 겉으로만 살아 있고 5분 넘게 아무것도 안 오면 끊고 다시 붙는다
+        // (2026-12-21: 6시간 붙어 있던 연결에 입장 알림이 안 와서 작업실에 매니저가 안 떴다).
+        this._ping = setInterval(() => {
+          if (ws.readyState !== 1) return;
+          if (Date.now() - lastMsgAt > 5 * 60_000) {
+            console.log(`[soop-chat] ${this.bid}: 5분 넘게 받은 게 없어서 다시 연결`);
+            return ws.close();
+          }
+          ws.send(pingPacket());
+        }, 60_000);
         // 방송이 끝나도 채팅방은 한동안 열려 있어서 연결이 안 끊긴다.
         // 그래서 1분마다 방송이 아직 켜져 있는지 직접 확인하고, 꺼졌으면 나온다.
         // 방송 중에 제목을 바꾸면 이때 같이 알아채서 'title' 이벤트로 알린다.
