@@ -66,11 +66,7 @@
   .tool-btn{display:inline-flex;align-items:center;padding:7px 14px;border-radius:999px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-ink);font-size:13px;font-weight:700;text-decoration:none;box-shadow:var(--shadow);white-space:nowrap;}
   .tool-btn:hover{filter:brightness(1.08);}
   .mgr{display:inline-flex;align-items:center;gap:6px 8px;flex-wrap:wrap;justify-content:flex-start;padding:7px 10px 7px 12px;border-radius:18px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);font-size:12.5px;color:var(--text-dim);max-width:100%;}
-  .mgr-line{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin:6px 0 4px;}
-  /* 🏆 이상호 롤 솔랭 티어 */
-  .lol-tier{display:inline-flex;align-items:center;gap:4px 8px;flex-wrap:wrap;padding:7px 12px;border-radius:18px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);font-size:13px;line-height:22px;color:var(--text-dim);text-decoration:none;}
-  .lol-tier:hover{border-color:var(--accent);}
-  .lol-tier b{color:var(--text);}
+  .mgr-row{margin:6px 0 4px;}
   .mgr-dot{width:8px;height:8px;border-radius:50%;background:#1F9D55;box-shadow:0 0 0 3px rgba(31,157,85,.18);flex:none;}
   .mgr.off .mgr-dot{background:var(--text-dim);box-shadow:none;}
   .mgr-count b{color:var(--text);}
@@ -596,6 +592,23 @@
   .guide-link .tx b{font-size:13.5px;}
   .guide-link .tx span{font-size:11.5px;color:var(--text-dim);}
   .guide-link .go{margin-left:auto;flex:none;color:var(--text-dim);}
+  /* 🏆 이상호 롤 티어 · 최근 전적 */
+  .lol-acc + .lol-acc{margin-top:14px;padding-top:14px;border-top:1px solid var(--border);}
+  .lol-top{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;font-size:12.5px;color:var(--text-dim);}
+  .lol-top a{color:var(--text-dim);}
+  .lol-top b{font-size:15px;color:var(--text);}
+  .lol-sum{font-size:12.5px;color:var(--text-dim);margin:4px 0 6px;}
+  .lol-g{display:grid;grid-template-columns:30px 34px minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 8px;border-left:3px solid var(--border);border-radius:6px;font-size:12.5px;background:var(--surface-2);}
+  .lol-g + .lol-g{margin-top:4px;}
+  .lol-g.win{border-left-color:var(--sat);} .lol-g.lose{border-left-color:var(--danger);}
+  .lol-g img{width:30px;height:30px;border-radius:6px;display:block;background:var(--border);}
+  .lol-g .r{font-weight:800;color:var(--text-dim);}
+  .lol-g.win .r{color:var(--sat);} .lol-g.lose .r{color:var(--danger);}
+  .lol-g b,.lol-g small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .lol-g small{font-size:11.5px;color:var(--text-dim);}
+  .lol-g .t{text-align:right;}
+  @media (max-width:560px){ .lol-g{grid-template-columns:26px 26px minmax(0,1fr) 70px 78px;gap:6px;padding:5px 6px;} .lol-g img{width:26px;height:26px;} }
+  .lol-more{margin-top:6px;padding:4px 10px;font-size:12px;}
   .empty{font-size:12.5px;color:var(--text-dim);text-align:center;padding:14px 4px;border:1px dashed var(--border);border-radius:10px;}
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:12.5px;box-shadow:var(--shadow);z-index:30;}
   [hidden]{display:none!important;}
@@ -612,7 +625,6 @@
   "use strict";
   var STATE = { events:{}, notices:[], unscheduled:[], memos:[], files:[], managers:{live:false,state:'',list:[]}, sanctionRules:{text:''}, meta:{streamer:'이상호', boardUrl:'', crawledAtLabel:''} };
   var LINKS = [
-    { label: '🔗 딥롤', url: 'https://www.deeplol.gg/aram?hl=ko' },
     { label: '🔗 숲롤', url: 'https://sooplol.com/streamer/8' },
     { label: '🔗 숲로그', url: 'https://sooplog.kr/streamer/%EC%9D%B4%EC%83%81%ED%98%B8' },
     { label: '🔗 배그시트지', url: 'https://docs.google.com/spreadsheets/d/1lNsABxM4BWOXQFCysYlG-K-8IIBR73yxN8EOGRZmUdI/edit?gid=2113238347#gid=2113238347' },
@@ -1533,6 +1545,68 @@
   // 날짜 미정 일정 카드 접기 (제목 누르기, 이 브라우저에 기억). 접으면 제목 줄과 개수만.
   var TBD_OPEN = true;
   try { TBD_OPEN = localStorage.getItem('tbd-open') !== '0'; } catch(e) {}
+  // ---- 🏆 이상호 롤 티어 · 최근 전적 — 서버 /api/lol (lol-tier.js) 이 10분에 한 번 받아 둔 것 ----
+  var LOL = null, LOL_ERR = '', LOL_BUSY = false, LOL_MORE = {};
+  var LOL_OPEN = true; try { LOL_OPEN = localStorage.getItem('lolOpen') !== '0'; } catch(e){}
+  var LOL_TIERS = { IRON:'아이언', BRONZE:'브론즈', SILVER:'실버', GOLD:'골드', PLATINUM:'플래티넘', EMERALD:'에메랄드', DIAMOND:'다이아몬드', MASTER:'마스터', GRANDMASTER:'그랜드마스터', CHALLENGER:'챌린저' };
+  var LOL_QUEUES = { 0:'사용자 설정', 400:'일반', 420:'솔랭', 430:'일반', 440:'자랭', 450:'칼바람', 480:'신속', 490:'빠른 대전', 700:'격전', 720:'칼바람 격전', 900:'우르프', 1700:'아레나', 1900:'우르프', 2400:'증강 칼바람' };
+  function lolKda(k, d, a){ return d ? ((k + a) / d).toFixed(2) : 'Perfect'; }
+  function lolGameHTML(g){
+    var cls = g.remake ? '' : g.win ? ' win' : ' lose';
+    return '<div class="lol-g'+cls+'">'+
+      (g.img ? '<img src="'+esc(g.img)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span></span>')+
+      '<span class="r">'+(g.remake ? '다시' : g.win ? '승리' : '패배')+'</span>'+
+      '<span><b>'+esc(g.name || '챔피언 '+g.champ)+'</b><small>'+esc((LOL_QUEUES[g.queue] || '기타')+(g.pos ? ' · '+g.pos : ''))+'</small></span>'+
+      '<span><b>'+esc(g.k+' / '+g.d+' / '+g.a)+'</b><small>평점 '+lolKda(g.k, g.d, g.a)+'</small></span>'+
+      '<span class="t"><b>'+esc(ago2(g.at))+'</b><small>'+Math.floor(g.sec / 60)+'분 · CS '+esc(g.cs)+'</small></span>'+
+    '</div>';
+  }
+  function lolAccHTML(t){
+    var d = t.data;
+    var top = '<div class="lol-top"><a href="'+esc(t.url)+'" target="_blank" rel="noopener" title="딥롤 전적 새 창으로">'+esc(t.id)+' ↗</a>';
+    if(!d) return '<div class="lol-acc">'+top+'</div><div class="empty">'+(LOL.busy ? '받는 중…' : '아직 받지 못했어요')+'</div></div>';
+    var n = (d.w||0) + (d.l||0), apex = /^(MASTER|GRANDMASTER|CHALLENGER)$/.test(d.tier); // 마스터부터는 단계(1~4)가 없다
+    top += '<b>'+(d.tier ? esc(LOL_TIERS[d.tier] || d.tier)+(apex || !d.div ? '' : ' '+esc(d.div))+' '+esc(d.lp)+'점' : '배치 전')+'</b>'+
+      (n ? '<span>이번 시즌 솔랭 '+esc(d.w)+'승 '+esc(d.l)+'패 ('+Math.round(d.w / n * 100)+'%)</span>' : '')+'</div>';
+    var gs = d.games || [], real = gs.filter(function(g){ return !g.remake; });
+    if(!gs.length) return '<div class="lol-acc">'+top+'<div class="empty">'+(d.gamesFail ? '최근 전적을 받지 못했어요' : '최근 전적이 없어요')+'</div></div>';
+    var s = real.reduce(function(o, g){ o.w += g.win ? 1 : 0; o.k += g.k; o.d += g.d; o.a += g.a; return o; }, {w:0,k:0,d:0,a:0});
+    var more = LOL_MORE[t.id], show = more ? gs : gs.slice(0, 5);
+    return '<div class="lol-acc">'+top+
+      (real.length ? '<div class="lol-sum">최근 '+real.length+'판 '+s.w+'승 '+(real.length - s.w)+'패 · 평점 '+lolKda(s.k, s.d, s.a)+'</div>' : '')+
+      show.map(lolGameHTML).join('')+
+      (gs.length > 5 ? '<button type="button" class="btn lol-more" data-action="lol-more" data-id="'+esc(t.id)+'">'+(more ? '접기' : '더 보기 ('+(gs.length - 5)+'판)')+'</button>' : '')+
+    '</div>';
+  }
+  function lolHTML(){
+    var head = '<h2 style="font-weight:800;font-size:17px;margin:0 '+(LOL_OPEN?'0 6px':'')+';display:flex;align-items:center;gap:6px;">'+
+      '<button type="button" data-action="lol-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(LOL_OPEN?'▾':'▸')+' 🏆 롤 티어 · 최근 전적</button>'+helpBtn('lol')+
+      (LOL_OPEN ? '<button type="button" class="btn" data-action="lol-refresh" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;"'+(LOL_BUSY?' disabled':'')+'>'+(LOL_BUSY?'받는 중…':'⟳ 새로고침')+'</button>'
+                : '<button type="button" class="btn" data-action="lol-toggle" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
+      helpText('lol', '이상호 롤 계정 두 개의 솔로랭크 티어와 최근 10판이에요. 10분에 한 번 새로 받고, ⟳ 새로고침을 누르면 바로 다시 받아요 (1분에 한 번). 딥롤에서 받을 때는 딥롤에 올라온 전적까지만 나와요. 방금 끝난 판이 없으면 아이디를 눌러 딥롤에서 전적 갱신을 누른 뒤 ⟳ 를 눌러 주세요.');
+    if(!LOL_OPEN) return '<section class="card" id="lol-card">'+head+'</section>';
+    if(!LOL) return '<section class="card" id="lol-card">'+head+'<div class="empty">'+(LOL_ERR ? '전적을 받지 못했어요 ('+esc(LOL_ERR)+')' : '받는 중…')+'</div></section>';
+    var f = LOL.accounts.map(function(t){ return t.data; }).filter(Boolean)[0];
+    var up = LOL.accounts.map(function(t){ return t.data && t.data.updatedAt ? t.id.split('#')[0]+' '+ago2(t.data.updatedAt) : ''; }).filter(Boolean);
+    var sub = f ? '<p class="lol-sum" style="margin:0 0 10px;">'+esc(ago2(f.at))+'에 받음 · 출처 '+esc(f.src)+(up.length ? ' · 딥롤 갱신: '+esc(up.join(', ')) : '')+'</p>' : '';
+    return '<section class="card" id="lol-card">'+head+sub+LOL.accounts.map(lolAccHTML).join('')+'</section>';
+  }
+  // 이 칸만 다시 그린다 (메모장에 쓰던 글이나 떠 있는 창은 건드리지 않게)
+  function lolDraw(){ var box = document.getElementById('lol-card'); if(box) box.outerHTML = lolHTML(); }
+  async function loadLol(){
+    try { LOL = await api('GET', '/api/lol'); LOL_ERR = ''; }
+    catch(e){ LOL_ERR = (e && e.message) || '실패'; }
+    lolDraw();
+    if(LOL && LOL.busy && !LOL_BUSY) setTimeout(loadLol, 4000); // 서버가 받는 중이면 곧 다시
+  }
+  async function refreshLol(){
+    if(LOL_BUSY) return;
+    LOL_BUSY = true; lolDraw();
+    try { LOL = await api('POST', '/api/lol/refresh'); LOL_ERR = ''; toast('롤 전적을 새로 받았어요.'); }
+    catch(e){ toast(e.message); }
+    LOL_BUSY = false; lolDraw();
+  }
+
   function unscheduledHTML(){
     var n = STATE.unscheduled.length;
     var head = '<h2 style="font-weight:800;font-size:17px;margin:0 '+(TBD_OPEN?'0 10px':'')+';display:flex;align-items:center;gap:6px;">'+
@@ -1802,24 +1876,6 @@
     '</section>';
   }
 
-  // 제목 아래: 이상호 롤 솔랭 티어 (서버가 10분에 한 번 받음, lol-tier.js). 누르면 딥롤 전적
-  var LOL_TIERS = { IRON:'아이언', BRONZE:'브론즈', SILVER:'실버', GOLD:'골드', PLATINUM:'플래티넘', EMERALD:'에메랄드', DIAMOND:'다이아몬드', MASTER:'마스터', GRANDMASTER:'그랜드마스터', CHALLENGER:'챌린저' };
-  function lolTierHTML(){ return (STATE.lolTier || []).map(lolTierOne).join(''); }
-  function lolTierOne(t){
-    var d = t.data;
-    if(!d) return '';
-    var body, tip = t.id + ' · 솔로랭크';
-    if(!d.tier) body = '<b>배치 전</b>';
-    else {
-      var apex = /^(MASTER|GRANDMASTER|CHALLENGER)$/.test(d.tier); // 마스터부터는 단계(1~4)가 없다
-      var n = d.w + d.l;
-      body = '<b>'+esc(LOL_TIERS[d.tier] || d.tier)+(apex || !d.div ? '' : ' '+esc(d.div))+' '+esc(d.lp)+'점</b>'+
-        (n ? '<span>'+esc(d.w)+'승 '+esc(d.l)+'패 · 승률 '+Math.round(d.w / n * 100)+'%</span>' : '');
-    }
-    tip += '\n' + new Date(d.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}) + ' 기준 (' + d.src + ')\n누르면 딥롤 전적이 열려요';
-    return '<a class="lol-tier" href="'+esc(t.url)+'" target="_blank" rel="noopener" title="'+esc(tip)+'"><span>🏆 '+esc(t.id.split('#')[0])+'</span>'+body+'</a>';
-  }
-
   // 제목 아래: 지금 방송 채팅방에 들어와 있는 매니저 (예: ● 방송 참여 중 매니저 5명 · 하늘하늘_ · 데스 …)
   function managersHTML(){
     var m = STATE.managers || {list:[]};
@@ -1979,7 +2035,7 @@
             '<button type="button" class="tool-btn" data-action="open-notes">📰 패치 노트</button>'+
             '<button type="button" class="tool-btn" data-action="open-push">🔔 방송 알림</button>'+
           '</div>'+
-          '<div class="mgr-line">'+lolTierHTML()+'<div class="mgr-row">'+managersHTML()+'</div></div>'+
+          '<div class="mgr-row">'+managersHTML()+'</div>'+
         '</div>'+
       '</div>'+
       '<div class="top">'+
@@ -1989,7 +2045,7 @@
           // ⟳ 공지 새로고침은 '최근 방송 공지' 제목 옆으로 옮김 (sidebarHTML)
         '</div>'+
       '</div>'+
-      '<div class="layout"><div style="display:flex;flex-direction:column;gap:18px;">'+calendarHTML()+unscheduledHTML()+sllHTML()+'</div><div style="display:flex;flex-direction:column;gap:18px;">'+memoBlockHTML()+sidebarHTML()+guideHTML()+adminHTML()+filesHTML()+'</div></div>'+
+      '<div class="layout"><div style="display:flex;flex-direction:column;gap:18px;">'+calendarHTML()+unscheduledHTML()+lolHTML()+sllHTML()+'</div><div style="display:flex;flex-direction:column;gap:18px;">'+memoBlockHTML()+sidebarHTML()+guideHTML()+adminHTML()+filesHTML()+'</div></div>'+
       // 📝 메모장 겹쳐 보기 창 (⧉ 띄워 보기로 열고, 열어 둔 채로 다른 칸도 쓸 수 있다)
       memoPanelHTML()+
       '<div id="modal-slot"></div>';
@@ -2157,7 +2213,6 @@
     STATE.files = data.files || [];
     STATE.meta = data.meta || STATE.meta;
     STATE.managers = data.managers || STATE.managers;
-    STATE.lolTier = data.lolTier || STATE.lolTier;
     STATE.sanctionRules = data.sanctionRules || STATE.sanctionRules;
     STATE.patchNotes = data.patchNotes || STATE.patchNotes;
     STATE.leagueScores = data.leagueScores || STATE.leagueScores || {};
@@ -2497,6 +2552,9 @@
     if(action==='audit-del'){ api('DELETE','/api/audit/'+el.getAttribute('data-ts')).then(function(r){ ADM.audit=r; stashMemoDraft(); render(); }).catch(function(e){ toast('지우기 실패: '+e.message); }); return; }
     if(action==='audit-clear'){ if(!confirm('변경 기록을 모두 지울까요? 다른 매니저 화면에서도 지워져요.')) return; api('DELETE','/api/audit').then(function(r){ ADM.audit=r; toast('변경 기록을 모두 지웠어요'); stashMemoDraft(); render(); }).catch(function(e){ toast('지우기 실패: '+e.message); }); return; }
     if(action==='backup-del'){ if(!confirm('이 백업을 삭제할까요? 삭제하면 이 백업으로는 되돌릴 수 없어요.')) return; api('DELETE','/api/backups/'+encodeURIComponent(el.getAttribute('data-id'))).then(function(r){ ADM.backups=r.list; toast('백업을 삭제했어요'); stashMemoDraft(); render(); }).catch(function(e){ toast('삭제 실패: '+e.message); }); return; }
+    if(action==='lol-toggle'){ LOL_OPEN = !LOL_OPEN; try { localStorage.setItem('lolOpen', LOL_OPEN ? '1' : '0'); } catch(e){} lolDraw(); return; }
+    if(action==='lol-more'){ var lid = el.getAttribute('data-id'); LOL_MORE[lid] = !LOL_MORE[lid]; lolDraw(); return; }
+    if(action==='lol-refresh'){ refreshLol(); return; }
     if(action==='open-rules'){ openRulesModal(false); return; }
     if(action==='open-notes'){ openNotesModal(false); return; }
     if(action==='memo-panel' && isMobile()){
@@ -2736,6 +2794,8 @@
   loadAdmin();
   setInterval(loadAdmin, 60000);
   loadSll();
+  loadLol();
+  setInterval(function(){ if(!document.hidden) loadLol(); }, 5*60*1000); // 🏆 롤 티어 · 최근 전적 (서버는 10분에 한 번 받음)
   // ⚽ 숲뿌리그 칸은 대회가 끝나 화면에서 뺐다 (leagueHTML · loadLg* 코드는 남겨 둠, 다시 쓰려면 위 render() 와 여기에 되돌리기)
   setInterval(function(){ if(!document.hidden) loadSll(); }, 3*60*1000); // 🎮 SLL 대회 정보 (서버도 3분 기억)
   // 방송 참여 중 매니저는 5초마다 따로 받아와서 그 칸만 다시 그린다

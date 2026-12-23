@@ -66,6 +66,7 @@ watch.mount(app);
 push.mount(app); // 🔔 방송 알림 (웹 푸시)
 asdfc.mount(app); // ⚽ 숲뿌리그 선수 정보 (asdfc.kr 스쿼드 · 공식경기)
 sll.mount(app); // 🎮 SLL 대회 정보 (SOOP e스포츠 GGGL)
+lolTier.mount(app); // 🏆 이상호 롤 티어 · 최근 전적
 
 // 지금 돌고 있는 버전 (배포 확인용, /deploy-site 가 씀). Render 가 배포한 커밋을 RENDER_GIT_COMMIT 으로 넣어준다.
 const STARTED_AT = Date.now();
@@ -92,7 +93,7 @@ async function sendState(res) {
   // (20초마다 이 API를 부르기 때문에 파일 내용을 같이 보내면 안 됩니다).
   const patchNotes = await getState('patchNotes', { text: DEFAULT_PATCH_NOTES, updatedAt: 0 });
   const leagueScores = await getState('leagueScores', {});
-  res.json({ events, notices, unscheduled, memos, meta, files, sanctionRules, patchNotes, leagueScores, managers: watch.managers(), lolTier: lolTier.get(), storeError: storeError() });
+  res.json({ events, notices, unscheduled, memos, meta, files, sanctionRules, patchNotes, leagueScores, managers: watch.managers(), storeError: storeError() });
 }
 
 // ---- 메모장 (여러 페이지) ----
