@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-season="winter">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -623,8 +623,10 @@
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:12.5px;box-shadow:var(--shadow);z-index:30;}
   [hidden]{display:none!important;}
 </style>
+<link rel="stylesheet" href="/winter.css">
 </head>
 <body>
+<script src="/winter.js"></script>
 <div id="app"><div style="padding:40px;text-align:center;color:var(--text-dim);">불러오는 중…</div></div>
 <script src="/auth.js"></script>
 <script src="/app-refresh.js"></script>
@@ -2087,6 +2089,7 @@
             '<button type="button" class="tool-btn" data-action="open-rules">📋 제재 기준</button>'+
             '<button type="button" class="tool-btn" data-action="open-notes">📰 패치 노트</button>'+
             '<button type="button" class="tool-btn" data-action="open-push">🔔 방송 알림</button>'+
+            (window.WINTER ? '<button type="button" class="tool-btn" data-action="snow-toggle" title="작업실에 내리는 눈을 끄고 켜기 (이 브라우저만)">'+(WINTER.isOn() ? '❄️ 눈 끄기' : '❄️ 눈 내리기')+'</button>' : '')+
           '</div>'+
           '<div class="mgr-row">'+managersHTML()+'</div>'+
         '</div>'+
@@ -2566,6 +2569,7 @@
     if(action==='memo-rename'){ var mp=(STATE.memos||[]).find(function(x){return x.id===el.getAttribute('data-id');}); if(mp) openMemoPageModal(mp); return; }
     if(action==='logout'){ if(confirm('로그아웃할까요?')) api('POST','/api/logout').then(function(){ location.href='/login.html'; }); return; }
     if(action==='open-unicode'){ if(window.openUnicodeModal) window.openUnicodeModal(); return; }
+    if(action==='snow-toggle'){ el.textContent = WINTER.toggle() ? '❄️ 눈 끄기' : '❄️ 눈 내리기'; return; }
     if(action==='open-push'){ if(window.openPushModal) window.openPushModal(); return; }
     if(action==='notice-more'){
       // 화면 전체를 다시 그리지 않고 그 공지만 바꾼다 (공지 목록 스크롤 위치 유지)
