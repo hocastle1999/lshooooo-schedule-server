@@ -254,7 +254,9 @@
   .modal{position:relative;}
   .modal-x{position:absolute;top:10px;right:12px;font:inherit;font-size:18px;line-height:1;background:none;border:none;color:var(--text-dim);cursor:pointer;padding:4px 6px;border-radius:8px;z-index:1;}
   .modal-x:hover{color:var(--text);background:var(--surface-2);}
-  .memo-panel{position:fixed;top:12px;right:12px;bottom:12px;width:min(460px,calc(100vw - 24px));z-index:15;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);}
+  .memo-panel,.lol-panel{position:fixed;top:12px;right:12px;bottom:12px;width:min(460px,calc(100vw - 24px));z-index:15;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);}
+  .lol-panel{background:var(--surface);}
+  .memo-panel.mp-front,.lol-panel.mp-front{z-index:16;} /* 마지막에 누른 창이 위로 */
   .mp-scroll{flex:1;min-height:0;overflow-y:auto;position:relative;container-type:inline-size;}
   .mp-scroll > .card{min-height:100%;box-sizing:border-box;}
   /* 위쪽 띠를 끌어 옮기고, 오른쪽 아래 모서리를 끌어 크기를 바꾼다 */
@@ -615,6 +617,7 @@
   .lol-g small{font-size:11.5px;color:var(--text-dim);}
   .lol-g .t{text-align:right;}
   @media (max-width:560px){ .lol-mark{--e:68px;} .lol-rank{font-size:19px;} .lol-g{grid-template-columns:26px 26px minmax(0,1fr) 70px 78px;gap:6px;padding:5px 6px;} .lol-g img{width:26px;height:26px;} }
+  @container (max-width:480px){ .lol-mark{--e:68px;} .lol-rank{font-size:19px;} .lol-g{grid-template-columns:26px 26px minmax(0,1fr) 70px 78px;gap:6px;padding:5px 6px;} .lol-g img{width:26px;height:26px;} }
   .lol-more{margin-top:6px;padding:4px 10px;font-size:12px;}
   .empty{font-size:12.5px;color:var(--text-dim);text-align:center;padding:14px 4px;border:1px dashed var(--border);border-radius:10px;}
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:12.5px;box-shadow:var(--shadow);z-index:30;}
@@ -1592,13 +1595,21 @@
       (gs.length > 5 ? '<button type="button" class="btn lol-more" data-action="lol-more" data-id="'+esc(t.id)+'">'+(more ? '접기' : '더 보기 ('+(gs.length - 5)+'판)')+'</button>' : '')+
     '</div>';
   }
+  // 겹쳐 보기 창(⧉ 띄워 보기)에 떠 있으면 원래 자리는 비워 둔다. 메모장과 같은 방식.
+  var LOL_PANEL = false;
+  try { LOL_PANEL = localStorage.getItem('lol-panel') === '1'; } catch(e) {}
+  function lolBlockHTML(){ return LOL_PANEL && !isMobile() ? '' : lolHTML(); }
   function lolHTML(){
-    var head = '<h2 style="font-weight:800;font-size:17px;margin:0 '+(LOL_OPEN?'0 6px':'')+';display:flex;align-items:center;gap:6px;">'+
-      '<button type="button" data-action="lol-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(LOL_OPEN?'▾':'▸')+' 🏆 롤 티어 · 최근 전적</button>'+helpBtn('lol')+
-      (LOL_OPEN ? '<button type="button" class="btn" data-action="lol-refresh" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;"'+(LOL_BUSY?' disabled':'')+'>'+(LOL_BUSY?'받는 중…':'⟳ 새로고침')+'</button>'
-                : '<button type="button" class="btn" data-action="lol-toggle" style="margin-left:auto;padding:4px 10px;font-size:12px;flex:none;">보기</button>')+'</h2>'+
-      helpText('lol', '이상호 롤 계정 두 개의 솔로랭크 티어와 최근 10판이에요. 10분에 한 번 새로 받고, ⟳ 새로고침을 누르면 바로 다시 받아요 (1분에 한 번). 딥롤에서 받을 때는 딥롤에 올라온 전적까지만 나와요. 방금 끝난 판이 없으면 아이디를 눌러 딥롤에서 전적 갱신을 누른 뒤 ⟳ 를 눌러 주세요.');
-    if(!LOL_OPEN) return '<section class="card" id="lol-card">'+head+'</section>';
+    var pop = LOL_PANEL && !isMobile(), open = LOL_OPEN || pop; // 띄운 창에서는 늘 펼친 채로
+    var popBtn = pop || isMobile() ? '' : '<button type="button" class="btn" data-action="lol-panel" title="롤 티어 · 최근 전적을 화면에 겹쳐 띄우기" style="padding:4px 10px;font-size:12px;flex:none;">⧉ 띄워 보기</button>';
+    var head = '<h2 style="font-weight:800;font-size:17px;margin:0 '+(open?'0 6px':'')+';display:flex;align-items:center;gap:6px;">'+
+      (pop ? '<span>🏆 롤 티어 · 최근 전적</span>'
+           : '<button type="button" data-action="lol-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(open?'▾':'▸')+' 🏆 롤 티어 · 최근 전적</button>')+helpBtn('lol')+
+      '<span style="margin-left:auto;display:flex;gap:6px;flex:none;">'+
+      (open ? '<button type="button" class="btn" data-action="lol-refresh" style="padding:4px 10px;font-size:12px;flex:none;"'+(LOL_BUSY?' disabled':'')+'>'+(LOL_BUSY?'받는 중…':'⟳ 새로고침')+'</button>'
+            : '<button type="button" class="btn" data-action="lol-toggle" style="padding:4px 10px;font-size:12px;flex:none;">보기</button>')+popBtn+'</span></h2>'+
+      helpText('lol', '이상호 롤 계정 두 개의 솔로랭크 티어와 최근 10판이에요. 10분에 한 번 새로 받고, ⟳ 새로고침을 누르면 바로 다시 받아요 (1분에 한 번). 딥롤에서 받을 때는 딥롤에 올라온 전적까지만 나와요. 방금 끝난 판이 없으면 아이디를 눌러 딥롤에서 전적 갱신을 누른 뒤 ⟳ 를 눌러 주세요. PC에서는 ⧉ 띄워 보기로 따로 띄워서 옮기고 크기를 바꿀 수 있어요.');
+    if(!open) return '<section class="card" id="lol-card">'+head+'</section>';
     if(!LOL) return '<section class="card" id="lol-card">'+head+'<div class="empty">'+(LOL_ERR ? '전적을 받지 못했어요 ('+esc(LOL_ERR)+')' : '받는 중…')+'</div></section>';
     var f = LOL.accounts.map(function(t){ return t.data; }).filter(Boolean)[0];
     var up = LOL.accounts.map(function(t){ return t.data && t.data.updatedAt ? t.id.split('#')[0]+' '+ago2(t.data.updatedAt) : ''; }).filter(Boolean);
@@ -1930,16 +1941,21 @@
   // 겹쳐 보기 창 위치·크기 (이 브라우저에 기억, 사람마다 따로)
   //   위쪽 띠를 끌어 옮기고 오른쪽 아래 모서리를 끌어 크기를 바꾼다 (글자 변환 창과 같은 방식).
   //   한 번도 옮기지 않았으면 원래처럼 오른쪽에 꽉 차게 뜬다.
-  var PANEL_GEO = null, panelDrag = null;
-  var PANEL_MIN_W = 360, PANEL_MIN_H = 260;
-  try {
-    PANEL_GEO = JSON.parse(localStorage.getItem('memo-panel-geo') || 'null');
-  } catch(e) { PANEL_GEO = null; }
+  //   창마다 따로 기억한다: memo = 📝 메모장, lol = 🏆 롤 티어 · 최근 전적
+  var panelDrag = null, PANEL_FRONT = '';
+  var PANELS = {
+    memo: { key:'memo-panel-geo', minW:360, minH:260, geo:null },
+    lol:  { key:'lol-panel-geo',  minW:370, minH:200, geo:null }
+  };
+  Object.keys(PANELS).forEach(function(k){
+    try { PANELS[k].geo = JSON.parse(localStorage.getItem(PANELS[k].key) || 'null'); } catch(e) { PANELS[k].geo = null; }
+  });
   // 화면 밖으로 나가지 않게 (창 크기를 줄였을 때도)
-  function panelClamp(g){
+  function panelClamp(g, k){
+    var p = PANELS[k];
     var vw = window.innerWidth, vh = window.innerHeight;
-    var w = Math.max(Math.min(g.w, vw - 16), Math.min(PANEL_MIN_W, vw - 16));
-    var h = Math.max(Math.min(g.h, vh - 16), Math.min(PANEL_MIN_H, vh - 16));
+    var w = Math.max(Math.min(g.w, vw - 16), Math.min(p.minW, vw - 16));
+    var h = Math.max(Math.min(g.h, vh - 16), Math.min(p.minH, vh - 16));
     var x = Math.min(Math.max(g.x, 8), vw - w - 8);
     var y = Math.min(Math.max(g.y, 8), vh - h - 8);
     return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
@@ -1949,9 +1965,9 @@
   }
   function memoPanelHTML(){
     if(isMobile() || !MEMO_PANEL) return '';
-    var style = PANEL_GEO ? ' style="'+panelStyle(panelClamp(PANEL_GEO))+'"' : '';
+    var geo = PANELS.memo.geo, style = geo ? ' style="'+panelStyle(panelClamp(geo, 'memo'))+'"' : '';
     // 글자 변환 창처럼 위쪽 띠를 끌면 옮기기, 오른쪽 아래 모서리를 끌면 크기 (따로 켜고 끌 필요 없음)
-    return '<aside class="memo-panel"'+style+'>'+
+    return '<aside class="memo-panel'+(PANEL_FRONT==='memo'?' mp-front':'')+'" data-panel="memo"'+style+'>'+
       '<div class="mp-bar" data-drag="move" title="끌어서 옮기기"><span>📝 메모장 · 끌어서 옮기기 · ◢ 모서리로 크기</span>'+
         '<span class="mp-bar-btns"><button type="button" class="btn" data-action="memo-geo-reset" title="처음 위치·크기(오른쪽에 꽉 차게)로">기본 위치로</button>'+
         '<button type="button" class="btn" data-action="memo-panel" title="겹쳐 보기 창을 닫고 원래 자리(오른쪽 칸)에서 보기">↙ 원래 자리로</button></span></div>'+
@@ -1961,18 +1977,38 @@
       '<div class="mp-grip" data-drag="size" title="끌어서 크기 조절"></div>'+
     '</aside>';
   }
-  function panelSave(){
-    try { localStorage.setItem('memo-panel-geo', PANEL_GEO ? JSON.stringify(PANEL_GEO) : ''); } catch(e) {}
+  // 한 번도 옮기지 않은 롤 창 자리: 화면 오른쪽 위 (메모장도 떠 있으면 그 왼쪽)
+  function lolPanelGeo(){
+    if(PANELS.lol.geo) return panelClamp(PANELS.lol.geo, 'lol');
+    var w = 440;
+    return panelClamp({ x: window.innerWidth - w - 12 - (MEMO_PANEL ? 490 : 0), y: 12, w: w, h: Math.min(680, window.innerHeight - 24) }, 'lol');
   }
+  function lolPanelHTML(){
+    if(isMobile() || !LOL_PANEL) return '';
+    return '<aside class="lol-panel'+(PANEL_FRONT==='lol'?' mp-front':'')+'" data-panel="lol" style="'+panelStyle(lolPanelGeo())+'">'+
+      '<div class="mp-bar" data-drag="move" title="끌어서 옮기기"><span>🏆 롤 티어 · 끌어서 옮기기 · ◢ 모서리로 크기</span>'+
+        '<span class="mp-bar-btns"><button type="button" class="btn" data-action="lol-geo-reset" title="처음 위치·크기로">기본 위치로</button>'+
+        '<button type="button" class="btn" data-action="lol-panel" title="겹쳐 보기 창을 닫고 원래 자리(날짜 미정 일정 아래)에서 보기">↙ 원래 자리로</button></span></div>'+
+      '<div class="mp-scroll">'+lolHTML()+'</div>'+
+      '<div class="mp-grip" data-drag="size" title="끌어서 크기 조절"></div>'+
+    '</aside>';
+  }
+  function panelSave(k){
+    try { localStorage.setItem(PANELS[k].key, PANELS[k].geo ? JSON.stringify(PANELS[k].geo) : ''); } catch(e) {}
+  }
+  function panelEl(k){ return document.querySelector('[data-panel="'+k+'"]'); }
   document.addEventListener('pointerdown', function(ev){
-    if(ev.button !== 0) return;
-    var h = ev.target.closest && ev.target.closest('.memo-panel [data-drag]');
-    if(!h || ev.target.closest('button')) return;
-    var panel = document.querySelector('.memo-panel'); if(!panel) return;
+    var panel = ev.target.closest && ev.target.closest('[data-panel]');
+    if(!panel) return;
+    var k = panel.getAttribute('data-panel');
+    PANEL_FRONT = k; // 누른 창을 위로
+    Object.keys(PANELS).forEach(function(o){ var el = panelEl(o); if(el) el.classList.toggle('mp-front', o === k); });
+    var h = ev.target.closest('[data-drag]');
+    if(ev.button !== 0 || !h || ev.target.closest('button')) return;
     ev.preventDefault();
     var r = panel.getBoundingClientRect();
-    panelDrag = { mode: h.getAttribute('data-drag'), sx: ev.clientX, sy: ev.clientY, g: { x: r.left, y: r.top, w: r.width, h: r.height } };
-    panelDrag.last = panelClamp(panelDrag.g);
+    panelDrag = { k: k, mode: h.getAttribute('data-drag'), sx: ev.clientX, sy: ev.clientY, g: { x: r.left, y: r.top, w: r.width, h: r.height } };
+    panelDrag.last = panelClamp(panelDrag.g, k);
     document.body.classList.add('mp-dragging');
     if(panelDrag.mode === 'size') document.body.classList.add('mp-sizing');
   });
@@ -1980,13 +2016,14 @@
     if(!panelDrag) return;
     var dx = ev.clientX - panelDrag.sx, dy = ev.clientY - panelDrag.sy, g = panelDrag.g;
     var n = panelDrag.mode === 'move' ? { x: g.x + dx, y: g.y + dy, w: g.w, h: g.h } : { x: g.x, y: g.y, w: g.w + dx, h: g.h + dy };
-    panelDrag.last = panelClamp(n);
-    var panel = document.querySelector('.memo-panel');
+    panelDrag.last = panelClamp(n, panelDrag.k);
+    var panel = panelEl(panelDrag.k);
     if(panel) panel.style.cssText = panelStyle(panelDrag.last);
   });
   function panelDragEnd(){
     if(!panelDrag) return;
-    PANEL_GEO = panelDrag.last; panelDrag = null; panelSave();
+    var k = panelDrag.k;
+    PANELS[k].geo = panelDrag.last; panelDrag = null; panelSave(k);
     placeGvModal(); // 대진 상세 창이 떠 있으면 옮긴 메모장을 피해 다시 자리 잡기
     document.body.classList.remove('mp-dragging', 'mp-sizing');
   }
@@ -1994,8 +2031,9 @@
   document.addEventListener('pointercancel', panelDragEnd);
   // 브라우저 창 크기가 바뀌면 화면 안으로 다시 맞춘다 (저장된 값은 그대로)
   window.addEventListener('resize', function(){
-    var panel = document.querySelector('.memo-panel');
-    if(panel && PANEL_GEO) panel.style.cssText = panelStyle(panelClamp(PANEL_GEO));
+    var memo = panelEl('memo'), lol = panelEl('lol');
+    if(memo && PANELS.memo.geo) memo.style.cssText = panelStyle(panelClamp(PANELS.memo.geo, 'memo'));
+    if(lol) lol.style.cssText = panelStyle(lolPanelGeo());
     placeGvModal();
   });
   window.addEventListener('scroll', function(){ placeGvModal(); }, {passive:true}); // 원래 자리 메모장이 화면에 들어오고 나갈 때
@@ -2036,6 +2074,7 @@
     }
     clearTimeout(renderWaitT);
     var memoKept = memoKeep();
+    var lolSc = document.querySelector('.lol-panel .mp-scroll'), lolTop = lolSc ? lolSc.scrollTop : 0;
     // 대진 상세 창을 띄운 채 메모장을 쓰다가(탭 바꾸기 · 겹쳐 보기 등) 화면을 다시 그려도 그 창은 닫지 않는다
     var keepSlot = document.querySelector('#modal-slot .gv-top') ? document.getElementById('modal-slot') : null;
     document.getElementById('app').innerHTML =
@@ -2059,12 +2098,13 @@
           // ⟳ 공지 새로고침은 '최근 방송 공지' 제목 옆으로 옮김 (sidebarHTML)
         '</div>'+
       '</div>'+
-      '<div class="layout"><div style="display:flex;flex-direction:column;gap:18px;">'+calendarHTML()+unscheduledHTML()+lolHTML()+sllHTML()+'</div><div style="display:flex;flex-direction:column;gap:18px;">'+memoBlockHTML()+sidebarHTML()+guideHTML()+adminHTML()+filesHTML()+'</div></div>'+
+      '<div class="layout"><div style="display:flex;flex-direction:column;gap:18px;">'+calendarHTML()+unscheduledHTML()+lolBlockHTML()+sllHTML()+'</div><div style="display:flex;flex-direction:column;gap:18px;">'+memoBlockHTML()+sidebarHTML()+guideHTML()+adminHTML()+filesHTML()+'</div></div>'+
       // 📝 메모장 겹쳐 보기 창 (⧉ 띄워 보기로 열고, 열어 둔 채로 다른 칸도 쓸 수 있다)
-      memoPanelHTML()+
+      memoPanelHTML()+lolPanelHTML()+
       '<div id="modal-slot"></div>';
     if(keepSlot){ var newSlot = document.getElementById('modal-slot'); newSlot.parentNode.replaceChild(keepSlot, newSlot); }
     memoRestore(memoKept);
+    lolSc = document.querySelector('.lol-panel .mp-scroll'); if(lolSc) lolSc.scrollTop = lolTop;
     placeGvModal();
     var btn = document.getElementById('refresh-btn');
     if(btn) btn.disabled = refreshing;
@@ -2569,6 +2609,8 @@
     if(action==='lol-toggle'){ LOL_OPEN = !LOL_OPEN; try { localStorage.setItem('lolOpen', LOL_OPEN ? '1' : '0'); } catch(e){} lolDraw(); return; }
     if(action==='lol-more'){ var lid = el.getAttribute('data-id'); LOL_MORE[lid] = !LOL_MORE[lid]; lolDraw(); return; }
     if(action==='lol-refresh'){ refreshLol(); return; }
+    if(action==='lol-panel'){ LOL_PANEL = !LOL_PANEL; PANEL_FRONT = LOL_PANEL ? 'lol' : PANEL_FRONT; try { localStorage.setItem('lol-panel', LOL_PANEL ? '1' : '0'); } catch(e){} stashMemoDraft(); render(); return; }
+    if(action==='lol-geo-reset'){ PANELS.lol.geo = null; panelSave('lol'); var lp = panelEl('lol'); if(lp) lp.style.cssText = panelStyle(lolPanelGeo()); return; }
     if(action==='open-rules'){ openRulesModal(false); return; }
     if(action==='open-notes'){ openNotesModal(false); return; }
     if(action==='memo-panel' && isMobile()){
@@ -2577,7 +2619,7 @@
     }
     if(action==='memo-fold'){ MEMO_FOLD=!MEMO_FOLD; try{ localStorage.setItem('memo-fold', MEMO_FOLD?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='cal-fold'){ CAL_FOLD=!CAL_FOLD; try{ localStorage.setItem('cal-fold', CAL_FOLD?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
-    if(action==='memo-geo-reset'){ PANEL_GEO=null; panelSave(); stashMemoDraft(); render(); return; }
+    if(action==='memo-geo-reset'){ PANELS.memo.geo=null; panelSave('memo'); stashMemoDraft(); render(); return; }
     if(action==='memo-panel'){ MEMO_PANEL=!MEMO_PANEL; try{ localStorage.setItem('memo-panel', MEMO_PANEL?'1':'0'); }catch(e){} stashMemoDraft(); render(); return; }
     if(action==='notes-more'){ var nm=document.getElementById('notes-more'); if(nm){ nm.hidden=!nm.hidden; el.textContent = nm.hidden ? el.getAttribute('data-label') : '이전 패치 노트 접기 ▴'; } return; }
     if(action==='edit-notes'){ openNotesModal(true); return; }
