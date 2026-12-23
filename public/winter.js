@@ -1,4 +1,4 @@
-// ❄️ 작업실에 내리는 눈. 버튼으로 끄고 켜며, 이 브라우저에만 기억한다.
+// ❄️ 작업실 · 시청자 검색 · 후원 룰렛에 내리는 눈. 버튼으로 끄고 켜며, 이 브라우저에만 기억한다.
 //   transform 만 움직여서 가볍다. 다른 탭을 보고 있으면 브라우저가 저절로 멈춘다.
 (function(){
   if(document.documentElement.getAttribute('data-season') !== 'winter') return;
@@ -29,4 +29,12 @@
     toggle: function(){ on = !on; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch(e) {} draw(); return on; }
   };
   draw();
+  // 시청자 검색 · 후원 룰렛의 끄기 버튼 (작업실 버튼은 index.html 이 그린다)
+  document.addEventListener('DOMContentLoaded', function(){
+    var btn = document.querySelector('[data-snow-toggle]');
+    if(!btn) return;
+    function label(){ btn.textContent = on ? '❄️ 눈 끄기' : '❄️ 눈 내리기'; }
+    label(); btn.hidden = false;
+    btn.addEventListener('click', function(){ window.WINTER.toggle(); label(); });
+  });
 })();
