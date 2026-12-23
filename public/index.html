@@ -594,9 +594,16 @@
   .guide-link .go{margin-left:auto;flex:none;color:var(--text-dim);}
   /* 🏆 이상호 롤 티어 · 최근 전적 */
   .lol-acc + .lol-acc{margin-top:14px;padding-top:14px;border-top:1px solid var(--border);}
-  .lol-top{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;font-size:12.5px;color:var(--text-dim);}
-  .lol-top a{color:var(--text-dim);}
-  .lol-top b{font-size:15px;color:var(--text);}
+  .lol-top{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:13px;line-height:1.35;color:var(--text-dim);}
+  .lol-top > div{min-width:0;}
+  .lol-id{display:inline-block;font-size:16px;font-weight:800;color:var(--text);text-decoration:none;}
+  .lol-id:hover{text-decoration:underline;}
+  .lol-id span{font-size:13px;font-weight:600;color:var(--text-dim);}
+  .lol-rank{font-size:21px;font-weight:800;line-height:1.3;color:var(--text);}
+  .lol-rank em{font-style:normal;color:var(--accent);margin-left:4px;}
+  /* 티어 마크: 원본(16:9) 가운데 1/4 에만 그림이 있어서 그 부분만 잘라 보여 준다 */
+  .lol-mark{--e:84px;flex:none;width:var(--e);height:calc(var(--e) * .765);overflow:hidden;}
+  .lol-mark img{display:block;width:calc(var(--e) * 4);max-width:none;margin:calc(var(--e) * -.687) 0 0 calc(var(--e) * -1.5);}
   .lol-sum{font-size:12.5px;color:var(--text-dim);margin:4px 0 6px;}
   .lol-g{display:grid;grid-template-columns:30px 34px minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 8px;border-left:3px solid var(--border);border-radius:6px;font-size:12.5px;background:var(--surface-2);}
   .lol-g + .lol-g{margin-top:4px;}
@@ -607,7 +614,7 @@
   .lol-g b,.lol-g small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .lol-g small{font-size:11.5px;color:var(--text-dim);}
   .lol-g .t{text-align:right;}
-  @media (max-width:560px){ .lol-g{grid-template-columns:26px 26px minmax(0,1fr) 70px 78px;gap:6px;padding:5px 6px;} .lol-g img{width:26px;height:26px;} }
+  @media (max-width:560px){ .lol-mark{--e:68px;} .lol-rank{font-size:19px;} .lol-g{grid-template-columns:26px 26px minmax(0,1fr) 70px 78px;gap:6px;padding:5px 6px;} .lol-g img{width:26px;height:26px;} }
   .lol-more{margin-top:6px;padding:4px 10px;font-size:12px;}
   .empty{font-size:12.5px;color:var(--text-dim);text-align:center;padding:14px 4px;border:1px dashed var(--border);border-radius:10px;}
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:12.5px;box-shadow:var(--shadow);z-index:30;}
@@ -1549,6 +1556,7 @@
   var LOL = null, LOL_ERR = '', LOL_BUSY = false, LOL_MORE = {};
   var LOL_OPEN = true; try { LOL_OPEN = localStorage.getItem('lolOpen') !== '0'; } catch(e){}
   var LOL_TIERS = { IRON:'아이언', BRONZE:'브론즈', SILVER:'실버', GOLD:'골드', PLATINUM:'플래티넘', EMERALD:'에메랄드', DIAMOND:'다이아몬드', MASTER:'마스터', GRANDMASTER:'그랜드마스터', CHALLENGER:'챌린저' };
+  var LOL_MARK = 'https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-'; // 라이엇 클라이언트 티어 마크
   var LOL_QUEUES = { 0:'사용자 설정', 400:'일반', 420:'솔랭', 430:'일반', 440:'자랭', 450:'칼바람', 480:'신속', 490:'빠른 대전', 700:'격전', 720:'칼바람 격전', 900:'우르프', 1700:'아레나', 1900:'우르프', 2400:'증강 칼바람' };
   function lolKda(k, d, a){ return d ? ((k + a) / d).toFixed(2) : 'Perfect'; }
   function lolGameHTML(g){
@@ -1563,17 +1571,23 @@
   }
   function lolAccHTML(t){
     var d = t.data;
-    var top = '<div class="lol-top"><a href="'+esc(t.url)+'" target="_blank" rel="noopener" title="딥롤 전적 새 창으로">'+esc(t.id)+' ↗</a>';
-    if(!d) return '<div class="lol-acc">'+top+'</div><div class="empty">'+(LOL.busy ? '받는 중…' : '아직 받지 못했어요')+'</div></div>';
-    var n = (d.w||0) + (d.l||0), apex = /^(MASTER|GRANDMASTER|CHALLENGER)$/.test(d.tier); // 마스터부터는 단계(1~4)가 없다
-    top += '<b>'+(d.tier ? esc(LOL_TIERS[d.tier] || d.tier)+(apex || !d.div ? '' : ' '+esc(d.div))+' '+esc(d.lp)+'점' : '배치 전')+'</b>'+
-      (n ? '<span>이번 시즌 솔랭 '+esc(d.w)+'승 '+esc(d.l)+'패 ('+Math.round(d.w / n * 100)+'%)</span>' : '')+'</div>';
+    var id = t.id.split('#');
+    var link = '<a class="lol-id" href="'+esc(t.url)+'" target="_blank" rel="noopener" title="딥롤 전적 새 창으로">'+esc(id[0])+' <span>#'+esc(id[1])+' ↗</span></a>';
+    if(!d) return '<div class="lol-acc"><div class="lol-top"><div>'+link+'</div></div><div class="empty">'+(LOL.busy ? '받는 중…' : '아직 받지 못했어요')+'</div></div>';
     var gs = d.games || [], real = gs.filter(function(g){ return !g.remake; });
-    if(!gs.length) return '<div class="lol-acc">'+top+'<div class="empty">'+(d.gamesFail ? '최근 전적을 받지 못했어요' : '최근 전적이 없어요')+'</div></div>';
     var s = real.reduce(function(o, g){ o.w += g.win ? 1 : 0; o.k += g.k; o.d += g.d; o.a += g.a; return o; }, {w:0,k:0,d:0,a:0});
+    var n = (d.w||0) + (d.l||0), apex = /^(MASTER|GRANDMASTER|CHALLENGER)$/.test(d.tier); // 마스터부터는 단계(1~4)가 없다
+    var name = LOL_TIERS[d.tier] || d.tier;
+    var top = '<div class="lol-top">'+
+      (LOL_TIERS[d.tier] ? '<span class="lol-mark"><img src="'+LOL_MARK+d.tier.toLowerCase()+'.png" alt="'+esc(name)+' 마크" referrerpolicy="no-referrer"></span>' : '')+
+      '<div>'+link+
+        '<div class="lol-rank">'+(d.tier ? esc(name)+(apex || !d.div ? '' : ' '+esc(d.div))+' <em>'+esc(d.lp)+'점</em>' : '배치 전')+'</div>'+
+        (n ? '<div>이번 시즌 솔랭 '+esc(d.w)+'승 '+esc(d.l)+'패 ('+Math.round(d.w / n * 100)+'%)</div>' : '')+
+        (real.length ? '<div>최근 '+real.length+'판 '+s.w+'승 '+(real.length - s.w)+'패 · 평점 '+lolKda(s.k, s.d, s.a)+'</div>' : '')+
+      '</div></div>';
+    if(!gs.length) return '<div class="lol-acc">'+top+'<div class="empty">'+(d.gamesFail ? '최근 전적을 받지 못했어요' : '최근 전적이 없어요')+'</div></div>';
     var more = LOL_MORE[t.id], show = more ? gs : gs.slice(0, 5);
     return '<div class="lol-acc">'+top+
-      (real.length ? '<div class="lol-sum">최근 '+real.length+'판 '+s.w+'승 '+(real.length - s.w)+'패 · 평점 '+lolKda(s.k, s.d, s.a)+'</div>' : '')+
       show.map(lolGameHTML).join('')+
       (gs.length > 5 ? '<button type="button" class="btn lol-more" data-action="lol-more" data-id="'+esc(t.id)+'">'+(more ? '접기' : '더 보기 ('+(gs.length - 5)+'판)')+'</button>' : '')+
     '</div>';
