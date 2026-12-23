@@ -66,7 +66,11 @@
   .tool-btn{display:inline-flex;align-items:center;padding:7px 14px;border-radius:999px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-ink);font-size:13px;font-weight:700;text-decoration:none;box-shadow:var(--shadow);white-space:nowrap;}
   .tool-btn:hover{filter:brightness(1.08);}
   .mgr{display:inline-flex;align-items:center;gap:6px 8px;flex-wrap:wrap;justify-content:flex-start;padding:7px 10px 7px 12px;border-radius:18px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);font-size:12.5px;color:var(--text-dim);max-width:100%;}
-  .mgr-row{margin:6px 0 4px;}
+  .mgr-line{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin:6px 0 4px;}
+  /* 🏆 이상호 롤 솔랭 티어 */
+  .lol-tier{display:inline-flex;align-items:center;gap:4px 8px;flex-wrap:wrap;padding:7px 12px;border-radius:18px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);font-size:13px;line-height:22px;color:var(--text-dim);text-decoration:none;}
+  .lol-tier:hover{border-color:var(--accent);}
+  .lol-tier b{color:var(--text);}
   .mgr-dot{width:8px;height:8px;border-radius:50%;background:#1F9D55;box-shadow:0 0 0 3px rgba(31,157,85,.18);flex:none;}
   .mgr.off .mgr-dot{background:var(--text-dim);box-shadow:none;}
   .mgr-count b{color:var(--text);}
@@ -1798,6 +1802,24 @@
     '</section>';
   }
 
+  // 제목 아래: 이상호 롤 솔랭 티어 (서버가 10분에 한 번 받음, lol-tier.js). 누르면 딥롤 전적
+  var LOL_TIERS = { IRON:'아이언', BRONZE:'브론즈', SILVER:'실버', GOLD:'골드', PLATINUM:'플래티넘', EMERALD:'에메랄드', DIAMOND:'다이아몬드', MASTER:'마스터', GRANDMASTER:'그랜드마스터', CHALLENGER:'챌린저' };
+  function lolTierHTML(){ return (STATE.lolTier || []).map(lolTierOne).join(''); }
+  function lolTierOne(t){
+    var d = t.data;
+    if(!d) return '';
+    var body, tip = t.id + ' · 솔로랭크';
+    if(!d.tier) body = '<b>배치 전</b>';
+    else {
+      var apex = /^(MASTER|GRANDMASTER|CHALLENGER)$/.test(d.tier); // 마스터부터는 단계(1~4)가 없다
+      var n = d.w + d.l;
+      body = '<b>'+esc(LOL_TIERS[d.tier] || d.tier)+(apex || !d.div ? '' : ' '+esc(d.div))+' '+esc(d.lp)+'점</b>'+
+        (n ? '<span>'+esc(d.w)+'승 '+esc(d.l)+'패 · 승률 '+Math.round(d.w / n * 100)+'%</span>' : '');
+    }
+    tip += '\n' + new Date(d.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}) + ' 기준 (' + d.src + ')\n누르면 딥롤 전적이 열려요';
+    return '<a class="lol-tier" href="'+esc(t.url)+'" target="_blank" rel="noopener" title="'+esc(tip)+'"><span>🏆 '+esc(t.id.split('#')[0])+'</span>'+body+'</a>';
+  }
+
   // 제목 아래: 지금 방송 채팅방에 들어와 있는 매니저 (예: ● 방송 참여 중 매니저 5명 · 하늘하늘_ · 데스 …)
   function managersHTML(){
     var m = STATE.managers || {list:[]};
@@ -1957,7 +1979,7 @@
             '<button type="button" class="tool-btn" data-action="open-notes">📰 패치 노트</button>'+
             '<button type="button" class="tool-btn" data-action="open-push">🔔 방송 알림</button>'+
           '</div>'+
-          '<div class="mgr-row">'+managersHTML()+'</div>'+
+          '<div class="mgr-line">'+lolTierHTML()+'<div class="mgr-row">'+managersHTML()+'</div></div>'+
         '</div>'+
       '</div>'+
       '<div class="top">'+
@@ -2135,6 +2157,7 @@
     STATE.files = data.files || [];
     STATE.meta = data.meta || STATE.meta;
     STATE.managers = data.managers || STATE.managers;
+    STATE.lolTier = data.lolTier || STATE.lolTier;
     STATE.sanctionRules = data.sanctionRules || STATE.sanctionRules;
     STATE.patchNotes = data.patchNotes || STATE.patchNotes;
     STATE.leagueScores = data.leagueScores || STATE.leagueScores || {};

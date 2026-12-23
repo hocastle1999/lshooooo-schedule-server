@@ -116,6 +116,7 @@ SOOP 방송 화면에 붙는 Tampermonkey 스크립트 두 가지. 매니저마�
 | 숲뿌리그 경기별 리뷰 · 점수 | asdfc.kr 데일리 리포트 HTML (`asdfc.kr/reports/YYYY-MM-DD` 의 "숲뿌리그 N일차 경기별 리뷰", `asdfc.js` → `GET /api/league/reviews`) | 12/7~12/13 리포트, 지난 날짜는 한 번 받으면 계속 기억, 오늘·아직 없는 것만 30분마다 (화면도 30분마다) |
 | 숲뿌리그 선수 정보 (등급 · 넥슨 순위 · SSR · 전적) | FC CREATOR RANK 공개 API (`asdfc.kr/api/streamers/{아이디}`, `asdfc.js`) | 이름을 누를 때만, 30분 캐시 (매니저 모두 같이 씀) |
 | 🎮 SLL 대회 (일정 · 대진 · 점수 · 참가팀) | SOOP e스포츠 GGGL 공개 API (`ggglapi.sooplive.com/api/v1/gggl/` info · participation/list · match/stage · group · round-match, `sll.js`) | 화면이 볼 때만, 3분 캐시 (매니저 모두 같이 씀), 실패하면 예전 것 |
+| 🏆 이상호 롤 솔랭 티어 (이상호93#KR1 · 신길동솔킬왕#KR2) | `RIOT_API_KEY` 가 있으면 라이엇 공식 API, 없거나 실패하면 딥롤 공개 API (`lol-tier.js`) | 작업실을 보고 있을 때 10분에 한 번 (실패하면 2분 뒤), 메모리에만 보관 |
 | 숲뿌리그 선발 11명 · 최근 공식경기 · 최고 등급 | 넥슨 Open API (`nexon.js`, `NEXON_API_KEY`). 요청 사이 250ms, 메타데이터는 하루 한 번. 넥슨은 매시 정각에 약 2시간 전 경기까지 제공 | asdfc.kr 과 같이 받아 30분 캐시 |
 | 일정·메모·제재 기준·패치 노트·숲뿌리그 스코어 등 | 매니저가 직접 입력 | — |
 
@@ -160,6 +161,7 @@ watch.js         참여자 목록·매니저 표시·시청자 검색·주의 �
 soop-chat.js     SOOP 채팅 클라이언트 (getCurrentThread/soopapi 프로토콜을 Node.js로)
 soop-ws.js       최소 WebSocket 클라이언트
 keepawake.js     Render 잠들기 방지
+lol-tier.js      🏆 이상호 롤 솔랭 티어 (라이엇 API · 딥롤, 계정은 맨 위 ACCOUNTS)
 soop-search.user.js  SOOP 채팅 참여 인원 검색칸 스크립트 틀 (/soop-search.user.js 가 열쇠를 넣어 내려줌)
 soop-watch.user.js   SOOP 채팅창 주의 시청자 표시 스크립트 틀 (/soop-watch.user.js)
 public/
@@ -182,7 +184,7 @@ public/
 
 | 경로 | 설명 |
 |---|---|
-| `GET /api/state` | 일정·공지·메모·첨부·제재 기준·패치 노트·숲뿌리그 스코어·매니저 (작업실이 20초마다 호출) |
+| `GET /api/state` | 일정·공지·메모·첨부·제재 기준·패치 노트·숲뿌리그 스코어·매니저·롤 티어 (작업실이 20초마다 호출) |
 | `GET /api/managers` | 방송 참여 중 매니저 (5초마다) |
 | `GET /api/version` | 지금 돌고 있는 커밋 (배포 확인·새 버전 안내, 로그인 없이 열림) |
 | `POST /api/login` · `POST /api/logout` · `GET /api/me` | 로그인 |
@@ -221,6 +223,7 @@ GitHub `main` 브랜치에 push하면 Render가 자동으로 다시 배포합니
 
 - `MANAGER_PASSWORD` — 매니저 공용 비밀번호 (비우면 로그인 없이 열림)
 - `NEXON_API_KEY` — 넥슨 Open API 열쇠 (숲뿌리그 선수 창의 선발·최근 공식경기·역대 최고 등급을 넥슨에서 직접 받음. 비우면 asdfc.kr 정보만)
+- `RIOT_API_KEY` — (선택) 라이엇 개인용(Personal) API 열쇠. 있으면 롤 티어를 라이엇에서 직접 받고, 비우면 딥롤에서 받음. 24시간짜리 개발용 열쇠는 매일 끊기므로 쓰지 않기
 - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` — 데이터 저장 (없으면 `data/*.json` 파일에 저장)
 - `PLAYWRIGHT_BROWSERS_PATH=0` — 크롤러용 Chromium을 node_modules 안에 받기
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` — (선택) 방송 알림 서명 열쇠. 없으면 처음 켤 때 만들어 저장소(`vapidKeys`)에 저장해서 계속 씀

@@ -11,6 +11,7 @@ const backup = require('./backup');
 const push = require('./push');
 const asdfc = require('./asdfc');
 const sll = require('./sll');
+const lolTier = require('./lol-tier');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -91,7 +92,7 @@ async function sendState(res) {
   // (20초마다 이 API를 부르기 때문에 파일 내용을 같이 보내면 안 됩니다).
   const patchNotes = await getState('patchNotes', { text: DEFAULT_PATCH_NOTES, updatedAt: 0 });
   const leagueScores = await getState('leagueScores', {});
-  res.json({ events, notices, unscheduled, memos, meta, files, sanctionRules, patchNotes, leagueScores, managers: watch.managers(), storeError: storeError() });
+  res.json({ events, notices, unscheduled, memos, meta, files, sanctionRules, patchNotes, leagueScores, managers: watch.managers(), lolTier: lolTier.get(), storeError: storeError() });
 }
 
 // ---- 메모장 (여러 페이지) ----
@@ -631,6 +632,7 @@ app.listen(PORT, () => {
   console.log('==========================================');
   roulette.resume().catch((e) => console.error('[roulette] 복구 실패:', e.message));
   watch.resume().catch((e) => console.error('[watch] 복구 실패:', e.message));
+  lolTier.get(); // 첫 화면부터 티어가 보이게 미리 받아 둔다
   backup.start({ onRestore: () => { memoCache = null; watch.reloadWatchlist(); } });
   // 트래키파이 약관(무단 수집·복제 금지)에 맞춰, 예전에 받아 저장해 둔 트래키파이 데이터를 지운다.
   // 롤 월즈가 끝나서 월즈 일정·결과(worlds)도 지운다.
