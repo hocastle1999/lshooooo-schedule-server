@@ -272,7 +272,7 @@
     // 오른쪽: 순위 (사람마다 가장 앞선 구슬 하나) + 작은 지도
     var x0 = W*S + 10, seen = [], y0 = 8;
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillStyle = c.dim; ctx.font = '700 11' + FONT; ctx.fillText(t > 0 ? (last ? '뒤에서부터' : '지금 순위') : '구슬 ' + o.bag.length + '개', x0, y0); y0 += 18;
+    ctx.fillStyle = c.dim; ctx.font = '700 11' + FONT; ctx.fillText(!o.bag.length ? '맵 둘러보기' : t > 0 ? (last ? '뒤에서부터' : '지금 순위') : '구슬 ' + o.bag.length + '개', x0, y0); y0 += 18;
     if(t > 0) for(i = 0; i < rank.length && seen.length < 7; i++){
       var who = o.bag[rank[i].i]; if(seen.indexOf(who) >= 0) continue; seen.push(who);
       ctx.fillStyle = o.color(who); ctx.beginPath(); ctx.arc(x0 + 4, y0 + 7, 4, 0, Math.PI*2); ctx.fill();

@@ -109,6 +109,7 @@
   .wheel-modes .btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);font-weight:800;}
   .wheel-modes[hidden]{display:none;}
   .wheel-box.race{max-width:none;aspect-ratio:auto;height:min(620px,74vh);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+  .wheel-box.race .wheel-empty{inset:10px auto auto 14px;max-width:calc(100% - 140px);padding:7px 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;font-size:12px;}
   .wheel-box.race .wheel-pin,.wheel-box.race #wheel,.wheel-box:not(.race) #race{display:none;}
   .wheel-side{display:flex;flex-direction:column;gap:10px;}
   .spin-btn{width:100%;justify-content:center;padding:12px;background:var(--accent);border-color:var(--accent);color:#fff;font-size:15px;}
@@ -233,7 +234,7 @@
             <div class="wheel-pin"></div>
             <canvas id="wheel" width="880" height="880"></canvas>
             <canvas id="race"></canvas>
-            <div class="wheel-empty" id="wheelEmpty">후원이 들어오면 룰렛 명단대로 칸이 생깁니다.</div>
+            <div class="wheel-empty" id="wheelEmpty">후원이 들어오면 룰렛 명단대로 칸이 생겨요.</div>
           </div>
           <div class="wheel-side">
             <button class="btn spin-btn" id="spinBtn">돌리기</button>
@@ -512,6 +513,7 @@
     var speed = 1;
     try { var ss = Number(localStorage.getItem('wheel-speed')); if (ss === 2 || ss === 4) speed = ss; } catch(e) {}
     function paintSpeed(){ document.querySelectorAll('#raceSpeed [data-speed]').forEach(function(b){ b.classList.toggle('on', Number(b.getAttribute('data-speed')) === speed); }); }
+    var TOUR_TOP = -20;
     var rc = $('race'), rctx = rc.getContext('2d'), race = null; // race = { sim, bag, top, win, colors }
 
     function parse(text){
@@ -537,15 +539,33 @@
       document.querySelectorAll('#raceRules [data-rule]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-rule') === rule); b.disabled = spinning; });
       $('ruleHint').textContent = rule === 'last' ? '마지막까지 남은 구슬이 당첨이에요. 구슬이 하나만 남으면 바로 정해져요.' : '가장 먼저 도착한 구슬이 당첨이에요.';
       $('spinBtn').textContent = on ? '출발' : '돌리기';
-      $('wheelEmpty').textContent = '후원이 들어오면 룰렛 명단대로 ' + (on ? '구슬이' : '칸이') + ' 생깁니다.';
+      $('wheelEmpty').textContent = '후원이 들어오면 룰렛 명단대로 ' + (on ? '구슬이' : '칸이') + ' 생겨요.';
       if (!on) { race = null; return draw(); }
-      if (!items.length) race = null;
+      if (!items.length) { if (!race || !race.tour) startTour(); }
       // 막 끝난 판은 다음 출발까지 그대로 보여 준다. 아니면 출발선에 구슬을 세워 둔다
       else if (!race || !race.win) {
         var bag = MarbleRace.assign(items, null, 0, randomUnit);
         race = { sim: new MarbleRace.Sim(mode, bag.length, 1), bag: bag, top: null, win: '' };
       }
       raceDraw();
+    }
+    // 명단이 비어 있을 때: 구슬 없이 맵만 위에서 아래까지 천천히 훑어 보여 준다
+    function startTour(){
+      var me = race = { sim: new MarbleRace.Sim(mode, 0, 1), bag: [], top: TOUR_TOP, win: '', tour: true }, t0 = 0;
+      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      function frame(now){
+        if (race !== me) return;
+        if (!t0) t0 = now;
+        var w = rc.clientWidth, h = rc.clientHeight, t = (now - t0)/1000;
+        if (w && h) {
+          var end = Math.max(TOUR_TOP, me.sim.map.goal + 14 - h/((w - (w < 420 ? 84 : 116))/MarbleRace.W));
+          me.sim.t = t;
+          me.top = TOUR_TOP + (end - TOUR_TOP) * (1 - Math.cos(t*Math.PI/18)) / 2; // 내려가는 데 18초, 다시 올라오는 데 18초
+          raceDraw();
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
     }
     function raceDraw(){
       var w = rc.clientWidth, h = rc.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -560,7 +580,7 @@
       if (!race.hue) {
         race.hue = new Map(); items.forEach(function(it, i){ race.hue.set(it, BALLS[i] || 'hsl(' + Math.round(i*137.5 % 360) + ',' + (i % 2 ? 80 : 55) + '%,' + (i % 3 ? 62 : 48) + '%)'); });
       }
-      if (race.top === null) race.top = MarbleRace.cameraTop(race.sim, w, h, race.rule);
+      if (race.top === null) race.top = race.tour ? TOUR_TOP : MarbleRace.cameraTop(race.sim, w, h, race.rule);
       MarbleRace.draw(rctx, { w:w, h:h, sim:race.sim, bag:race.bag, color:function(it){ return race.hue.get(it) || '#8A8D99'; }, top:race.top, c:race.c, win:race.win, rule:race.rule });
     }
     // 구슬 레이스 한 판: 미리 굴려 본 것과 같은 seed 로 다시 굴려서 보여 준다
@@ -592,9 +612,19 @@
       requestAnimationFrame(frame);
     }
     function total(){ return items.reduce(function(s, it){ return s + it.weight; }, 0); }
+    // 명단이 비어 있을 때 보여 주는 빈 돌림판
+    function drawEmptyWheel(){
+      var css = getComputedStyle(document.documentElement), C = SIZE/2, R = C - 10;
+      for (var i = 0; i < 12; i++) {
+        ctx.beginPath(); ctx.moveTo(C, C); ctx.arc(C, C, R, i*Math.PI/6 - Math.PI/2, (i + 1)*Math.PI/6 - Math.PI/2); ctx.closePath();
+        ctx.fillStyle = css.getPropertyValue(i % 2 ? '--surface-2' : '--accent-soft').trim() || '#EBEDEA'; ctx.fill();
+        ctx.strokeStyle = css.getPropertyValue('--border').trim() || '#DADDD8'; ctx.lineWidth = 3; ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(C, C, R*.62, 0, Math.PI*2); ctx.fillStyle = css.getPropertyValue('--surface').trim() || '#FFFFFF'; ctx.fill(); ctx.stroke();
+    }
     function draw(){
       ctx.clearRect(0, 0, SIZE, SIZE);
-      if (!items.length) return;
+      if (!items.length) return drawEmptyWheel();
       var sum = total(), a = angle - Math.PI/2; // 0 = 위쪽 바늘
       var css = getComputedStyle(document.documentElement);
       var line = css.getPropertyValue('--surface').trim() || '#FFFFFF', edge = css.getPropertyValue('--border').trim() || '#DADDD8'; // 칸 사이 선 · 가운데 원 = 카드 색 그대로
