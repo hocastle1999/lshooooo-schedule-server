@@ -112,6 +112,37 @@
   .wheel-box.race .wheel-empty{inset:10px auto auto 14px;max-width:calc(100% - 140px);padding:7px 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;font-size:12px;}
   .wheel-box.race .wheel-pin,.wheel-box.race #wheel,.wheel-box:not(.race) #race{display:none;}
   .wheel-side{display:flex;flex-direction:column;gap:10px;}
+  /* ⛶ 전체 화면: 룰렛 돌리기 칸을 화면 가득 띄운다 (브라우저 전체 화면이 안 되는 기기에서도 창 가득) */
+  #fullBtn{margin-left:auto;}
+  #rlWheel.full{position:fixed !important;inset:0;z-index:1000;margin:0 !important;border:0;border-radius:0;background:var(--bg);padding:14px 18px;overflow:auto;display:flex;flex-direction:column;box-sizing:border-box;width:100%;height:100%;}
+  #rlWheel.full::before{display:none !important;}
+  #rlWheel.full > h2,#rlWheel.full > .hint{display:none;}
+  #rlWheel.full .wheel-modes{margin-bottom:10px;}
+  #rlWheel.full .wheel-wrap{flex:1 0 320px;min-height:0;grid-template-columns:minmax(0,calc((100vh - 80px)*.95)) 270px;grid-template-rows:minmax(0,1fr);justify-content:center;align-items:stretch;}
+  #rlWheel.full .wheel-box{max-width:calc(100vh - 100px);align-self:center;}
+  #rlWheel.full .wheel-box.race{max-width:none;height:100%;align-self:stretch;}
+  #rlWheel.full .wheel-side{min-height:0;overflow-y:auto;}
+  #rlWheel.full .spin-btn{font-size:20px;padding:16px;}
+  #rlWheel.full .winner .who{font-size:26px;}
+  #rlWheel.full .wheel-hist{max-height:none;font-size:14px;}
+  @media (min-width:1300px){
+    #rlWheel.full{display:grid;grid-template-columns:auto auto 1fr;grid-template-rows:auto minmax(0,1fr);column-gap:22px;}
+    #rlWheel.full .wheel-wrap{grid-column:1/-1;grid-row:2;}
+    #rlWheel.full #fullBtn{position:absolute;top:14px;right:18px;}
+  }
+  @media (max-width:700px){
+    #rlWheel.full{padding:10px;}
+    #rlWheel.full .wheel-modes{margin-bottom:6px;gap:5px;}
+    #rlWheel.full .wheel-modes .btn{padding:5px 8px;font-size:12px;}
+    #rlWheel.full .wheel-wrap{display:flex;flex-direction:column;gap:8px;}
+    #rlWheel.full .wheel-box.race{flex:1 1 0;min-height:260px;height:auto;}
+    #rlWheel.full .wheel-box:not(.race){margin:auto;}
+    #rlWheel.full .wheel-side{flex:none;gap:6px;}
+    #rlWheel.full .spin-btn{font-size:16px;padding:11px;}
+    #rlWheel.full .winner{padding:7px;}
+    #rlWheel.full .winner .who{font-size:18px;margin-top:0;}
+    #rlWheel.full .wheel-hist,#rlWheel.full #clearWonBtn{display:none;}
+  }
   .spin-btn{width:100%;justify-content:center;padding:12px;background:var(--accent);border-color:var(--accent);color:#fff;font-size:15px;}
   .spin-btn:hover{color:#fff;filter:brightness(1.08);}
   .winner{border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-ink);border-radius:12px;padding:12px;text-align:center;}
@@ -219,6 +250,7 @@
           <button type="button" class="btn" data-mode="snow">❄️ 눈꽃 핀볼</button>
           <button type="button" class="btn" data-mode="mill">🌀 바람개비 언덕</button>
           <button type="button" class="btn" data-mode="jar">🏺 항아리 계곡</button>
+          <button type="button" class="btn" id="fullBtn" title="게임판을 화면 가득 보기 (Esc 로 나가기)">⛶ 전체 화면</button>
         </div>
         <div class="wheel-modes" id="raceRules" hidden>
           <button type="button" class="btn" data-rule="first">🥇 먼저 도착하면 당첨</button>
@@ -549,6 +581,11 @@
       }
       raceDraw();
     }
+    // 그릴 크기. 전체 화면처럼 크면 k 배로 키워 그려서 글씨 · 구슬도 같이 커진다
+    function raceView(){
+      var w = rc.clientWidth, h = rc.clientHeight, k = Math.max(1, Math.min(h/620, w/480));
+      return { w: w/k, h: h/k, k: k };
+    }
     // 명단이 비어 있을 때: 구슬 없이 맵만 위에서 아래까지 천천히 훑어 보여 준다
     function startTour(){
       var me = race = { sim: new MarbleRace.Sim(mode, 0, 1), bag: [], top: TOUR_TOP, win: '', tour: true }, t0 = 0;
@@ -556,7 +593,7 @@
       function frame(now){
         if (race !== me) return;
         if (!t0) t0 = now;
-        var w = rc.clientWidth, h = rc.clientHeight, t = (now - t0)/1000;
+        var z = raceView(), w = z.w, h = z.h, t = (now - t0)/1000;
         if (w && h) {
           var end = Math.max(TOUR_TOP, me.sim.map.goal + 14 - h/((w - (w < 420 ? 84 : 116))/MarbleRace.W));
           me.sim.t = t;
@@ -568,7 +605,7 @@
       requestAnimationFrame(frame);
     }
     function raceDraw(){
-      var w = rc.clientWidth, h = rc.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+      var z = raceView(), w = z.w, h = z.h, dpr = Math.min(2, window.devicePixelRatio || 1) * z.k;
       if (!w || !h) return;
       if (rc.width !== Math.round(w*dpr) || rc.height !== Math.round(h*dpr)) { rc.width = Math.round(w*dpr); rc.height = Math.round(h*dpr); }
       rctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -602,7 +639,7 @@
         while (acc >= MarbleRace.DT) { sim.step(); acc -= MarbleRace.DT; }
         var hit = sim[rule];
         if (!race.win && hit >= 0) { race.win = race.bag[hit].name; showWinner(race.bag[hit]); endAt = now + 2600; }
-        var want = MarbleRace.cameraTop(sim, rc.clientWidth || 1, rc.clientHeight || 1, rule);
+        var z = raceView(), want = MarbleRace.cameraTop(sim, z.w || 1, z.h || 1, rule);
         if (race.top === null) race.top = want;
         race.top += (want - race.top) * Math.min(1, dt*5*speed);
         raceDraw();
@@ -707,13 +744,28 @@
       try { localStorage.setItem('wheel-rule', rule); } catch(e2) {}
       paintMode();
     });
+    // ⛶ 전체 화면
+    var wheelSec = $('rlWheel');
+    function setFull(on){
+      wheelSec.classList.toggle('full', on);
+      document.documentElement.style.overflow = on ? 'hidden' : '';
+      $('fullBtn').textContent = on ? '✕ 전체 화면 끄기' : '⛶ 전체 화면';
+    }
+    $('fullBtn').addEventListener('click', function(){
+      var on = !wheelSec.classList.contains('full');
+      setFull(on);
+      if (on && wheelSec.requestFullscreen) { var q = wheelSec.requestFullscreen(); if (q && q.catch) q.catch(function(){}); } // 막힌 기기는 창 가득으로만
+      if (!on && document.fullscreenElement) document.exitFullscreen();
+    });
+    document.addEventListener('fullscreenchange', function(){ if (!document.fullscreenElement) setFull(false); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !document.fullscreenElement && wheelSec.classList.contains('full')) setFull(false); });
     $('raceSpeed').addEventListener('click', function(e){
       var b = e.target.closest('[data-speed]'); if (!b) return;
       speed = Number(b.getAttribute('data-speed'));
       try { localStorage.setItem('wheel-speed', speed); } catch(e2) {}
       paintSpeed();
     });
-    if (window.ResizeObserver) new ResizeObserver(function(){ if (mode !== 'wheel' && !spinning) { if (race && !race.win) race.top = null; raceDraw(); } }).observe(document.querySelector('.wheel-box'));
+    if (window.ResizeObserver) new ResizeObserver(function(){ if (mode !== 'wheel' && !spinning) { if (race) race.top = null; raceDraw(); } }).observe(document.querySelector('.wheel-box'));
     $('excludeWon').addEventListener('change', function(){
       try { localStorage.setItem('wheel-exclude', this.checked ? '1' : '0'); } catch(e) {}
       if (!spinning) rebuild();
