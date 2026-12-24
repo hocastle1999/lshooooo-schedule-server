@@ -107,6 +107,7 @@
   .wheel-modes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
   .wheel-modes .btn{padding:6px 12px;}
   .wheel-modes .btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);font-weight:800;}
+  .wheel-modes[hidden]{display:none;}
   .wheel-box.race{max-width:none;aspect-ratio:auto;height:min(620px,74vh);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
   .wheel-box.race .wheel-pin,.wheel-box.race #wheel,.wheel-box:not(.race) #race{display:none;}
   .wheel-side{display:flex;flex-direction:column;gap:10px;}
@@ -218,6 +219,15 @@
           <button type="button" class="btn" data-mode="mill">🌀 바람개비 언덕</button>
           <button type="button" class="btn" data-mode="jar">🏺 항아리 계곡</button>
         </div>
+        <div class="wheel-modes" id="raceRules" hidden>
+          <button type="button" class="btn" data-rule="first">🥇 먼저 도착하면 당첨</button>
+          <button type="button" class="btn" data-rule="last">🐢 마지막에 도착하면 당첨</button>
+        </div>
+        <div class="wheel-modes" id="raceSpeed" hidden>
+          <button type="button" class="btn" data-speed="1">1배속</button>
+          <button type="button" class="btn" data-speed="2">2배속</button>
+          <button type="button" class="btn" data-speed="4">4배속</button>
+        </div>
         <div class="wheel-wrap">
           <div class="wheel-box">
             <div class="wheel-pin"></div>
@@ -233,7 +243,7 @@
             <button class="btn" id="clearWonBtn" hidden>당첨 기록 지우기</button>
           </div>
         </div>
-        <div class="hint"><span id="raceHint" hidden>구슬 레이스: 가장 먼저 도착한 구슬이 당첨이에요. 당첨자는 출발할 때 돌림판과 똑같은 확률로 무작위로 정해지고, 구슬이 150개를 넘으면 비율대로 줄이고 사람이 300명을 넘으면 일부만 굴려서 보여 줘요 (확률은 그대로).<br></span>룰렛 명단의 <b>*숫자</b>만큼 칸이 넓어지고 구슬이 많아져서 당첨 확률이 올라갑니다. 돌리기는 이 화면에서만 돌아가요 (다른 매니저 화면에는 안 보임).</div>
+        <div class="hint"><span id="raceHint" hidden>구슬 레이스: <span id="ruleHint"></span> 당첨자는 출발할 때 돌림판과 똑같은 확률로 무작위로 정해지고, 구슬이 150개를 넘으면 비율대로 줄이고 사람이 300명을 넘으면 일부만 굴려서 보여 줘요 (확률은 그대로).<br></span>룰렛 명단의 <b>*숫자</b>만큼 칸이 넓어지고 구슬이 많아져서 당첨 확률이 올라갑니다. 돌리기는 이 화면에서만 돌아가요 (다른 매니저 화면에는 안 보임).</div>
       </section>
 
       <section class="card" id="rlSec" hidden>
@@ -495,6 +505,13 @@
     // 모양: wheel = 돌림판, snow · mill · jar = 구슬 레이스 맵 (marble.js). 이 브라우저에 기억
     var mode = 'wheel';
     try { var sm = localStorage.getItem('wheel-mode'); if (sm === 'wheel' || MarbleRace.MAPS[sm]) mode = sm || 'wheel'; } catch(e) {}
+    // 구슬 레이스 규칙: first = 먼저 도착, last = 마지막 도착
+    var rule = 'first';
+    try { if (localStorage.getItem('wheel-rule') === 'last') rule = 'last'; } catch(e) {}
+    // 배속 (1 · 2 · 4). 굴러가는 중에도 바꿀 수 있고 결과는 그대로
+    var speed = 1;
+    try { var ss = Number(localStorage.getItem('wheel-speed')); if (ss === 2 || ss === 4) speed = ss; } catch(e) {}
+    function paintSpeed(){ document.querySelectorAll('#raceSpeed [data-speed]').forEach(function(b){ b.classList.toggle('on', Number(b.getAttribute('data-speed')) === speed); }); }
     var rc = $('race'), rctx = rc.getContext('2d'), race = null; // race = { sim, bag, top, win, colors }
 
     function parse(text){
@@ -515,7 +532,10 @@
       var on = mode !== 'wheel';
       document.querySelector('.wheel-box').classList.toggle('race', on);
       document.querySelectorAll('#wheelModes [data-mode]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-mode') === mode); b.disabled = spinning; });
-      $('raceHint').hidden = !on;
+      $('raceHint').hidden = $('raceRules').hidden = $('raceSpeed').hidden = !on;
+      paintSpeed();
+      document.querySelectorAll('#raceRules [data-rule]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-rule') === rule); b.disabled = spinning; });
+      $('ruleHint').textContent = rule === 'last' ? '마지막까지 남은 구슬이 당첨이에요. 구슬이 하나만 남으면 바로 정해져요.' : '가장 먼저 도착한 구슬이 당첨이에요.';
       $('spinBtn').textContent = on ? '출발' : '돌리기';
       $('wheelEmpty').textContent = '후원이 들어오면 룰렛 명단대로 ' + (on ? '구슬이' : '칸이') + ' 생깁니다.';
       if (!on) { race = null; return draw(); }
@@ -536,31 +556,35 @@
       if (!race.c) {
         var css = getComputedStyle(document.documentElement), v = function(k, d){ return css.getPropertyValue(k).trim() || d; };
         race.c = { back:v('--surface-2','#EBEDEA'), wall:v('--text-dim','#5B655E'), dim:v('--text-dim','#5B655E'), text:v('--text','#161A17'), accent:v('--accent','#0E9C8A'), soft:v('--accent-soft','#D9F2EC'), warm:v('--warm','#E08A2C'), onAccent:v('--on-accent','#FFFFFF') };
+      }
+      if (!race.hue) {
         race.hue = new Map(); items.forEach(function(it, i){ race.hue.set(it, BALLS[i] || 'hsl(' + Math.round(i*137.5 % 360) + ',' + (i % 2 ? 80 : 55) + '%,' + (i % 3 ? 62 : 48) + '%)'); });
       }
-      if (race.top === null) race.top = MarbleRace.cameraTop(race.sim, w, h);
-      MarbleRace.draw(rctx, { w:w, h:h, sim:race.sim, bag:race.bag, color:function(it){ return race.hue.get(it) || '#8A8D99'; }, top:race.top, c:race.c, win:race.win });
+      if (race.top === null) race.top = MarbleRace.cameraTop(race.sim, w, h, race.rule);
+      MarbleRace.draw(rctx, { w:w, h:h, sim:race.sim, bag:race.bag, color:function(it){ return race.hue.get(it) || '#8A8D99'; }, top:race.top, c:race.c, win:race.win, rule:race.rule });
     }
     // 구슬 레이스 한 판: 미리 굴려 본 것과 같은 seed 로 다시 굴려서 보여 준다
     function runRace(winner){
       var n = MarbleRace.quota(items, winner).length;
-      var p = MarbleRace.plan(mode, n, function(){ return Math.floor(randomUnit()*2147483647); });
+      var p = MarbleRace.plan(mode, n, function(){ return Math.floor(randomUnit()*2147483647); }, rule);
       if (!p) { spinning = false; toast('다시 눌러 주세요'); return rebuild(); }
       var sim = new MarbleRace.Sim(mode, n, p.seed);
-      race = { sim: sim, bag: MarbleRace.assign(items, winner, p.first, randomUnit), top: null, win: '' };
+      race = { sim: sim, bag: MarbleRace.assign(items, winner, p.win, randomUnit), top: null, win: '', rule: rule };
       raceDraw();
       var last = 0, acc = 0, endAt = 0;
       function frame(now){
         if (!last) last = now;
         var dt = Math.min(.1, (now - last)/1000); last = now;
-        var lead = -1e9; sim.balls.forEach(function(b){ if (b.y > lead) lead = b.y; });
-        // 도착 직전에는 느리게 보여 준다
-        acc += dt * (sim.first < 0 && lead > sim.map.goal - 24 ? .4 : 1);
+        var lead = -1e9; sim.balls.forEach(function(b){ if (!b.done && b.y > lead) lead = b.y; });
+        // 당첨이 갈리기 직전에는 느리게: 먼저 = 첫 구슬이 도착선 앞, 마지막 = 둘만 남고 하나가 도착선 앞
+        var tense = rule === 'last' ? sim.count === n - 2 : sim.count === 0;
+        acc += dt * (race.win ? 1 : speed) * (!race.win && tense && lead > sim.map.goal - 24 ? .4 : 1);
         while (acc >= MarbleRace.DT) { sim.step(); acc -= MarbleRace.DT; }
-        if (!race.win && sim.first >= 0) { race.win = race.bag[sim.first].name; showWinner(race.bag[sim.first]); endAt = now + 2600; }
-        var want = MarbleRace.cameraTop(sim, rc.clientWidth || 1, rc.clientHeight || 1);
+        var hit = sim[rule];
+        if (!race.win && hit >= 0) { race.win = race.bag[hit].name; showWinner(race.bag[hit]); endAt = now + 2600; }
+        var want = MarbleRace.cameraTop(sim, rc.clientWidth || 1, rc.clientHeight || 1, rule);
         if (race.top === null) race.top = want;
-        race.top += (want - race.top) * Math.min(1, dt*5);
+        race.top += (want - race.top) * Math.min(1, dt*5*speed);
         raceDraw();
         if (endAt && now >= endAt) { spinning = false; return rebuild(); }
         requestAnimationFrame(frame);
@@ -602,7 +626,7 @@
     function spin(){
       if (spinning || !items.length) return;
       spinning = true; $('spinBtn').disabled = true; $('winnerBox').hidden = true;
-      document.querySelectorAll('#wheelModes [data-mode]').forEach(function(b){ b.disabled = true; });
+      document.querySelectorAll('#wheelModes [data-mode], #raceRules [data-rule]').forEach(function(b){ b.disabled = true; });
       var sum = total(), r = randomUnit() * sum, idx = 0, start = 0;
       for (; idx < items.length; idx++) { if (r < start + items[idx].weight) break; start += items[idx].weight; }
       if (idx >= items.length) { idx = items.length - 1; start = sum - items[idx].weight; }
@@ -646,6 +670,18 @@
       mode = b.getAttribute('data-mode'); race = null; $('winnerBox').hidden = true;
       try { localStorage.setItem('wheel-mode', mode); } catch(e2) {}
       paintMode();
+    });
+    $('raceRules').addEventListener('click', function(e){
+      var b = e.target.closest('[data-rule]'); if (!b || spinning) return;
+      rule = b.getAttribute('data-rule'); race = null; $('winnerBox').hidden = true;
+      try { localStorage.setItem('wheel-rule', rule); } catch(e2) {}
+      paintMode();
+    });
+    $('raceSpeed').addEventListener('click', function(e){
+      var b = e.target.closest('[data-speed]'); if (!b) return;
+      speed = Number(b.getAttribute('data-speed'));
+      try { localStorage.setItem('wheel-speed', speed); } catch(e2) {}
+      paintSpeed();
     });
     if (window.ResizeObserver) new ResizeObserver(function(){ if (mode !== 'wheel' && !spinning) { if (race && !race.win) race.top = null; raceDraw(); } }).observe(document.querySelector('.wheel-box'));
     $('excludeWon').addEventListener('change', function(){

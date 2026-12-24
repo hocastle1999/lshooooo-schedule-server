@@ -1,10 +1,10 @@
-// 🔮 구슬 레이스: 구슬이 맵을 따라 떨어지고 가장 먼저 도착한 구슬이 당첨 (후원 룰렛의 '룰렛 돌리기' 탭)
+// 🔮 구슬 레이스: 구슬이 맵을 따라 떨어지고 가장 먼저(first) 또는 마지막에(last) 도착한 구슬이 당첨 (후원 룰렛의 '룰렛 돌리기' 탭)
 //   lazygyu 님의 구슬 추첨기(https://lazygyu.github.io/roulette)를 보고 떠올린 놀이. 코드 · 맵은 새로 만들었다.
 //   (그쪽 이름은 상표라서 이 사이트에서는 '구슬 레이스'라고만 부른다)
 //
 // 당첨 확률은 돌림판과 똑같다:
 //   1) 당첨자는 명단의 *숫자 확률대로 먼저 무작위로 뽑는다 (roulette.html 의 pick)
-//   2) 같은 seed 로 미리 한 번 굴려서 몇 번 구슬이 1등인지 알아낸다 (같은 seed 면 늘 똑같이 굴러간다)
+//   2) 같은 seed 로 미리 한 번 굴려서 몇 번 구슬이 당첨 자리인지 알아낸다 (같은 seed 면 늘 똑같이 굴러간다)
 //   3) 그 구슬에 당첨자 이름을, 나머지 구슬에 나머지 이름을 섞어 붙인다
 //   그래서 맵 모양이나 출발 자리, 구슬 수를 줄여 보여 주는 것은 확률에 영향을 주지 않는다.
 (function(root){
@@ -78,7 +78,7 @@
   function radiusFor(n){ return n <= 40 ? 2.4 : n <= 100 ? 2 : n <= 180 ? 1.7 : 1.4; }
 
   function Sim(key, n, seed){
-    this.map = MAPS[key]; this.t = 0; this.first = -1; this.rand = rng(seed);
+    this.map = MAPS[key]; this.t = 0; this.count = 0; this.first = -1; this.last = -1; this.rand = rng(seed);
     var r = this.r = radiusFor(n), gap = r*2.15, x0 = key === 'jar' ? 24 : 20, per = Math.floor((100 - x0*2) / gap), balls = this.balls = [];
     for(var i = 0; i < n; i++){
       var row = Math.floor(i / per), inRow = Math.min(per, n - row*per);
@@ -147,7 +147,11 @@
       if(b.x < 2 + r){ b.x = 2 + r; if(b.vx < 0) b.vx *= -.4; }
       if(b.x > 98 - r){ b.x = 98 - r; if(b.vx > 0) b.vx *= -.4; }
       if(!b.done){
-        if(b.y >= m.goal){ b.done = true; b.rank = this.count = (this.count || 0) + 1; if(this.first < 0) this.first = b.i; }
+        if(b.y >= m.goal){ 
+          b.done = true; b.rank = ++this.count; if(this.first < 0) this.first = b.i;
+          // 하나만 남으면 그 구슬이 마지막 (끝까지 내려오기를 기다리지 않는다)
+          if(this.last < 0){ if(n === 1) this.last = b.i; else if(this.count === n - 1) for(k = 0; k < n; k++) if(!bs[k].done) this.last = bs[k].i; }
+        }
         // 한자리에 걸리면 살짝 튕겨 준다
         else if(b.y > b.my + 1.5){ b.my = b.y; b.mt = T; }
         else if(T - b.mt > 1.6){ b.mt = T; b.my = b.y; b.vx += (rand() - .5)*50; b.vy -= 12 + rand()*22; }
@@ -155,12 +159,13 @@
       if(b.y > m.goal + 30) b.gone = true;
     }
   };
-  // 끝까지 미리 굴려서 1등 구슬 번호를 알아낸다. 너무 오래 걸리는 판이면 다른 seed 로
-  function plan(key, n, nextSeed){
+  // 미리 굴려서 당첨 자리 구슬 번호를 알아낸다 (rule: 'first' | 'last'). 너무 오래 걸리는 판이면 다른 seed 로
+  function plan(key, n, nextSeed, rule){
+    var limit = rule === 'last' ? 80 : 75;
     for(var tries = 0; tries < 8; tries++){
       var seed = nextSeed(), sim = new Sim(key, n, seed);
-      while(sim.first < 0 && sim.t < 75) sim.step();
-      if(sim.first >= 0) return { seed:seed, first:sim.first, time:sim.t };
+      while(sim[rule] < 0 && sim.t < limit) sim.step();
+      if(sim[rule] >= 0) return { seed:seed, win:sim[rule], time:sim.t };
     }
     return null;
   }
@@ -175,16 +180,16 @@
     });
     return out;
   }
-  // 1등 구슬(first)에 당첨자를, 나머지는 섞어서
-  function assign(items, winner, first, rand){
+  // 당첨 자리 구슬(at)에 당첨자를, 나머지는 섞어서
+  function assign(items, winner, at, rand){
     var bag = quota(items, winner);
     for(var i = bag.length - 1; i > 0; i--){ var j = Math.floor(rand()*(i + 1)), t = bag[i]; bag[i] = bag[j]; bag[j] = t; }
-    if(winner && bag[first] !== winner){ var w = bag.indexOf(winner); bag[w] = bag[first]; bag[first] = winner; }
+    if(winner && bag[at] !== winner){ var w = bag.indexOf(winner); bag[w] = bag[at]; bag[at] = winner; }
     return bag;
   }
 
   // ---- 그리기 ----
-  // o = { w, h(화면 px), sim, bag(구슬마다 붙은 사람), color(사람→색), top(보이는 맨 위 y), c(색), win(당첨자 이름, 도착한 뒤에만) }
+  // o = { w, h(화면 px), sim, bag(구슬마다 붙은 사람), color(사람→색), top(보이는 맨 위 y), c(색), win(당첨자 이름, 정해진 뒤에만), rule }
   function shortName(name, max){
     var s = String(name).replace(/\(.*\)$/, ''); return s.length > max ? s.slice(0, max - 1) + '…' : s;
   }
@@ -240,8 +245,11 @@
     });
     // 순위: 먼저 도착한 순서, 그다음은 아래에 있는 순서
     var rank = o.sim.balls.slice().sort(function(a, b){ return a.done || b.done ? (a.rank || 1e9) - (b.rank || 1e9) || b.y - a.y : b.y - a.y; });
+    // 마지막 도착이 당첨이면 뒤처진 구슬부터 (이미 도착한 구슬은 탈락이라 맨 뒤로)
+    var last = o.rule === 'last';
+    if(last) rank = rank.filter(function(b){ return !b.done; }).reverse().concat(rank.filter(function(b){ return b.done; }).reverse());
     // 구슬
-    // 이름은 겹치지 않게 사람마다 가장 앞선 구슬에만 (구슬이 12개 이하면 전부, 출발 전에는 오른쪽 목록으로)
+    // 이름은 겹치지 않게 사람마다 순위가 가장 높은 구슬에만 (구슬이 12개 이하면 전부, 출발 전에는 오른쪽 목록으로)
     var named = {}, nn = 0, whoSeen = [];
     if(t > 0 || o.bag.length <= 12) rank.forEach(function(b){
       if(nn >= 12 || (o.bag.length > 12 && whoSeen.indexOf(o.bag[b.i]) >= 0)) return;
@@ -264,7 +272,7 @@
     // 오른쪽: 순위 (사람마다 가장 앞선 구슬 하나) + 작은 지도
     var x0 = W*S + 10, seen = [], y0 = 8;
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillStyle = c.dim; ctx.font = '700 11' + FONT; ctx.fillText(t > 0 ? '지금 순위' : '구슬 ' + o.bag.length + '개', x0, y0); y0 += 18;
+    ctx.fillStyle = c.dim; ctx.font = '700 11' + FONT; ctx.fillText(t > 0 ? (last ? '뒤에서부터' : '지금 순위') : '구슬 ' + o.bag.length + '개', x0, y0); y0 += 18;
     if(t > 0) for(i = 0; i < rank.length && seen.length < 7; i++){
       var who = o.bag[rank[i].i]; if(seen.indexOf(who) >= 0) continue; seen.push(who);
       ctx.fillStyle = o.color(who); ctx.beginPath(); ctx.arc(x0 + 4, y0 + 7, 4, 0, Math.PI*2); ctx.fill();
@@ -302,8 +310,13 @@
     }
   }
   // 화면 맨 위가 될 y: 앞선 구슬이 가운데보다 조금 아래에 오게, 맵 끝에서는 멈춘다
-  function cameraTop(sim, w, h){
+  // 마지막 도착이 당첨이면 가장 뒤처진 구슬을 위쪽에 두고 따라간다
+  function cameraTop(sim, w, h, rule){
     var vh = h/layout(w).s, y = -1e9;
+    if(rule === 'last'){
+      y = 1e9; sim.balls.forEach(function(b){ if(!b.done && b.y < y) y = b.y; });
+      return Math.min(sim.map.goal + 14 - vh, y - vh*.35);
+    }
     sim.balls.forEach(function(b){ if(b.y > y) y = b.y; });
     return Math.min(sim.map.goal + 14 - vh, Math.min(y, sim.map.goal) - vh*.55);
   }
