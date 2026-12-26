@@ -599,6 +599,7 @@
   .lol-top{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:13px;line-height:1.35;color:var(--text-dim);}
   .lol-top > div{min-width:0;}
   .lol-id{display:inline-block;font-size:16px;font-weight:800;color:var(--text);text-decoration:none;}
+  .lol-ic{width:26px;height:26px;border-radius:6px;vertical-align:-7px;margin-right:6px;} /* 롤 = 협곡 지도, 롤체 = 펭귄 */
   .lol-id:hover{text-decoration:underline;}
   .lol-id span{font-size:13px;font-weight:600;color:var(--text-dim);}
   .lol-rank{font-size:21px;font-weight:800;line-height:1.3;color:var(--text);}
@@ -1586,7 +1587,7 @@
   function lolAccHTML(t){
     var d = t.data;
     var id = t.id.split('#');
-    var link = '<a class="lol-id" href="'+esc(t.url)+'" target="_blank" rel="noopener" title="딥롤 전적 새 창으로">'+esc(id[0])+' <span>#'+esc(id[1])+' ↗</span></a>';
+    var link = '<a class="lol-id" href="'+esc(t.url)+'" target="_blank" rel="noopener" title="딥롤 전적 새 창으로"><img class="lol-ic" src="/icons/game-lol.png" alt="롤">'+esc(id[0])+' <span>#'+esc(id[1])+' ↗</span></a>';
     if(!d) return '<div class="lol-acc"><div class="lol-top"><div>'+link+'</div></div><div class="empty">'+(LOL.busy ? '받는 중…' : '아직 받지 못했어요')+'</div></div>';
     var gs = d.games || [], real = gs.filter(function(g){ return !g.remake; });
     var s = real.reduce(function(o, g){ o.w += g.win ? 1 : 0; o.k += g.k; o.d += g.d; o.a += g.a; return o; }, {w:0,k:0,d:0,a:0});
@@ -1623,7 +1624,7 @@
   }
   function tftHTML(t){
     var d = t.data, p = d && d.prev;
-    var link = '<a class="lol-id" href="'+esc(t.url)+'" target="_blank" rel="noopener" title="롤체지지 전적 새 창으로">롤체 <span>'+esc(t.id)+' ↗</span></a>';
+    var link = '<a class="lol-id" href="'+esc(t.url)+'" target="_blank" rel="noopener" title="롤체지지 전적 새 창으로"><img class="lol-ic" src="/icons/game-tft.png" alt="">롤체 <span>'+esc(t.id)+' ↗</span></a>';
     if(!d) return '<div class="tft"><div class="lol-top"><div>'+link+'</div></div><div class="empty">'+(LOL.busy ? '받는 중…' : '롤체 티어를 받지 못했어요')+'</div></div>';
     return '<div class="tft"><div class="lol-top">'+
       (LOL_TIERS[d.tier] ? '<span class="lol-mark"><img src="'+LOL_MARK+d.tier.toLowerCase()+'.png" alt="'+esc(tftName(d))+' 마크" referrerpolicy="no-referrer"></span>' : '')+
