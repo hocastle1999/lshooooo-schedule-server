@@ -618,14 +618,9 @@
   .lol-g .t{text-align:right;}
   @media (max-width:560px){ .lol-mark{--e:68px;} .lol-rank{font-size:19px;} .lol-g{grid-template-columns:26px 26px minmax(0,1fr) 70px 78px;gap:6px;padding:5px 6px;} .lol-g img{width:26px;height:26px;} }
   @container (max-width:480px){ .lol-mark{--e:68px;} .lol-rank{font-size:19px;} .lol-g{grid-template-columns:26px 26px minmax(0,1fr) 70px 78px;gap:6px;padding:5px 6px;} .lol-g img{width:26px;height:26px;} }
-  /* 롤체: 1등~8등 판수 */
+  /* 롤체 */
   .tft{margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);}
-  .tft .lol-top{margin-bottom:8px;}
-  .tft-p{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;text-align:center;}
-  .tft-p span{padding:4px 0;border-radius:6px;background:var(--surface-2);font-size:11.5px;line-height:1.35;color:var(--text-dim);}
-  .tft-p b{display:block;font-size:14px;color:var(--text);}
-  .tft-p .in4{box-shadow:inset 0 2px 0 var(--sat);}
-  .tft-p .zero b{color:var(--text-dim);font-weight:500;}
+  .tft .lol-top{margin-bottom:0;}
   .lol-more{margin-top:6px;padding:4px 10px;font-size:12px;}
   .empty{font-size:12.5px;color:var(--text-dim);text-align:center;padding:14px 4px;border:1px dashed var(--border);border-radius:10px;}
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:12.5px;box-shadow:var(--shadow);z-index:30;}
@@ -1605,22 +1600,21 @@
       (gs.length > 5 ? '<button type="button" class="btn lol-more" data-action="lol-more" data-id="'+esc(t.id)+'">'+(more ? '접기' : '더 보기 ('+(gs.length - 5)+'판)')+'</button>' : '')+
     '</div>';
   }
-  // 롤체 티어 (롤체지지). 같은 아이디의 롤 전적 바로 아래에 붙인다.
+  // 롤체 티어. 같은 아이디의 롤 전적 바로 아래에 붙인다.
+  function tftName(x){ // '아이언 1' (마스터부터는 단계가 없다)
+    return (LOL_TIERS[x.tier] || x.tier)+(/^(MASTER|GRANDMASTER|CHALLENGER)$/.test(x.tier) || !x.div ? '' : ' '+x.div);
+  }
   function tftHTML(t){
-    var d = t.data;
+    var d = t.data, p = d && d.prev;
     var link = '<a class="lol-id" href="'+esc(t.url)+'" target="_blank" rel="noopener" title="롤체지지 전적 새 창으로">롤체 <span>'+esc(t.id)+' ↗</span></a>';
     if(!d) return '<div class="tft"><div class="lol-top"><div>'+link+'</div></div><div class="empty">'+(LOL.busy ? '받는 중…' : '롤체 티어를 받지 못했어요')+'</div></div>';
-    var apex = /^(MASTER|GRANDMASTER|CHALLENGER)$/.test(d.tier), name = LOL_TIERS[d.tier] || d.tier;
     return '<div class="tft"><div class="lol-top">'+
-      (LOL_TIERS[d.tier] ? '<span class="lol-mark"><img src="'+LOL_MARK+d.tier.toLowerCase()+'.png" alt="'+esc(name)+' 마크" referrerpolicy="no-referrer"></span>' : '')+
+      (LOL_TIERS[d.tier] ? '<span class="lol-mark"><img src="'+LOL_MARK+d.tier.toLowerCase()+'.png" alt="'+esc(tftName(d))+' 마크" referrerpolicy="no-referrer"></span>' : '')+
       '<div>'+link+
-        '<div class="lol-rank">'+(d.tier ? esc(name)+(apex || !d.div ? '' : ' '+esc(d.div))+' <em>'+esc(d.lp)+'점</em>' : '배치 전')+'</div>'+
-        (d.plays ? '<div>세트 '+esc(d.set)+' 랭크 '+esc(d.plays)+'판 · 평균 '+esc(d.avg.toFixed(2))+'등</div>'
-                 : '<div>세트 '+esc(d.set)+' 랭크 기록이 없어요</div>')+
-        '<div>'+(d.plays ? '4등 안 '+esc(d.tops)+'번 ('+Math.round(d.tops / d.plays * 100)+'%) · ' : '')+(d.updatedAt ? '롤체지지 갱신 '+esc(ago2(d.updatedAt)) : '출처 롤체지지')+'</div>'+
-      '</div></div>'+
-      (d.places ? '<div class="tft-p">'+d.places.map(function(n, i){ return '<span class="'+(i < 4 ? 'in4' : '')+(n ? '' : ' zero')+'">'+(i + 1)+'등<b>'+esc(n)+'</b></span>'; }).join('')+'</div>' : '')+
-    '</div>';
+        '<div class="lol-rank">'+(d.tier ? esc(tftName(d))+' <em>'+esc(d.lp)+'점</em>' : '배치 전')+'</div>'+
+        '<div>세트 '+esc(d.set)+(d.plays ? ' 랭크 '+esc(d.plays)+'판' : ' 랭크 기록이 없어요')+(d.updatedAt ? ' · '+esc(ago2(d.updatedAt))+' 기준' : '')+'</div>'+
+        '<div>'+(p && p.tier ? '지난 랭크: 세트 '+esc(p.set)+' '+esc(tftName(p))+' '+esc(p.lp)+'점 · ' : '')+'출처 '+esc(d.src)+'</div>'+
+      '</div></div></div>';
   }
   // 겹쳐 보기 창(⧉ 띄워 보기)에 떠 있으면 원래 자리는 비워 둔다. 메모장과 같은 방식.
   var LOL_PANEL = false;
@@ -1635,7 +1629,7 @@
       '<span style="margin-left:auto;display:flex;gap:6px;flex:none;">'+
       (open ? '<button type="button" class="btn" data-action="lol-refresh" style="padding:4px 10px;font-size:12px;flex:none;"'+(LOL_BUSY?' disabled':'')+'>'+(LOL_BUSY?'받는 중…':'⟳ 새로고침')+'</button>'
             : '<button type="button" class="btn" data-action="lol-toggle" style="padding:4px 10px;font-size:12px;flex:none;">보기</button>')+popBtn+'</span></h2>'+
-      helpText('lol', '이상호 롤 계정 두 개의 솔로랭크 티어와 최근 10판이에요. 10분에 한 번 새로 받고, ⟳ 새로고침을 누르면 바로 다시 받아요 (1분에 한 번). 딥롤에서 받을 때는 딥롤에 올라온 전적까지만 나와요. 방금 끝난 판이 없으면 아이디를 눌러 딥롤에서 전적 갱신을 누른 뒤 ⟳ 를 눌러 주세요. 롤체 티어는 롤체지지에 올라온 것까지 나와요. 오래됐으면 롤체 글자를 눌러 롤체지지에서 전적 갱신을 누른 뒤 ⟳ 를 눌러 주세요. PC에서는 ⧉ 띄워 보기로 따로 띄워서 옮기고 크기를 바꿀 수 있어요.');
+      helpText('lol', '이상호 롤 계정 두 개의 솔로랭크 티어와 최근 10판이에요. 10분에 한 번 새로 받고, ⟳ 새로고침을 누르면 바로 다시 받아요 (1분에 한 번). 딥롤에서 받을 때는 딥롤에 올라온 전적까지만 나와요. 방금 끝난 판이 없으면 아이디를 눌러 딥롤에서 전적 갱신을 누른 뒤 ⟳ 를 눌러 주세요. 롤체 티어는 tactics.tools에 올라온 것까지 나와서 롤체지지와 조금 다를 수 있어요. 롤체 글자를 누르면 롤체지지가 열려요. PC에서는 ⧉ 띄워 보기로 따로 띄워서 옮기고 크기를 바꿀 수 있어요.');
     if(!open) return '<section class="card" id="lol-card">'+head+'</section>';
     if(!LOL) return '<section class="card" id="lol-card">'+head+'<div class="empty">'+(LOL_ERR ? '전적을 받지 못했어요 ('+esc(LOL_ERR)+')' : '받는 중…')+'</div></section>';
     var f = LOL.accounts.map(function(t){ return t.data; }).filter(Boolean)[0];

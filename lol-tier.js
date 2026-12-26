@@ -5,7 +5,7 @@
 //   2) 딥롤 공개 API   — 열쇠가 없거나 라이엇이 실패했을 때 (공식으로 안내된 API 가 아니라서 언제든 바뀔 수 있다)
 //      딥롤 전적은 누가 딥롤에서 '전적 갱신'을 눌러야 새 판이 올라온다. 그 갱신은 딥롤 사이트 안에서만 되게 막혀 있어서(401)
 //      우리는 올라온 것만 받고, 딥롤이 마지막으로 갱신한 시각(updatedAt)을 같이 보여 준다.
-// 롤체(TFT) 티어는 롤체지지(lolchess.gg) 프로필 화면에 들어 있는 값을 읽는다 (아래 '롤체 티어').
+// 롤체(TFT) 티어는 tactics.tools 프로필 화면에 들어 있는 값을 읽는다 (아래 '롤체 티어').
 // 작업실을 보고 있는 사람이 있을 때만(/api/lol 을 부를 때) 10분에 한 번, 또는 ⟳ 를 누르면(1분에 한 번) 받고, 메모리에만 들고 있는다 (Upstash 안 씀).
 
 // 계정이 바뀌면 여기만 고치면 된다 (딥롤 이상호 페이지: https://www.deeplol.gg/strm/이상호)
@@ -128,37 +128,32 @@ async function deeplolUpdatedAt(a) {
   return (j.updated_timestamp || 0) * 1000;
 }
 
-// ---- 롤체 티어 (롤체지지 프로필 화면) ----
-// 주소에 세트를 안 적으면 롤체지지가 지금 세트로 보내 준다 → 새 세트가 나와도 고칠 것이 없다.
-// 롤체지지도 누가 그 사이트에서 '전적 갱신'을 눌러야 새 판이 올라온다 (syncedAt = 마지막 갱신 시각).
+// ---- 롤체 티어 (tactics.tools 프로필 화면) ----
+// 롤체지지는 Render 서버에서 부르면 빈 화면(202)만 준다 (자동 접속 거르기로 보임) → 돌아가지 않고 막지 않는 곳에서 받는다.
+// 아이디를 눌렀을 때 여는 곳은 롤체지지 그대로.
 const TFT = {
   id: '이상호93#KR1',
   url: 'https://lolchess.gg/profile/kr/' + encodeURIComponent('이상호93-KR1'),
-  data: null, // { set, tier, div, lp, plays, tops, avg, places: [1등 판수 … 8등 판수], at, updatedAt } · 배치 전이면 tier 가 ''
+  data: null, // { set, tier, div, lp, plays, prev: { set, tier, div, lp, plays } | null, src, at, updatedAt } · 배치 전이면 tier 가 ''
 };
+// setsRanks 한 칸: { set: 190, ranked: [시각(초), 'IRON I', 점수, 판수] }  — 세트 번호는 10배로 적혀 있다 (95 = 9.5)
+function tftSet(x) {
+  const [at, name, lp, plays] = x.ranked || [];
+  const [tier, rank] = String(name || '').toUpperCase().split(' ');
+  return { set: String(x.set / 10), tier: tier === 'UNRANKED' ? '' : tier, div: DIV[rank] || 0, lp: lp || 0, plays: plays || 0, updatedAt: (at || 0) * 1000 };
+}
 async function refreshTft() {
   try {
-    const res = await fetch(TFT.url, { signal: AbortSignal.timeout(15000) });
-    if (!res.ok) throw new Error('응답 ' + res.status);
+    const [name, tag] = TFT.id.split('#');
+    const res = await fetch('https://tactics.tools/player/kr/' + encodeURIComponent(name) + '/' + encodeURIComponent(tag), { signal: AbortSignal.timeout(15000) });
     const html = await res.text();
     const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-    if (!m) throw new Error('화면 속 값이 없음 (' + res.status + ' · ' + html.length + '자 · ' + ((html.match(/<title[^>]*>([^<]*)/) || [])[1] || html.slice(0, 120)) + ' · ' + res.url + ')');
-    const j = JSON.parse(m[1]);
-    const q = j.props.pageProps.dehydratedState.queries.find((x) => x.queryKey[0] === 'profile'); // 없는 계정이면 검색 화면으로 가서 이 칸이 없다
-    const p = q && q.state.data;
-    if (!p || !p.summoner) throw new Error('계정을 찾지 못함');
-    const set = String(j.query.season || '');
-    const mine = (x) => x.queue === 'RANKED_TFT';
-    const s = (p.summonerLeagues || []).find((x) => mine(x) && x.season === set);
-    const pl = (p.summonerSeasonPlacements || []).find(mine);
-    const tier = s && s.tier && s.tier !== 'UNRANKED' ? String(s.tier).toUpperCase() : '';
+    if (!res.ok || !m) throw new Error('응답 ' + res.status + ' · ' + html.length + '자');
+    const d = JSON.parse(m[1]).props.pageProps.initialData;
+    const sets = d && d.playerInfo && d.playerInfo.setsRanks;
+    if (!Array.isArray(sets) || !sets.length) throw new Error('티어 칸이 없음');
     const first = !TFT.data;
-    TFT.data = {
-      set: set.replace(/^set/, ''), tier, div: (tier && DIV[s.rank]) || 0, lp: (s && s.leaguePoints) || 0,
-      plays: (s && s.plays) || 0, tops: (s && s.tops) || 0, avg: Number(s && s.avgPlacement) || 0,
-      places: s && pl && Array.isArray(pl.values) && pl.values.length === 8 ? pl.values.map((n) => Number(n) || 0) : null,
-      at: Date.now(), updatedAt: Date.parse(p.summoner.syncedAt) || 0,
-    };
+    TFT.data = { ...tftSet(sets[0]), prev: sets.slice(1).filter((x) => x.ranked).map(tftSet)[0] || null, src: 'tactics.tools', at: Date.now() };
     if (first) console.log('[lol-tier] 롤체 티어 받음 (세트 ' + TFT.data.set + ')');
     return true;
   } catch (e) { console.error('[lol-tier] 롤체 실패:', e.message); return false; } // 예전에 받은 값은 그대로 둔다
