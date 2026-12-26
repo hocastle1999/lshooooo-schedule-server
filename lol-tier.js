@@ -140,8 +140,9 @@ async function refreshTft() {
   try {
     const res = await fetch(TFT.url, { signal: AbortSignal.timeout(15000) });
     if (!res.ok) throw new Error('응답 ' + res.status);
-    const m = (await res.text()).match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-    if (!m) throw new Error('화면 속 값이 없음');
+    const html = await res.text();
+    const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    if (!m) throw new Error('화면 속 값이 없음 (' + res.status + ' · ' + html.length + '자 · ' + ((html.match(/<title[^>]*>([^<]*)/) || [])[1] || html.slice(0, 120)) + ' · ' + res.url + ')');
     const j = JSON.parse(m[1]);
     const q = j.props.pageProps.dehydratedState.queries.find((x) => x.queryKey[0] === 'profile'); // 없는 계정이면 검색 화면으로 가서 이 칸이 없다
     const p = q && q.state.data;
