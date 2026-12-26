@@ -5,7 +5,7 @@
 //   2) 딥롤 공개 API   — 열쇠가 없거나 라이엇이 실패했을 때 (공식으로 안내된 API 가 아니라서 언제든 바뀔 수 있다)
 //      딥롤 전적은 누가 딥롤에서 '전적 갱신'을 눌러야 새 판이 올라온다. 그 갱신은 딥롤 사이트 안에서만 되게 막혀 있어서(401)
 //      우리는 올라온 것만 받고, 딥롤이 마지막으로 갱신한 시각(updatedAt)을 같이 보여 준다.
-// 롤체(TFT) 티어는 tactics.tools 프로필 화면에 들어 있는 값을 읽는다 (아래 '롤체 티어').
+// 롤체(TFT) 티어 · 최근 10경기 등수는 tactics.tools 프로필 화면이 쓰는 값을 받는다 (아래 '롤체 티어').
 // 작업실을 보고 있는 사람이 있을 때만(/api/lol 을 부를 때) 10분에 한 번, 또는 ⟳ 를 누르면(1분에 한 번) 받고, 메모리에만 들고 있는다 (Upstash 안 씀).
 
 // 계정이 바뀌면 여기만 고치면 된다 (딥롤 이상호 페이지: https://www.deeplol.gg/strm/이상호)
@@ -128,14 +128,16 @@ async function deeplolUpdatedAt(a) {
   return (j.updated_timestamp || 0) * 1000;
 }
 
-// ---- 롤체 티어 (tactics.tools 프로필 화면) ----
+// ---- 롤체 티어 · 최근 10경기 등수 (tactics.tools 프로필 화면이 쓰는 주소) ----
 // 롤체지지는 Render 서버에서 부르면 빈 화면(202)만 준다 (자동 접속 거르기로 보임) → 돌아가지 않고 막지 않는 곳에서 받는다.
 // 아이디를 눌렀을 때 여는 곳은 롤체지지 그대로.
 const TFT = {
   id: '이상호93#KR1',
   url: 'https://lolchess.gg/profile/kr/' + encodeURIComponent('이상호93-KR1'),
   srcUrl: 'https://tactics.tools/player/kr/' + encodeURIComponent('이상호93') + '/KR1',
-  data: null, // { set, tier, div, lp, plays, prev: { set, tier, div, lp, plays } | null, src, at, updatedAt } · 배치 전이면 tier 가 ''
+  set: 190, // 물어볼 세트 (10배로 적는다). 새 세트가 나오면 아래에서 저절로 바뀐다
+  // { set, tier, div, lp, plays, avg, games: [{ at, place, queue, lp(점수 변화, 모르면 null) }], prev: { set, tier, div, lp, plays } | null, src, at, updatedAt } · 배치 전이면 tier 가 ''
+  data: null,
 };
 // setsRanks 한 칸: { set: 190, ranked: [시각(초), 'IRON I', 점수, 판수] }  — 세트 번호는 10배로 적혀 있다 (95 = 9.5)
 function tftSet(x) {
@@ -145,16 +147,20 @@ function tftSet(x) {
 }
 async function refreshTft() {
   try {
-    const res = await fetch(TFT.srcUrl, { signal: AbortSignal.timeout(15000) });
-    const html = await res.text();
-    const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-    if (!res.ok || !m) throw new Error('응답 ' + res.status + ' · ' + html.length + '자');
-    const d = JSON.parse(m[1]).props.pageProps.initialData;
-    const sets = d && d.playerInfo && d.playerInfo.setsRanks;
+    const [name, tag] = TFT.id.split('#').map(encodeURIComponent);
+    const ask = () => getJson('https://ap.tft.tools/player/stats2/kr/' + name + '/' + tag + '/' + TFT.set + '/' + GAMES);
+    let j = await ask();
+    const sets = j.playerInfo && j.playerInfo.setsRanks; // 어느 세트를 물어도 맨 앞이 지금 세트
     if (!Array.isArray(sets) || !sets.length) throw new Error('티어 칸이 없음');
+    if (sets[0].set !== TFT.set) { TFT.set = sets[0].set; j = await ask(); }
+    const st = (j.queueSeasonStats || {})[1100] || {}; // 1100 = 랭크
     const first = !TFT.data;
-    TFT.data = { ...tftSet(sets[0]), prev: sets.slice(1).filter((x) => x.ranked).map(tftSet)[0] || null, src: 'tactics.tools', at: Date.now() };
-    if (first) console.log('[lol-tier] 롤체 티어 받음 (세트 ' + TFT.data.set + ')');
+    TFT.data = {
+      ...tftSet(sets[0]), avg: st.avgPlace || 0,
+      games: (j.matches || []).slice(0, GAMES).map((m) => ({ at: m.dateTime, place: m.info.placement, queue: m.queueId, lp: typeof m.lpDiff === 'number' ? m.lpDiff : null })),
+      prev: sets.slice(1).filter((x) => x.ranked).map(tftSet)[0] || null, src: 'tactics.tools', at: Date.now(),
+    };
+    if (first) console.log('[lol-tier] 롤체 티어 받음 (세트 ' + TFT.data.set + ' · 최근 ' + TFT.data.games.length + '경기)');
     return true;
   } catch (e) { console.error('[lol-tier] 롤체 실패:', e.message); return false; } // 예전에 받은 값은 그대로 둔다
 }
