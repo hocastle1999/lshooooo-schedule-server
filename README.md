@@ -126,7 +126,7 @@ SOOP 방송 화면에 붙는 Tampermonkey 스크립트 두 가지. 매니저마�
 | 숲뿌리그 경기별 리뷰 · 점수 | asdfc.kr 데일리 리포트 HTML (`asdfc.kr/reports/YYYY-MM-DD` 의 "숲뿌리그 N일차 경기별 리뷰", `asdfc.js` → `GET /api/league/reviews`) | 12/7~12/13 리포트, 지난 날짜는 한 번 받으면 계속 기억, 오늘·아직 없는 것만 30분마다 (화면도 30분마다) |
 | 숲뿌리그 선수 정보 (등급 · 넥슨 순위 · SSR · 전적) | FC CREATOR RANK 공개 API (`asdfc.kr/api/streamers/{아이디}`, `asdfc.js`) | 이름을 누를 때만, 30분 캐시 (매니저 모두 같이 씀) |
 | 🎮 SLL 대회 (일정 · 대진 · 점수 · 참가팀) | SOOP e스포츠 GGGL 공개 API (`ggglapi.sooplive.com/api/v1/gggl/` info · participation/list · match/stage · group · round-match, `sll.js`) | 화면이 볼 때만, 3분 캐시 (매니저 모두 같이 씀), 실패하면 예전 것 |
-| 🏆 이상호 롤 솔랭 티어 · 최근 전적 (이상호93#KR1 · 신길동솔킬왕#KR2) | `RIOT_API_KEY` 가 있으면 라이엇 공식 API, 없거나 실패하면 딥롤 공개 API (`lol-tier.js` → `GET /api/lol`). 챔피언 이름 · 그림은 라이엇 Data Dragon, 티어 마크는 CommunityDragon 그림 주소. 딥롤은 딥롤 사이트에서 전적 갱신이 된 것까지만 나옴. 롤체 티어(이상호93#KR1)는 tactics.tools 프로필 화면 안의 값을 읽음(새 세트는 저절로 넘어감, 그 사이트에 올라온 것까지만 나옴). 롤체지지는 서버에서 부르면 빈 화면(202)만 줘서 링크로만 씀 | 작업실을 보고 있을 때 10분에 한 번 (실패하면 2분 뒤) + ⟳, 메모리에만 보관 |
+| 🏆 이상호 롤 솔랭 티어 · 최근 전적 (이상호93#KR1 · 신길동솔킬왕#KR2) | `RIOT_API_KEY` 가 있으면 라이엇 공식 API, 없거나 실패하면 딥롤 공개 API (`lol-tier.js` → `GET /api/lol`). 챔피언 이름 · 그림은 라이엇 Data Dragon, 티어 마크는 CommunityDragon 그림 주소. 딥롤은 딥롤 사이트에서 전적 갱신이 된 것까지만 나옴. 롤체 티어(이상호93#KR1)는 tactics.tools 프로필 화면 안의 값을 읽음(새 세트는 저절로 넘어감, 그 사이트에 올라온 것까지만 나옴 — 출처 링크로 들어가 UPDATE 를 누르면 갱신). 롤체지지는 서버에서 부르면 빈 화면(202)만 줘서 링크로만 씀 | 작업실을 보고 있을 때 10분에 한 번 (실패하면 2분 뒤) + ⟳, 메모리에만 보관 |
 | 숲뿌리그 선발 11명 · 최근 공식경기 · 최고 등급 | 넥슨 Open API (`nexon.js`, `NEXON_API_KEY`). 요청 사이 250ms, 메타데이터는 하루 한 번. 넥슨은 매시 정각에 약 2시간 전 경기까지 제공 | asdfc.kr 과 같이 받아 30분 캐시 |
 | 일정·메모·제재 기준·패치 노트·숲뿌리그 스코어 등 | 매니저가 직접 입력 | — |
 

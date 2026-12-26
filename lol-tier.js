@@ -134,6 +134,7 @@ async function deeplolUpdatedAt(a) {
 const TFT = {
   id: '이상호93#KR1',
   url: 'https://lolchess.gg/profile/kr/' + encodeURIComponent('이상호93-KR1'),
+  srcUrl: 'https://tactics.tools/player/kr/' + encodeURIComponent('이상호93') + '/KR1',
   data: null, // { set, tier, div, lp, plays, prev: { set, tier, div, lp, plays } | null, src, at, updatedAt } · 배치 전이면 tier 가 ''
 };
 // setsRanks 한 칸: { set: 190, ranked: [시각(초), 'IRON I', 점수, 판수] }  — 세트 번호는 10배로 적혀 있다 (95 = 9.5)
@@ -144,8 +145,7 @@ function tftSet(x) {
 }
 async function refreshTft() {
   try {
-    const [name, tag] = TFT.id.split('#');
-    const res = await fetch('https://tactics.tools/player/kr/' + encodeURIComponent(name) + '/' + encodeURIComponent(tag), { signal: AbortSignal.timeout(15000) });
+    const res = await fetch(TFT.srcUrl, { signal: AbortSignal.timeout(15000) });
     const html = await res.text();
     const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
     if (!res.ok || !m) throw new Error('응답 ' + res.status + ' · ' + html.length + '자');
@@ -189,7 +189,7 @@ function view() {
   const by = (champs && champs.byId) || {};
   return {
     busy: Boolean(pending),
-    tft: { id: TFT.id, url: TFT.url, data: TFT.data },
+    tft: { id: TFT.id, url: TFT.url, srcUrl: TFT.srcUrl, data: TFT.data },
     accounts: ACCOUNTS.map(({ id, url, data }) => ({
       id, url,
       data: data && { ...data, games: data.games && data.games.map((g) => ({ ...g, name: (by[g.champ] || {}).name || '', img: (by[g.champ] || {}).img || '' })) },
