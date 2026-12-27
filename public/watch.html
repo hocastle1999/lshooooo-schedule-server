@@ -82,6 +82,10 @@
   .mag{font:inherit;font-size:12px;line-height:1;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:3px 5px;margin-left:5px;cursor:pointer;vertical-align:1px;}
   .mag:hover{border-color:var(--accent);}
   .page-tab.info-btn{margin-left:auto;width:36px;padding:8px 0;font-weight:800;color:var(--accent);}
+  .ar-msg{cursor:pointer;} .ar-msg:hover{text-decoration:underline;text-underline-offset:3px;}
+  .ar-btn{flex:none;color:var(--text-dim);white-space:nowrap;}
+  .feed-row.ar-same{box-shadow:inset 3px 0 0 var(--accent);padding-left:10px;}
+  .feed-row.ar-me{background:var(--warm-soft);border-radius:8px;}
   .feed-row.banned{background:var(--danger-soft);border-radius:8px;}
   .hx-overlay{position:fixed;inset:0;background:rgba(10,12,14,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:40;}
   .hx{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);width:100%;max-width:560px;max-height:86vh;display:flex;flex-direction:column;}
@@ -182,6 +186,11 @@
   .tag.out{color:var(--text-dim);}
   .feed-row.fresh{background:var(--warm-soft);border-radius:8px;}
   .feed-row .msg{flex:1;}
+  @media (max-width:600px){ /* 휴대폰: 채팅 글은 이름 아랫줄에 넓게 */
+    #bwList .feed-row,.ar-feed .feed-row{flex-wrap:wrap;gap:3px 8px;}
+    #bwList .who,.ar-feed .who{flex:1 1 0;min-width:0;word-break:break-word;}
+    #bwList .msg,.ar-feed .msg{flex:1 0 100%;order:1;}
+  }
   .feed-x{flex:none;font:inherit;font-size:13px;line-height:1;background:none;border:none;color:var(--text-dim);cursor:pointer;padding:2px 6px;border-radius:6px;}
   .feed-x:hover{color:var(--danger);background:var(--danger-soft);}
   .fold-btn{font:inherit;font-weight:inherit;font-size:inherit;background:none;border:none;color:inherit;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
@@ -384,7 +393,7 @@
       <div class="feed" id="bwList"><div class="vempty">불러오는 중…</div></div>
       <div class="hint">
         이상호 방송 채팅방에서 최근 7일 동안 친 채팅(최대 2만 줄)에서 찾아요. 서버가 채팅방에 들어가 있는 동안 받은 채팅만 있어요.
-        위의 단어를 누르면 그 단어만 보고, 다시 누르면 전체를 봐요. 금지 단어 목록은 매니저 모두가 같이 써요. 닉네임·아이디를 누르면 복사돼요.
+        위의 단어를 누르면 그 단어만 보고, 다시 누르면 전체를 봐요. 금지 단어 목록은 매니저 모두가 같이 써요. 닉네임·아이디를 누르면 복사되고, 채팅이나 <b>↕ 앞뒤</b>를 누르면 그때 채팅방에서 오간 대화가 보여요.
       </div>
     </section>
   </div>
@@ -856,9 +865,36 @@
       body.innerHTML = head + '<div class="feed">' + html + '</div>';
     } catch(e){ body.innerHTML = '<div class="error">불러오지 못했어요: ' + esc(e.message) + '</div>'; }
   }
+  // ↕ 앞뒤: 그 채팅 앞뒤로 채팅방에서 오간 대화 (10줄씩, 더 보기로 50줄씩까지)
+  async function openAround(ts, id, n){
+    var body = openOverlay('앞뒤 채팅', '<div class="hint">불러오는 중…</div>');
+    try {
+      var res = await fetch('/api/chat/around?ts=' + encodeURIComponent(ts) + '&id=' + encodeURIComponent(id) + '&n=' + n);
+      var d = await res.json();
+      if (!res.ok) throw new Error(d.error || ('HTTP ' + res.status));
+      var lastDay = '', html = '';
+      d.list.forEach(function(c, i){
+        var dt = new Date(c.ts), day = (dt.getMonth()+1) + '월 ' + dt.getDate() + '일 (' + ['일','월','화','수','목','금','토'][dt.getDay()] + ')';
+        if (day !== lastDay) { lastDay = day; html += '<div class="hx-date">' + day + '</div>'; }
+        var hit = d.banned.filter(function(k){ return bwNorm(c.message).indexOf(k) >= 0; });
+        html += '<div class="feed-row' + (i === d.at ? ' ar-me' : '') + (c.id === id ? ' ar-same' : '') + '"><span class="t">' + hm(c.ts) + ':' + pad(dt.getSeconds()) + '</span>' +
+          '<span class="who"><button type="button" class="copy vname" data-copy="' + esc(c.nick) + '" title="닉네임 복사">' + esc(c.nick) + '</button>' +
+          (c.id !== c.nick ? ' <span class="uid">(<button type="button" class="copy" data-copy="' + esc(c.id) + '" title="아이디 복사">' + esc(c.id) + '</button>)</span>' : '') + '</span>' +
+          '<span class="msg">' + hlWords(c.message, hit) + '</span></div>';
+      });
+      var more = n < 50 && ((d.before && d.at >= n) || (d.after && d.list.length - d.at - 1 >= n));
+      body.innerHTML = '<div class="feed ar-feed">' + html + '</div>' + (more ? '<button type="button" class="btn" id="arMore" style="margin-top:10px">앞뒤 더 보기 (' + (n < 30 ? 30 : 50) + '줄씩)</button>' : '') +
+        '<div class="hint">색칠한 줄이 고른 채팅이고, 같은 사람이 친 줄은 왼쪽에 선이 있어요.</div>';
+      var me = body.querySelector('.ar-me');
+      if (me) body.scrollTop += me.getBoundingClientRect().top - body.getBoundingClientRect().top - (body.clientHeight - me.offsetHeight) / 2;
+      if (more) body.querySelector('#arMore').addEventListener('click', function(){ openAround(ts, id, n < 30 ? 30 : 50); });
+    } catch(e){ body.innerHTML = '<div class="error">' + esc(e.message) + '</div>'; }
+  }
   $('chatInfoBtn').addEventListener('click', openChatInfo);
 
   document.addEventListener('click', function(e){
+    var ab = e.target.closest('[data-around]');
+    if (ab && !String(window.getSelection())) { openAround(ab.getAttribute('data-around'), ab.getAttribute('data-id'), 10); return; } // 글자를 끌어서 고르는 중이면 열지 않는다
     var cb = e.target.closest('[data-chats]');
     if (cb) { openChats(cb.getAttribute('data-chats'), cb.getAttribute('data-nick')); return; }
     var b = e.target.closest('[data-hist]');
@@ -1054,7 +1090,8 @@
       return '<div class="feed-row">' +
         '<span class="t">' + dayHm(c.ts) + '</span>' +
         '<span class="who">' + whoHTML(c) + '</span>' +
-        '<span class="msg">' + hlWords(c.message, keys) + '</span>' +
+        '<span class="msg ar-msg" data-around="' + c.ts + '" data-id="' + esc(c.id) + '" title="앞뒤 채팅 보기">' + hlWords(c.message, keys) + '</span>' +
+        '<button type="button" class="mag ar-btn" data-around="' + c.ts + '" data-id="' + esc(c.id) + '" title="앞뒤 채팅 보기">↕ 앞뒤</button>' +
       '</div>';
     }).join('') + (d.total > d.list.length ? '<div class="hint">최신 ' + d.list.length + '줄만 보여요.</div>' : '') : '<div class="vempty">해당하는 채팅이 없어요.</div>';
   }

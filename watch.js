@@ -1381,6 +1381,21 @@ function mount(app) {
     });
   });
 
+  // 한 채팅의 앞뒤 채팅 (금지 단어 탭 '↕ 앞뒤'): 채팅방 전체에서 그 줄 앞 n줄 + 그 줄 + 뒤 n줄, 오래된 → 최신
+  app.get('/api/chat/around', async (req, res) => {
+    await ensureLoaded();
+    const ts = Number(req.query.ts), id = normId(String(req.query.id || '').trim());
+    const n = Math.min(50, Math.max(1, parseInt(req.query.n, 10) || 10));
+    const at = chatLog.findIndex((r) => r[0] === ts && r[1] === id);
+    if (at < 0) return res.status(404).json({ error: '이 채팅은 기록에서 지워졌어요 (최근 7일 · 최대 2만 줄만 남아요)' });
+    const from = Math.max(0, at - n), to = Math.min(chatLog.length, at + n + 1);
+    res.json({
+      n, at: at - from, before: from, after: chatLog.length - to,
+      list: chatLog.slice(from, to).map((r) => ({ ts: r[0], id: r[1], nick: r[2] || r[1], message: r[3] })),
+      banned: bannedWords.map((b) => bwNorm(b.w)).filter(Boolean),
+    });
+  });
+
   // 채팅 내용으로 친 사람 찾기 (예전 '채팅 검색' 탭, 지금은 화면에서 안 씀). 최신순, 최대 200줄.
   app.get('/api/chat/search', async (req, res) => {
     await ensureLoaded();
