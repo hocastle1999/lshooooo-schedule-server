@@ -363,7 +363,7 @@
   var quiet = function(){};
   // 투표 탭을 보고 있고 투표가 진행 중일 때만 2초마다 표를 받는다
   setInterval(function(){
-    if(document.hidden || TAB!=='poll' || !(OPEN || POP) || !D.poll || D.poll.closedAt) return;
+    if(document.hidden || !root.isConnected || TAB!=='poll' || !(OPEN || POP) || !D.poll || D.poll.closedAt) return;
     H.api('GET', '/api/tools/poll').then(take).catch(quiet);
   }, 2000);
 

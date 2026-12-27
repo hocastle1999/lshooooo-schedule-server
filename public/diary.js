@@ -32,7 +32,9 @@
   function isLiveView(){ return live() && D.cast && D.cast.bno === D.live; }
 
   // ---- 받기 ----
+  var LAST = 0; // 마지막으로 받은 때
   async function load(force){
+    LAST = Date.now();
     try {
       var d = await H.api('GET', '/api/diary?bno='+encodeURIComponent(PICK)+(D && !force ? '&rev='+D.rev : ''));
       SKEW = d.now - Date.now();
@@ -239,8 +241,8 @@
   // 1초마다 방송 시계
   setInterval(function(){ var b = $('.di-clock b'), c = b && !document.hidden && liveCast(); if(c) b.textContent = gap(now()-c.start); }, 1000);
   // 바뀐 게 있을 때만 내용을 받는다 (없으면 몇십 글자)
-  setInterval(function(){ if(!document.hidden) load(); }, 20*1000);
-  document.addEventListener('visibilitychange', function(){ if(!document.hidden && D) load(); });
+  setInterval(function(){ if(!document.hidden && root.isConnected) load(); }, 20*1000); // ⚙ 설정에서 숨긴 동안은 받지 않는다
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden && D && root.isConnected) load(); });
 
   window.DIARY = {
     init: function(h){ Object.keys(h).forEach(function(k){ H[k] = h[k]; }); build(); load(); },
@@ -254,6 +256,6 @@
         if(box) box.scrollTop = top;
       };
     },
-    place: function(slot){ if(slot) slot.replaceWith(root); }
+    place: function(slot){ if(!slot) return; slot.replaceWith(root); if(D && Date.now()-LAST > 25*1000) load(); }
   };
 })();

@@ -7,10 +7,14 @@
   // 처음에는 켜 둔다. 컴퓨터에서 '움직임 줄이기'를 켠 사람은 꺼 둔다.
   var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var on = saved === null ? !calm : saved === '1';
+  // 겨울 디자인 자체를 끈 브라우저 (작업실 ⚙ 설정). 화면이 그려지기 전에 표시를 떼서 깜빡이지 않는다
+  var THEME = 'winter-theme', theme = true;
+  try { theme = localStorage.getItem(THEME) !== '0'; } catch(e) {}
+  if(!theme) document.documentElement.removeAttribute('data-season');
   function rnd(a, b){ return a + Math.random() * (b - a); }
   function draw(){
     var box = document.getElementById('snow');
-    if(!on){ if(box) box.remove(); return; }
+    if(!on || !theme){ if(box) box.remove(); return; }
     if(box) return;
     box = document.createElement('div');
     box.id = 'snow'; box.setAttribute('aria-hidden', 'true');
@@ -26,15 +30,21 @@
   }
   window.WINTER = {
     isOn: function(){ return on; },
+    themeOn: function(){ return theme; },
+    setTheme: function(v){
+      theme = !!v; try { localStorage.setItem(THEME, theme ? '1' : '0'); } catch(e) {}
+      if(theme) document.documentElement.setAttribute('data-season', 'winter'); else document.documentElement.removeAttribute('data-season');
+      draw();
+    },
     toggle: function(){ on = !on; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch(e) {} draw(); return on; }
   };
   draw();
-  // 시청자 검색 · 후원 룰렛의 끄기 버튼 (작업실 버튼은 index.html 이 그린다)
+  // 시청자 검색 · 후원 룰렛의 끄기 버튼 (작업실은 ⚙ 설정 창에서)
   document.addEventListener('DOMContentLoaded', function(){
     var btn = document.querySelector('[data-snow-toggle]');
     if(!btn) return;
     function label(){ btn.textContent = on ? '❄️ 눈 끄기' : '❄️ 눈 내리기'; }
-    label(); btn.hidden = false;
+    label(); btn.hidden = !theme;
     btn.addEventListener('click', function(){ window.WINTER.toggle(); label(); });
   });
 })();

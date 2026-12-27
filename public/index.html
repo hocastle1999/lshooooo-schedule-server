@@ -251,6 +251,19 @@
   .modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);width:100%;max-width:380px;padding:18px;display:flex;flex-direction:column;gap:12px;max-height:88vh;overflow-y:auto;}
   .modal h3{margin:0;font-size:16px;}
   .modal.wide{max-width:640px;}
+  .set-open{font-weight:700;}
+  .set-box h4{margin:6px 0 -4px;font-size:13.5px;font-weight:800;}
+  .set-note{font-size:12.5px;line-height:1.55;color:var(--text-dim);}
+  .set-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+  .set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);font-size:13.5px;cursor:pointer;}
+  .set-row span{min-width:0;overflow-wrap:anywhere;}
+  .set-row.off{opacity:.55;cursor:default;}
+  .set-row input{appearance:none;-webkit-appearance:none;flex:none;margin:0;width:38px;height:22px;border-radius:999px;background:var(--border);position:relative;cursor:inherit;transition:background .15s;}
+  .set-row input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .15s;}
+  .set-row input:checked{background:var(--accent);}
+  .set-row input:checked::after{transform:translateX(16px);}
+  .set-row input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  @media (max-width:480px){.set-grid{grid-template-columns:minmax(0,1fr);}}
   .modal{position:relative;}
   .modal-x{position:absolute;top:10px;right:12px;font:inherit;font-size:18px;line-height:1;background:none;border:none;color:var(--text-dim);cursor:pointer;padding:4px 6px;border-radius:8px;z-index:1;}
   .modal-x:hover{color:var(--text);background:var(--surface-2);}
@@ -667,6 +680,20 @@
     { label: '🔎 시청자 검색 · 주의 시청자', url: '/watch.html' },
     { label: '👮제재내역', url: 'https://www.trackify.kr/soop/lshooooo?tab=sanctions' }
   ];
+  // ⚙ 설정: 이 브라우저에서 숨긴 칸 · 위쪽 버튼 (사람마다 다르게 쓰도록 서버에는 저장하지 않는다. 숨겨도 내용은 그대로 남는다)
+  //   적어 두는 것은 '숨긴 것'뿐이라 나중에 새 칸이 생기면 저절로 보인다.
+  var CARDS = [
+    ['cal','📅 방송 달력'], ['diary','📒 방송 일지'], ['tbd','🗓 날짜 미정 일정'], ['lol','🏆 티어 · 최근 전적'], ['tools','🧰 편의 도구'],
+    ['memo','📝 메모장'], ['notices','📢 최근 방송 공지'], ['guide','🔌 설치 가이드'], ['admin','🗂 변경 기록 · 백업'], ['files','📎 첨부 파일']
+  ];
+  var TOPBTNS = [['open-rules','📋 제재 기준'], ['open-notes','📰 패치 노트'], ['open-push','🔔 방송 알림']];
+  var HIDDEN = {};
+  try { (JSON.parse(localStorage.getItem('ui-hidden') || '[]') || []).forEach(function(k){ HIDDEN[k] = 1; }); } catch(e) {}
+  function shown(k){ return !HIDDEN[k]; }
+  function setShown(k, on){
+    if(on) delete HIDDEN[k]; else HIDDEN[k] = 1;
+    try { localStorage.setItem('ui-hidden', JSON.stringify(Object.keys(HIDDEN))); } catch(e) {}
+  }
   var view = (function(){ var d=new Date(); return {y:d.getFullYear(), m:d.getMonth()}; })();
   var refreshing = false;
 
@@ -2034,7 +2061,7 @@
     return 'left:'+g.x+'px;top:'+g.y+'px;width:'+g.w+'px;height:'+g.h+'px;right:auto;bottom:auto;';
   }
   function memoPanelHTML(){
-    if(isMobile() || !MEMO_PANEL) return '';
+    if(isMobile() || !MEMO_PANEL || !shown('memo')) return '';
     var geo = PANELS.memo.geo, style = geo ? ' style="'+panelStyle(panelClamp(geo, 'memo'))+'"' : '';
     // 글자 변환 창처럼 위쪽 띠를 끌면 옮기기, 오른쪽 아래 모서리를 끌면 크기 (따로 켜고 끌 필요 없음)
     return '<aside class="memo-panel'+(PANEL_FRONT==='memo'?' mp-front':'')+'" data-panel="memo"'+style+'>'+
@@ -2051,10 +2078,10 @@
   function lolPanelGeo(){
     if(PANELS.lol.geo) return panelClamp(PANELS.lol.geo, 'lol');
     var w = 440;
-    return panelClamp({ x: window.innerWidth - w - 12 - (MEMO_PANEL ? 490 : 0), y: 12, w: w, h: Math.min(680, window.innerHeight - 24) }, 'lol');
+    return panelClamp({ x: window.innerWidth - w - 12 - (MEMO_PANEL && shown('memo') ? 490 : 0), y: 12, w: w, h: Math.min(680, window.innerHeight - 24) }, 'lol');
   }
   function lolPanelHTML(){
-    if(isMobile() || !LOL_PANEL) return '';
+    if(isMobile() || !LOL_PANEL || !shown('lol')) return '';
     return '<aside class="lol-panel'+(PANEL_FRONT==='lol'?' mp-front':'')+'" data-panel="lol" style="'+panelStyle(lolPanelGeo())+'">'+
       '<div class="mp-bar" data-drag="move" title="끌어서 옮기기"><span>🏆 티어 · 끌어서 옮기기 · ◢ 모서리로 크기</span>'+
         '<span class="mp-bar-btns"><button type="button" class="btn" data-action="lol-geo-reset" title="처음 위치·크기로">기본 위치로</button>'+
@@ -2069,10 +2096,10 @@
   function toolsPanelGeo(){
     if(PANELS.tools.geo) return panelClamp(PANELS.tools.geo, 'tools');
     var w = 480;
-    return panelClamp({ x: window.innerWidth - w - 12 - (MEMO_PANEL ? 490 : 0), y: 60, w: w, h: Math.min(640, window.innerHeight - 72) }, 'tools');
+    return panelClamp({ x: window.innerWidth - w - 12 - (MEMO_PANEL && shown('memo') ? 490 : 0), y: 60, w: w, h: Math.min(640, window.innerHeight - 72) }, 'tools');
   }
   function toolsPanelHTML(){
-    if(isMobile() || !TOOLS_PANEL) return '';
+    if(isMobile() || !TOOLS_PANEL || !shown('tools')) return '';
     return '<aside class="tools-panel'+(PANEL_FRONT==='tools'?' mp-front':'')+'" data-panel="tools" style="'+panelStyle(toolsPanelGeo())+'">'+
       '<div class="mp-bar" data-drag="move" title="끌어서 옮기기"><span>🧰 편의 도구 · 끌어서 옮기기 · ◢ 모서리로 크기</span>'+
         '<span class="mp-bar-btns"><button type="button" class="btn" data-action="tools-geo-reset" title="처음 위치·크기로">기본 위치로</button>'+
@@ -2166,30 +2193,34 @@
     var lolSc = document.querySelector('.lol-panel .mp-scroll'), lolTop = lolSc ? lolSc.scrollTop : 0;
     var tbSc = document.querySelector('.tools-panel .mp-scroll'), tbTop = tbSc ? tbSc.scrollTop : 0, tbBack = TOOLBOX.hold(), diBack = DIARY.hold();
     // 대진 상세 창을 띄운 채 메모장을 쓰다가(탭 바꾸기 · 겹쳐 보기 등) 화면을 다시 그려도 그 창은 닫지 않는다
-    var keepSlot = document.querySelector('#modal-slot .gv-top') ? document.getElementById('modal-slot') : null;
+    // 설정 창도 닫지 않는다 (스위치를 누르면 뒤 화면이 바로 바뀌게)
+    var keepSlot = document.querySelector('#modal-slot .gv-top, #modal-slot .set-box') ? document.getElementById('modal-slot') : null;
+    var col = function(list){ return list.map(function(x){ return shown(x[0]) ? x[1] : ''; }).join(''); };
+    var left = col([['cal',calendarHTML()], ['diary','<div id="diary-slot"></div>'], ['tbd',unscheduledHTML()], ['lol',lolBlockHTML()]])+(SLL_ON ? sllHTML() : '')+
+      col([['tools',TOOLS_PANEL && !isMobile() ? '' : '<div id="tools-slot"></div>']]);
+    var right = col([['memo',memoBlockHTML()], ['notices',sidebarHTML()], ['guide',guideHTML()], ['admin',adminHTML()], ['files',filesHTML()]]);
+    var colHTML = function(h){ return h ? '<div style="display:flex;flex-direction:column;gap:18px;">'+h+'</div>' : ''; };
     document.getElementById('app').innerHTML =
       '<div class="top">'+
         '<div class="brand">'+
           // 로그인 표시(이름·로그아웃)는 맨 위 'SOOP · 이상호 매니저' 옆
           '<div class="eyebrow-row"><span class="eyebrow">SOOP · '+esc(STATE.meta.streamer)+' 매니저</span>'+meHTML()+'</div>'+
           '<div class="title-row"><img class="title-icon" src="/icons/icon-schedule.png" alt=""><h1>'+esc(STATE.meta.streamer)+' 매니저 작업실</h1>'+
-            TOOLS.map(function(l){ return '<a class="tool-btn" href="'+esc(l.url)+'" target="_blank" rel="noopener">'+esc(l.label)+'</a>'; }).join('')+
-            '<button type="button" class="tool-btn" data-action="open-rules">📋 제재 기준</button>'+
-            '<button type="button" class="tool-btn" data-action="open-notes">📰 패치 노트</button>'+
-            '<button type="button" class="tool-btn" data-action="open-push">🔔 방송 알림</button>'+
-            (window.WINTER ? '<button type="button" class="tool-btn" data-action="snow-toggle" title="작업실에 내리는 눈을 끄고 켜기 (이 브라우저만)">'+(WINTER.isOn() ? '❄️ 눈 끄기' : '❄️ 눈 내리기')+'</button>' : '')+
+            TOOLS.filter(function(l){ return shown(l.url); }).map(function(l){ return '<a class="tool-btn" href="'+esc(l.url)+'" target="_blank" rel="noopener">'+esc(l.label)+'</a>'; }).join('')+
+            TOPBTNS.filter(function(b){ return shown(b[0]); }).map(function(b){ return '<button type="button" class="tool-btn" data-action="'+b[0]+'">'+b[1]+'</button>'; }).join('')+
           '</div>'+
           '<div class="mgr-row">'+managersHTML()+'</div>'+
         '</div>'+
       '</div>'+
       '<div class="top">'+
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">'+
-          '<span class="status-pill">함께 편집 가능</span>'+
-          LINKS.map(function(l){ return '<a class="refresh-btn" href="'+esc(l.url)+'" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">'+esc(l.label)+'</a>'; }).join('')+
+          '<button type="button" class="refresh-btn set-open" data-action="open-settings" title="보일 칸 · 버튼과 화면 효과 고르기">⚙ 설정</button>'+
+          LINKS.filter(function(l){ return shown(l.url); }).map(function(l){ return '<a class="refresh-btn" href="'+esc(l.url)+'" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">'+esc(l.label)+'</a>'; }).join('')+
           // ⟳ 공지 새로고침은 '최근 방송 공지' 제목 옆으로 옮김 (sidebarHTML)
         '</div>'+
       '</div>'+
-      '<div class="layout"><div style="display:flex;flex-direction:column;gap:18px;">'+calendarHTML()+'<div id="diary-slot"></div>'+unscheduledHTML()+lolBlockHTML()+(SLL_ON ? sllHTML() : '')+(TOOLS_PANEL && !isMobile() ? '' : '<div id="tools-slot"></div>')+'</div><div style="display:flex;flex-direction:column;gap:18px;">'+memoBlockHTML()+sidebarHTML()+guideHTML()+adminHTML()+filesHTML()+'</div></div>'+
+      (left || right ? '<div class="layout"'+(left && right ? '' : ' style="grid-template-columns:minmax(0,1fr);"')+'>'+colHTML(left)+colHTML(right)+'</div>'
+        : '<section class="card"><div class="empty">모든 칸을 숨겼어요. 위의 ⚙ 설정에서 다시 켤 수 있어요.</div></section>')+
       // 📝 메모장 겹쳐 보기 창 (⧉ 띄워 보기로 열고, 열어 둔 채로 다른 칸도 쓸 수 있다)
       memoPanelHTML()+lolPanelHTML()+toolsPanelHTML()+
       '<div id="modal-slot"></div>';
@@ -2203,6 +2234,43 @@
     placeGvModal();
     var btn = document.getElementById('refresh-btn');
     if(btn) btn.disabled = refreshing;
+  }
+
+  // ⚙ 설정 창: 스위치를 누르면 바로 적용된다
+  function setSwitch(key, label, on, off){
+    return '<label class="set-row'+(off?' off':'')+'"><span>'+esc(label)+'</span><input type="checkbox" role="switch" data-set="'+esc(key)+'"'+(on?' checked':'')+(off?' disabled':'')+'></label>';
+  }
+  function settingsHTML(){
+    var tops = TOOLS.map(function(l){ return [l.url, l.label]; }).concat(TOPBTNS, LINKS.map(function(l){ return [l.url, l.label]; }));
+    var group = function(list){ return '<div class="set-grid">'+list.map(function(x){ return setSwitch(x[0], x[1], shown(x[0])); }).join('')+'</div>'; };
+    return '<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button><h3>⚙ 설정</h3>'+
+      '<div class="set-note">이 브라우저에만 적용돼요. 숨겨도 내용은 지워지지 않고, 다른 매니저 화면도 그대로예요.</div>'+
+      '<h4>작업실에 보일 칸</h4>'+group(CARDS)+
+      (window.WINTER ? '<h4>화면 효과</h4><div class="set-grid">'+setSwitch('fx:theme', '🏔 겨울 디자인', WINTER.themeOn())+setSwitch('fx:snow', '❄️ 눈 내리기', WINTER.themeOn() && WINTER.isOn(), !WINTER.themeOn())+'</div>'+
+        '<div class="set-note">화면 효과는 시청자 검색 · 후원 룰렛에도 같이 적용돼요. 눈은 겨울 디자인을 켰을 때만 내려요.</div>' : '')+
+      '<h4>위쪽 버튼 · 링크</h4>'+group(tops)+
+      '<div class="modal-actions"><button type="button" class="btn" data-action="settings-all"'+(Object.keys(HIDDEN).length?'':' disabled')+'>모두 보이기</button><button type="button" class="btn primary" data-action="close-modal">닫기</button></div>';
+  }
+  function openSettings(){
+    showModal(settingsHTML(), '');
+    document.querySelector('#modal-slot .modal').classList.add('wide', 'set-box');
+  }
+  // 창 안을 다시 그리되 스크롤과 누르던 스위치는 그대로
+  function drawSettings(key){
+    var box = document.querySelector('#modal-slot .set-box'); if(!box) return;
+    var top = box.scrollTop; box.innerHTML = settingsHTML(); box.scrollTop = top;
+    var el = key && [].filter.call(box.querySelectorAll('[data-set]'), function(x){ return x.getAttribute('data-set')===key; })[0];
+    if(el) el.focus({preventScroll:true});
+  }
+  function onSetting(key, on){
+    if(key==='fx:snow'){ if(WINTER.isOn()!==on) WINTER.toggle(); }
+    else if(key==='fx:theme') WINTER.setTheme(on);
+    else {
+      setShown(key, on); stashMemoDraft(); render();
+      if(on && key==='lol'){ loadLol(); if(LOL_TAB==='fc') loadFc(); }
+      if(on && key==='admin') loadAdmin();
+    }
+    drawSettings(key);
   }
 
   function openDayModal(key, prefill){
@@ -2663,7 +2731,8 @@
     if(action==='memo-rename'){ var mp=(STATE.memos||[]).find(function(x){return x.id===el.getAttribute('data-id');}); if(mp) openMemoPageModal(mp); return; }
     if(action==='logout'){ if(confirm('로그아웃할까요?')) api('POST','/api/logout').then(function(){ location.href='/login.html'; }); return; }
     if(action==='open-unicode'){ if(window.openUnicodeModal) window.openUnicodeModal(); return; }
-    if(action==='snow-toggle'){ el.textContent = WINTER.toggle() ? '❄️ 눈 끄기' : '❄️ 눈 내리기'; return; }
+    if(action==='open-settings'){ openSettings(); return; }
+    if(action==='settings-all'){ Object.keys(HIDDEN).forEach(function(k){ setShown(k, true); }); stashMemoDraft(); render(); loadLol(); if(LOL_TAB==='fc') loadFc(); loadAdmin(); drawSettings(); return; }
     if(action==='open-push'){ if(window.openPushModal) window.openPushModal(); return; }
     if(action==='notice-more'){
       // 화면 전체를 다시 그리지 않고 그 공지만 바꾼다 (공지 목록 스크롤 위치 유지)
@@ -2797,6 +2866,7 @@
   document.addEventListener('focusout', function(ev){ if(ev.target.classList && ev.target.classList.contains('memo-box') && MEMO_COMPOSING) memoCompEnd(); });
 
   document.addEventListener('change', function(ev){
+    if(ev.target && ev.target.hasAttribute && ev.target.hasAttribute('data-set')){ onSetting(ev.target.getAttribute('data-set'), ev.target.checked); return; }
     if(ev.target && ev.target.id==='file-input'){
       var picked = ev.target.files;
       uploadFiles(picked);
@@ -2951,10 +3021,10 @@
   loadState().then(showNotesOncePerDay).catch(function(){});
   api('GET', '/api/me').then(function(r){ ME = r; renderBg(); }).catch(function(){});
   loadAdmin();
-  setInterval(loadAdmin, 60000);
+  setInterval(function(){ if(shown('admin')) loadAdmin(); }, 60000); // 숨긴 칸은 새로 받지 않는다
   if(SLL_ON) loadSll();
   loadLol(); if(LOL_TAB==='fc') loadFc();
-  setInterval(function(){ if(!document.hidden){ loadLol(); if(LOL_TAB==='fc') loadFc(); } }, 5*60*1000); // 🏆 롤 티어 · 최근 전적 (서버는 10분에 한 번 받음)
+  setInterval(function(){ if(!document.hidden && shown('lol')){ loadLol(); if(LOL_TAB==='fc') loadFc(); } }, 5*60*1000); // 🏆 롤 티어 · 최근 전적 (서버는 10분에 한 번 받음)
   // ⚽ 숲뿌리그 칸은 대회가 끝나 화면에서 뺐다 (leagueHTML · loadLg* 코드는 남겨 둠, 다시 쓰려면 위 render() 와 여기에 되돌리기)
   setInterval(function(){ if(SLL_ON && !document.hidden) loadSll(); }, 3*60*1000); // 🎮 SLL 대회 정보 (서버도 3분 기억)
   // 방송 참여 중 매니저는 5초마다 따로 받아와서 그 칸만 다시 그린다
