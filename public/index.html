@@ -2311,7 +2311,7 @@
 
   // 일정 입력 중(모달이 열려 있거나 입력창에 타이핑 중)인지
   function typingNow(){
-    if(TOOLBOX.isFull()) return true; // 사다리를 전체 화면으로 보는 중에 다시 그리면 전체 화면이 풀린다
+    if(TOOLBOX.isFull()) return true; // 사다리 · 투표를 전체 화면으로 보는 중에 다시 그리면 전체 화면이 풀린다
     if(uploading || panelDrag || document.querySelector('.overlay')) return true; // 메모 창을 끌고 있는 중에도 다시 그리지 않는다
     var active = document.activeElement;
     return Boolean(active && (active.tagName==='INPUT' || active.tagName==='TEXTAREA') && active.value);

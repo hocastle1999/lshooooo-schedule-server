@@ -157,20 +157,32 @@
   }
   function pollNotice(p){ return (p.q ? '[투표] '+p.q+' / ' : '[투표] ')+p.opts.map(function(o, i){ return (i+1)+'. '+o; }).join(' / ')+' / 채팅에 번호만 쳐 주세요'; }
   function pollResult(p){ return (p.q ? p.q+' ' : '')+'투표 결과: '+p.opts.map(function(o, i){ return o+' '+num(p.counts[i])+'표'; }).join(', ')+' (총 '+num(p.total)+'표)'; }
+  // 끝내기 · 지우기 확인. 전체 화면에서 확인 창을 띄우면 전체 화면이 풀려서, 그때는 버튼을 두 번 누르게 한다
+  var SURE = '', SURE_T = 0, POLL_HTML = null;
+  function sure(key, msg){
+    if(!FULL) return confirm(msg);
+    if(SURE===key && Date.now() < SURE_T){ SURE = ''; return true; }
+    SURE = key; SURE_T = Date.now()+4000; drawPoll();
+    setTimeout(function(){ if(SURE && Date.now() >= SURE_T){ SURE = ''; drawPoll(); } }, 4100);
+    return false;
+  }
   function drawPoll(){
-    var p = D.poll, on = pollOn(), el = $('#tb-poll');
+    var p = D.poll, on = pollOn(), el = $('#tb-poll'), html;
     $('#tb-v-form').hidden = on;
-    if(!p){ el.innerHTML = ''; return; }
+    if(!p){ el.innerHTML = POLL_HTML = ''; if(FULL && TAB==='poll') setFull(false); return; }
     var max = Math.max.apply(null, p.counts);
-    el.innerHTML = '<div class="tb-poll'+(on?' on':'')+'"><div class="tb-sub"><b>'+esc(p.q || '채팅 투표')+'</b><span id="tb-p-left">'+pollLeft()+'</span></div>'+
+    html = '<div class="tb-poll'+(on?' on':'')+'"><div class="tb-sub"><b>'+esc(p.q || '채팅 투표')+'</b><span id="tb-p-left"></span>'+fullBtn()+'</div>'+
+      (on ? '<p class="tb-p-how">채팅에 번호만 쳐 주세요</p>' : '')+
       (on && !D.live ? '<div class="tb-warn">지금 방송 채팅에 연결돼 있지 않아요. 방송이 켜지고 연결되면 그때부터 세요.</div>' : '')+
       p.opts.map(function(o, i){
         var c = p.counts[i], pct = p.total ? c/p.total*100 : 0;
         return '<div class="tb-bar'+(c && c===max?' top1':'')+'"><i style="width:'+pct.toFixed(1)+'%"></i><span><em>'+(i+1)+'</em>'+esc(o)+'</span><b>'+num(c)+'표 <small>'+Math.round(pct)+'%</small></b></div>';
       }).join('')+
       '<div class="tb-end"><span class="tb-note">총 '+num(p.total)+'명'+(p.by ? ' · '+esc(p.by) : '')+'</span>'+
-        (on ? '<button type="button" class="btn tb-sm" data-tb="copy" data-v="'+esc(pollNotice(p))+'">📋 안내 문구 복사</button><button type="button" class="btn primary tb-sm" data-tb="v-stop">■ 투표 끝내기</button>'
-            : '<button type="button" class="btn tb-sm" data-tb="copy" data-v="'+esc(pollResult(p))+'">📋 결과 복사</button><button type="button" class="btn tb-sm" data-tb="v-del">결과 지우기</button>')+'</div></div>';
+        (on ? '<button type="button" class="btn tb-sm" data-tb="copy" data-v="'+esc(pollNotice(p))+'">📋 안내 문구 복사</button><button type="button" class="btn primary tb-sm" data-tb="v-stop">'+(SURE==='stop' ? '한 번 더 누르면 끝나요' : '■ 투표 끝내기')+'</button>'
+            : '<button type="button" class="btn tb-sm" data-tb="copy" data-v="'+esc(pollResult(p))+'">📋 결과 복사</button><button type="button" class="btn tb-sm" data-tb="v-del">'+(SURE==='del' ? '한 번 더 누르면 지워져요' : '결과 지우기')+'</button>')+'</div></div>';
+    if(html!==POLL_HTML) el.innerHTML = POLL_HTML = html; // 바뀐 게 없으면 그대로 (누르는 중에 버튼이 바뀌지 않게)
+    $('#tb-p-left').textContent = pollLeft();
   }
 
   // ---- 🪜 사다리 (브라우저 안에서만). 인원 → 이름 · 결과 적기 → 시작 → 캐릭터를 누르면 내려가기 ----
@@ -215,7 +227,7 @@
     $('#tb-ladder').innerHTML = '<div class="tb-l-top">'+
         (L.play ? '<b>캐릭터를 누르면 내려가요</b>'
                 : '<b>참여 인원</b><span class="tb-step"><button type="button" data-tb="l-n" data-d="-1" aria-label="한 명 줄이기"'+(L.n<=LMIN?' disabled':'')+'>−</button><em>'+L.n+'명</em><button type="button" data-tb="l-n" data-d="1" aria-label="한 명 늘리기"'+(L.n>=LMAX?' disabled':'')+'>+</button></span>')+
-        '<button type="button" class="btn tb-sm tb-right" data-tb="l-full">'+(FULL ? '✕ 전체 화면 닫기' : '⛶ 전체 화면')+'</button></div>'+
+        fullBtn()+'</div>'+
       '<div class="tb-l-box"><div class="tb-lw"><div class="tb-l" style="min-width:'+L.n*66+'px">'+
         '<div class="tb-l-row">'+cols.map(function(k){
           return '<div class="tb-c'+k%8+'"><button type="button" class="tb-face" data-tb="l-go" data-i="'+k+'"'+(L.play?'':' disabled')+' aria-label="'+esc(nameOf(k))+' 내려가기">'+FACES[k]+'</button>'+
@@ -275,12 +287,15 @@
     $('#tb-l-res').innerHTML = '<div class="tb-l-res">'+ord.map(function(i){ return '<div class="tb-c'+i%8+'"><span>'+FACES[i]+' '+esc(nameOf(i))+'</span><b>'+esc(goalOf(L.lad.goal[i]))+'</b></div>'; }).join('')+'</div>'+
       '<div class="tb-end"><button type="button" class="btn tb-sm" data-tb="copy" data-v="'+esc(ord.map(function(i){ return nameOf(i)+' → '+goalOf(L.lad.goal[i]); }).join(', '))+'">📋 결과 복사</button></div>';
   }
-  // ⛶ 전체 화면: 이 칸을 통째로 키운다. 브라우저 전체 화면이 안 되는 기기(아이폰)는 창 가득으로.
+  // ⛶ 전체 화면 (사다리 · 투표): 이 칸을 통째로 키운다. 브라우저 전체 화면이 안 되는 기기(아이폰)는 창 가득으로.
+  function fullText(){ return FULL ? '✕ 전체 화면 닫기' : '⛶ 전체 화면'; }
+  function fullBtn(){ return '<button type="button" class="btn tb-sm tb-right" data-tb="full">'+fullText()+'</button>'; }
   function setFull(on){
     if(on===FULL) return;
     FULL = on; root.classList.toggle('tb-full', on);
     document.documentElement.style.overflow = on ? 'hidden' : '';
-    var b = $('[data-tb="l-full"]'); if(b) b.textContent = on ? '✕ 전체 화면 닫기' : '⛶ 전체 화면';
+    root.querySelectorAll('[data-tb="full"]').forEach(function(b){ b.textContent = fullText(); });
+    SURE = ''; POLL_HTML = null; drawPoll();
     if(on){
       NATIVE = false;
       if(root.requestFullscreen) root.requestFullscreen().then(function(){ if(FULL) NATIVE = true; else document.exitFullscreen(); }).catch(function(){});
@@ -295,7 +310,8 @@
   // ---- 칸 전체 ----
   var HELP_TEXT = '방송할 때 자주 쓰는 도구 모음이에요. <b>🗳️ 투표</b>는 매니저 모두가 같이 보고, <b>🧮 계산기 · 🪜 사다리</b>는 내 화면에서만 돌아요. '+
     '투표는 채팅에 번호만 친 것(1, 1번, 111)을 한 아이디당 한 표로 세고, 다시 치면 나중 것으로 바뀌어요. '+
-    '사다리는 이름과 결과를 적고 시작을 누른 뒤 캐릭터를 누르면 내려가요. 누가 어디로 갈지는 모두 같은 확률이에요.';
+    '사다리는 이름과 결과를 적고 시작을 누른 뒤 캐릭터를 누르면 내려가요. 누가 어디로 갈지는 모두 같은 확률이에요. '+
+    '투표와 사다리는 ⛶ 전체 화면으로 크게 볼 수 있어요 (Esc 로 나가기).';
   function build(){
     root.innerHTML = '<h2 class="tb-h"></h2><div class="tb-body"><p class="help-text" id="tb-help" hidden>'+HELP_TEXT+'</p>'+
       '<div class="tb-tabs" role="tablist">'+TABS.map(function(t){ return '<button type="button" role="tab" class="memo-tab" data-tb="tab" data-tab="'+t[0]+'">'+t[1]+'<i></i></button>'; }).join('')+'</div>'+
@@ -347,14 +363,14 @@
     copy: function(b){ copy(b.getAttribute('data-v')); },
     hist: function(b){ var h = HIST[+b.getAttribute('data-i')]; if(h){ $('#tb-expr').value = String(h[1]); drawExpr(); } },
     'hist-clear': function(){ HIST = []; put('tb-hist','[]'); drawHist(); },
-    'v-stop': function(b){ if(confirm('투표를 끝낼까요? 끝내면 더 이상 표를 세지 않아요.')) send('POST', '/api/tools/poll/stop', {}, b).catch(quiet); },
-    'v-del': function(b){ if(confirm('투표 결과를 지울까요? 다른 매니저 화면에서도 사라져요.')) send('DELETE', '/api/tools/poll', null, b).catch(quiet); },
+    'v-stop': function(b){ if(sure('stop', '투표를 끝낼까요? 끝내면 더 이상 표를 세지 않아요.')) send('POST', '/api/tools/poll/stop', {}, b).catch(quiet); },
+    'v-del': function(b){ if(sure('del', '투표 결과를 지울까요? 다른 매니저 화면에서도 사라져요.')) send('DELETE', '/api/tools/poll', null, b).catch(quiet); },
     'l-n': function(b){ setLadN(L.n + (+b.getAttribute('data-d'))); },
     'l-start': ladStart,
     'l-go': function(b){ ladGo([+b.getAttribute('data-i')]); },
     'l-all': function(){ var rest = []; L.done.forEach(function(d, i){ if(!d) rest.push(i); }); ladGo(rest, true); },
     'l-again': function(){ ladSetup(); },
-    'l-full': function(){ setFull(!FULL); }
+    full: function(){ setFull(!FULL); }
   };
   root.addEventListener('click', function(ev){
     var b = ev.target.closest('[data-tb]'); if(!b || b.disabled) return;
