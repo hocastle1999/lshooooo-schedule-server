@@ -748,8 +748,6 @@
   function rangeText(x){ return shortMD(x.start)+'~'+shortMD(x.e.end); }
   // 일정 색: 기본(빈 값) · 빨강 · 파랑 → CSS 클래스
   var EV_COLORS = [['', '기본'], ['red', '빨강'], ['blue', '파랑']];
-  // 📅 D-day 로 고른 일정: 시작하는 날에 D-3 처럼 (지난 일정은 안 붙임)
-  function ddTag(x){ var t = x.e.dday && x.i===0 ? TOOLBOX.ddayText(x.start, x.e.end) : ''; return t ? '<span class="dd-tag">'+t+'</span>' : ''; }
   function colorCls(e){ return e.color==='red' ? ' c-red' : e.color==='blue' ? ' c-blue' : ''; }
 
   function calendarHTML(){
@@ -782,9 +780,9 @@
           if(x.total>1){
             // 여러 날 일정: 첫날은 제목, 이어지는 날은 ↳ 제목. 첫날·끝날만 둥글게 해서 이어진 띠처럼
             return '<span class="pill multi'+(x.i===0?' first':'')+(x.i===x.total-1?' last':'')+colorCls(e)+'" title="'+esc(rangeText(x)+' '+e.title)+'">'+
-              '<span class="pt">'+ddTag(x)+(x.i===0?(e.time?esc(e.time)+' ':''):'↳ ')+esc(e.title)+'</span></span>';
+              '<span class="pt">'+(x.i===0?(e.time?esc(e.time)+' ':''):'↳ ')+esc(e.title)+'</span></span>';
           }
-          return '<span class="pill'+colorCls(e)+'"><span class="pt">'+ddTag(x)+(e.time?esc(e.time)+' ':'')+esc(e.title)+'</span></span>';
+          return '<span class="pill'+colorCls(e)+'"><span class="pt">'+(e.time?esc(e.time)+' ':'')+esc(e.title)+'</span></span>';
         }).join('');
         var more=evs.length>2 ? '<span class="pill more">+'+(evs.length-2)+'</span>' : '';
         pillsHtml='<div class="pills">'+shown+more+'</div>'+
@@ -823,8 +821,8 @@
         '<span class="ag-list">'+evs.map(function(x){
           var e=x.e;
           var dot = e.color ? '<i class="ev-dot"></i>' : '';
-          if(x.total>1) return '<span class="ag-ev multi'+colorCls(e)+'">'+dot+ddTag(x)+'<b>'+rangeText(x)+'</b> '+(e.time?esc(e.time)+' ':'')+esc(e.title)+'</span>';
-          return '<span class="ag-ev'+colorCls(e)+'">'+dot+ddTag(x)+(e.time?'<b>'+esc(e.time)+'</b> ':'')+esc(e.title)+'</span>';
+          if(x.total>1) return '<span class="ag-ev multi'+colorCls(e)+'">'+dot+'<b>'+rangeText(x)+'</b> '+(e.time?esc(e.time)+' ':'')+esc(e.title)+'</span>';
+          return '<span class="ag-ev'+colorCls(e)+'">'+dot+(e.time?'<b>'+esc(e.time)+'</b> ':'')+esc(e.title)+'</span>';
         }).join('')+'</span></button>';
     }
     return '<div class="agenda"><div class="ag-head">'+(m+1)+'월 일정</div>'+(rows||'<div class="ag-empty">이 달에는 일정이 없어요.</div>')+'</div>';
@@ -1918,7 +1916,6 @@
     var b=(ADM.backups||[]).find(function(x){ return x.id===id; }); if(!b) return;
     var c=b.counts||{};
     var items=[['events','일정 ('+(c.events||0)+'개)'],['unscheduled','날짜 미정 일정 ('+(c.unscheduled||0)+'개)'],['memos','메모장 ('+(c.memos||0)+'페이지)'],['sanctionRules','제재 기준'],['watchlist','주의 시청자 ('+(c.watchlist||0)+'명)']];
-    if(c.toolPhrases!==undefined) items.push(['toolPhrases','자주 쓰는 문구 ('+c.toolPhrases+'개)']);
     showModal('<h3>'+esc(ago2(b.at))+' 백업으로 되돌리기</h3>'+
       '<form id="restore-form" class="field" style="gap:8px;">'+
         '<input type="hidden" name="id" value="'+esc(id)+'">'+
@@ -2206,7 +2203,6 @@
       '</div></div>'+
       '<div class="field"><label>제목</label><input type="text" name="title" value="'+esc(f.title)+'" placeholder="예: 6시 FCL 와일드카드전" required></div>'+
       '<div class="field"><label>메모 (선택)</label><textarea name="memo" placeholder="메모">'+esc(f.memo)+'</textarea></div>'+
-      '<label class="dd-check"><input type="checkbox" name="dday"'+(f.dday?' checked':'')+'>📅 D-day로 보여 주기 (달력에 D-3처럼 표시)</label>'+
       '<div class="modal-actions" style="justify-content:flex-end;"><button type="submit" class="btn primary">'+(f.id?'수정 저장':'일정 추가')+'</button></div>'+
       (f.id?'<input type="hidden" name="id" value="'+esc(f.id)+'">':'')+
     '</form>';
@@ -2287,7 +2283,8 @@
   // 창이 떠 있으면 미뤄 두었다가 창을 닫을 때 그린다.
   var renderLater = false;
   function renderBg(){
-    if(document.querySelector('#modal-slot .overlay')){ renderLater = true; return; }
+    if(document.querySelector('#modal-slot .overlay') || TOOLBOX.isFull()){ renderLater = true; return; }
+    renderLater = false;
     stashMemoDraft(); render();
   }
   var uploading = false;
@@ -2314,6 +2311,7 @@
 
   // 일정 입력 중(모달이 열려 있거나 입력창에 타이핑 중)인지
   function typingNow(){
+    if(TOOLBOX.isFull()) return true; // 사다리를 전체 화면으로 보는 중에 다시 그리면 전체 화면이 풀린다
     if(uploading || panelDrag || document.querySelector('.overlay')) return true; // 메모 창을 끌고 있는 중에도 다시 그리지 않는다
     var active = document.activeElement;
     return Boolean(active && (active.tagName==='INPUT' || active.tagName==='TEXTAREA') && active.value);
@@ -2786,7 +2784,7 @@
       var endKey = fd.get('end')||'';
       if(endKey && endKey < key){ alert('끝나는 날은 '+fmtKDate(key)+'보다 뒤로 정해 주세요.'); return; }
       closeModal();
-      saveEvent(key, { id: fd.get('id')||null, time: fd.get('time')||'', end: endKey > key ? endKey : '', color: fd.get('color')||'', dday: Boolean(fd.get('dday')), title: (fd.get('title')||'').trim(), memo: (fd.get('memo')||'').trim() });
+      saveEvent(key, { id: fd.get('id')||null, time: fd.get('time')||'', end: endKey > key ? endKey : '', color: fd.get('color')||'', title: (fd.get('title')||'').trim(), memo: (fd.get('memo')||'').trim() });
       return;
     }
     var tbdForm = ev.target.closest('#tbd-form');
@@ -2920,7 +2918,7 @@
     if (document.querySelector('#modal-slot .overlay')) return; // 다른 창이 이미 열려 있으면 건너뜀
     openNotesModal(false);
   }
-  TOOLBOX.init({ api: api, toast: toast, events: function(){ return STATE.events; }, setEvents: function(ev){ STATE.events = ev; renderBg(); } }); // 🧰 편의 도구
+  TOOLBOX.init({ api: api, toast: toast, unfull: function(){ if(renderLater) renderBg(); } }); // 🧰 편의 도구
   loadState().then(showNotesOncePerDay).catch(function(){});
   api('GET', '/api/me').then(function(r){ ME = r; renderBg(); }).catch(function(){});
   loadAdmin();
@@ -2935,7 +2933,7 @@
   setInterval(async function(){
     try {
       STATE.managers = await api('GET', '/api/managers');
-      TOOLBOX.sync(STATE.managers.toolsRev); // 다른 매니저가 타이머 · 문구 · 투표를 바꿨으면 그때만 새로 받기
+      TOOLBOX.sync(STATE.managers.toolsRev); // 다른 매니저가 투표를 시작하거나 끝냈으면 그때만 새로 받기
       var row = document.querySelector('.mgr-row');
       if(row) row.innerHTML = managersHTML();
     } catch(e){}

@@ -56,20 +56,6 @@ async function describe(req) {
     const ev = ((await getState('events', {}))[x[1]] || []).find((e) => e.id === x[2]);
     return ['일정 삭제', `${x[1]} ${short(ev && ev.title)}`];
   }
-  if (m === 'POST' && (x = p.match(/^\/api\/events\/([^/]+)\/([^/]+)\/dday$/))) {
-    const ev = ((await getState('events', {}))[x[1]] || []).find((e) => e.id === x[2]);
-    return [b.on ? 'D-day 표시 켬' : 'D-day 표시 끔', `${x[1]} ${short(ev && ev.title)}`];
-  }
-  if (m === 'POST' && p === '/api/tools/timers') return [b.mode === 'up' ? '스톱워치 시작' : '타이머 시작', short(b.label, 30)];
-  if (m === 'DELETE' && (x = p.match(/^\/api\/tools\/timers\/([^/]+)$/))) {
-    const t = (await getState('toolTimers', [])).find((it) => it.id === x[1]);
-    return ['타이머 삭제', short(t && t.label, 30)];
-  }
-  if (m === 'POST' && p === '/api/tools/phrases') return [b.id ? '자주 쓰는 문구 수정' : '자주 쓰는 문구 추가', short(b.title || b.text)];
-  if (m === 'DELETE' && (x = p.match(/^\/api\/tools\/phrases\/([^/]+)$/))) {
-    const t = (await getState('toolPhrases', [])).find((it) => it.id === x[1]);
-    return ['자주 쓰는 문구 삭제', short(t && (t.title || t.text))];
-  }
   if (m === 'POST' && p === '/api/tools/poll') return ['채팅 투표 시작', short(b.q)];
   if (m === 'POST' && p === '/api/tools/poll/stop') return ['채팅 투표 끝냄', ''];
   if (m === 'DELETE' && p === '/api/tools/poll') return ['채팅 투표 결과 지움', ''];
