@@ -252,6 +252,9 @@
   .modal h3{margin:0;font-size:16px;}
   .modal.wide{max-width:640px;}
   .set-open{font-weight:700;}
+  .set-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 -4px;}
+  .set-head .btn{flex:none;padding:4px 10px;font-size:12px;}
+  .set-box .set-head h4{margin:0;}
   .set-box h4{margin:6px 0 -4px;font-size:13.5px;font-weight:800;}
   .set-note{font-size:12.5px;line-height:1.55;color:var(--text-dim);}
   .set-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
@@ -2240,16 +2243,23 @@
   function setSwitch(key, label, on, off){
     return '<label class="set-row'+(off?' off':'')+'"><span>'+esc(label)+'</span><input type="checkbox" role="switch" data-set="'+esc(key)+'"'+(on?' checked':'')+(off?' disabled':'')+'></label>';
   }
+  // 묶음마다 버튼 하나: 다 켜져 있으면 '모두 끄기', 하나라도 꺼져 있으면 '모두 켜기' (칸만 다 끄고 위쪽 버튼은 남겨 둘 수 있게 따로)
+  function setGroup(g){
+    return g==='cards' ? CARDS : TOOLS.map(function(l){ return [l.url, l.label]; }).concat(TOPBTNS, LINKS.map(function(l){ return [l.url, l.label]; }));
+  }
   function settingsHTML(){
-    var tops = TOOLS.map(function(l){ return [l.url, l.label]; }).concat(TOPBTNS, LINKS.map(function(l){ return [l.url, l.label]; }));
+    var headOf = function(title, g){
+      var all = setGroup(g).every(function(x){ return shown(x[0]); });
+      return '<div class="set-head"><h4>'+title+'</h4><button type="button" class="btn" data-action="settings-all" data-g="'+g+'" data-v="'+(all?'0':'1')+'">'+(all?'모두 끄기':'모두 켜기')+'</button></div>';
+    };
     var group = function(list){ return '<div class="set-grid">'+list.map(function(x){ return setSwitch(x[0], x[1], shown(x[0])); }).join('')+'</div>'; };
     return '<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button><h3>⚙ 설정</h3>'+
       '<div class="set-note">이 브라우저에만 적용돼요. 숨겨도 내용은 지워지지 않고, 다른 매니저 화면도 그대로예요.</div>'+
-      '<h4>작업실에 보일 칸</h4>'+group(CARDS)+
+      headOf('작업실에 보일 칸', 'cards')+group(CARDS)+
       (window.WINTER ? '<h4>화면 효과</h4><div class="set-grid">'+setSwitch('fx:theme', '🏔 겨울 디자인', WINTER.themeOn())+setSwitch('fx:snow', '❄️ 눈 내리기', WINTER.themeOn() && WINTER.isOn(), !WINTER.themeOn())+'</div>'+
         '<div class="set-note">화면 효과는 시청자 검색 · 후원 룰렛에도 같이 적용돼요. 눈은 겨울 디자인을 켰을 때만 내려요.</div>' : '')+
-      '<h4>위쪽 버튼 · 링크</h4>'+group(tops)+
-      '<div class="modal-actions"><button type="button" class="btn" data-action="settings-all"'+(Object.keys(HIDDEN).length?'':' disabled')+'>모두 보이기</button><button type="button" class="btn primary" data-action="close-modal">닫기</button></div>';
+      headOf('위쪽 버튼 · 링크', 'tops')+group(setGroup('tops'))+
+      '<div class="modal-actions"><span></span><button type="button" class="btn primary" data-action="close-modal">닫기</button></div>';
   }
   function openSettings(){
     showModal(settingsHTML(), '');
@@ -2732,7 +2742,15 @@
     if(action==='logout'){ if(confirm('로그아웃할까요?')) api('POST','/api/logout').then(function(){ location.href='/login.html'; }); return; }
     if(action==='open-unicode'){ if(window.openUnicodeModal) window.openUnicodeModal(); return; }
     if(action==='open-settings'){ openSettings(); return; }
-    if(action==='settings-all'){ Object.keys(HIDDEN).forEach(function(k){ setShown(k, true); }); stashMemoDraft(); render(); loadLol(); if(LOL_TAB==='fc') loadFc(); loadAdmin(); drawSettings(); return; }
+    if(action==='settings-all'){
+      var sg = el.getAttribute('data-g'), sv = el.getAttribute('data-v')==='1';
+      setGroup(sg).forEach(function(x){ setShown(x[0], sv); });
+      stashMemoDraft(); render();
+      if(sv && sg==='cards'){ loadLol(); if(LOL_TAB==='fc') loadFc(); loadAdmin(); }
+      drawSettings();
+      var sb = document.querySelector('.set-box [data-action=settings-all][data-g="'+sg+'"]'); if(sb) sb.focus({preventScroll:true}); // 이어서 또 누를 수 있게
+      return;
+    }
     if(action==='open-push'){ if(window.openPushModal) window.openPushModal(); return; }
     if(action==='notice-more'){
       // 화면 전체를 다시 그리지 않고 그 공지만 바꾼다 (공지 목록 스크롤 위치 유지)
