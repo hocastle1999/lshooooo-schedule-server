@@ -149,12 +149,22 @@
     if(!pollOn()) return '끝난 투표';
     return D.poll.endsAt ? '남은 시간 '+clock(D.poll.endsAt-now()) : clock(now()-D.poll.startedAt, true)+' 지남';
   }
+  var VMIN = 2, VMAX = 9, VO = ['', ''], NEWP = false; // VO = 새 투표 항목 칸, NEWP = 전체 화면에서 지난 결과 대신 새 투표 칸 보기
   function pollPane(){
     return '<div id="tb-poll"></div>'+
-      '<form class="tb-form" id="tb-v-form"><input type="text" class="tb-in" name="q" maxlength="80" autocomplete="off" placeholder="질문 (선택) 예: 저녁 메뉴">'+
-        '<label class="tb-f"><span>항목 · 한 줄에 하나씩 (2~9개)</span><textarea class="tb-in" name="opts" rows="4" placeholder="짜장면&#10;짬뽕&#10;볶음밥"></textarea></label>'+
+      '<form class="tb-form" id="tb-v-form"><div class="tb-sub" id="tb-v-head"><b>새 투표</b><button type="button" class="btn tb-sm tb-right" data-tb="v-back" id="tb-v-back">← 지난 결과</button>'+fullBtn().replace(' tb-right', '')+'</div>'+
+        '<input type="text" class="tb-in tb-v-q" name="q" maxlength="80" autocomplete="off" placeholder="질문 (선택) 예: 저녁 메뉴" aria-label="투표 질문">'+
+        '<div id="tb-v-opts"></div>'+
         '<div class="tb-end"><label class="tb-inline">제한 시간 <select class="tb-in" name="min"><option value="0">없음</option><option value="1">1분</option><option value="3">3분</option><option value="5">5분</option><option value="10">10분</option></select></label><button type="submit" class="btn primary">▶ 투표 시작</button></div></form>';
   }
+  function drawOpts(focus){
+    $('#tb-v-opts').innerHTML = VO.map(function(v, i){
+      return '<div class="tb-opt"><em>'+(i+1)+'</em><input type="text" class="tb-in" data-opt="'+i+'" maxlength="40" autocomplete="off" value="'+esc(v)+'" placeholder="항목 '+(i+1)+'" aria-label="항목 '+(i+1)+'">'+
+        '<button type="button" data-tb="v-opt-del" data-i="'+i+'" title="이 항목 빼기" aria-label="항목 '+(i+1)+' 빼기"'+(VO.length<=VMIN?' disabled':'')+'>✕</button></div>';
+    }).join('')+(VO.length<VMAX ? '<button type="button" class="btn tb-sm" data-tb="v-opt-add">+ 항목 추가</button>' : '');
+    if(focus!==undefined){ var el = $('[data-opt="'+focus+'"]'); if(el) el.focus(); }
+  }
+  function addOpt(){ if(VO.length<VMAX){ VO.push(''); drawOpts(VO.length-1); } }
   function pollNotice(p){ return (p.q ? '[투표] '+p.q+' / ' : '[투표] ')+p.opts.map(function(o, i){ return (i+1)+'. '+o; }).join(' / ')+' / 채팅에 번호만 쳐 주세요'; }
   function pollResult(p){ return (p.q ? p.q+' ' : '')+'투표 결과: '+p.opts.map(function(o, i){ return o+' '+num(p.counts[i])+'표'; }).join(', ')+' (총 '+num(p.total)+'표)'; }
   // 끝내기 · 지우기 확인. 전체 화면에서 확인 창을 띄우면 전체 화면이 풀려서, 그때는 버튼을 두 번 누르게 한다
@@ -168,8 +178,11 @@
   }
   function drawPoll(){
     var p = D.poll, on = pollOn(), el = $('#tb-poll'), html;
-    $('#tb-v-form').hidden = on;
-    if(!p){ el.innerHTML = POLL_HTML = ''; if(FULL && TAB==='poll') setFull(false); return; }
+    if(on || !p) NEWP = false;
+    // 전체 화면에서는 결과와 새 투표 칸 중 하나만 크게 보인다
+    el.hidden = FULL && NEWP; $('#tb-v-form').hidden = on || Boolean(FULL && p && !NEWP);
+    $('#tb-v-head').hidden = Boolean(p && !NEWP); $('#tb-v-back').hidden = !NEWP;
+    if(!p){ el.innerHTML = POLL_HTML = ''; return; }
     var max = Math.max.apply(null, p.counts);
     html = '<div class="tb-poll'+(on?' on':'')+'"><div class="tb-sub"><b>'+esc(p.q || '채팅 투표')+'</b><span id="tb-p-left"></span>'+fullBtn()+'</div>'+
       (on ? '<p class="tb-p-how">채팅에 번호만 쳐 주세요</p>' : '')+
@@ -180,7 +193,7 @@
       }).join('')+
       '<div class="tb-end"><span class="tb-note">총 '+num(p.total)+'명'+(p.by ? ' · '+esc(p.by) : '')+'</span>'+
         (on ? '<button type="button" class="btn tb-sm" data-tb="copy" data-v="'+esc(pollNotice(p))+'">📋 안내 문구 복사</button><button type="button" class="btn primary tb-sm" data-tb="v-stop">'+(SURE==='stop' ? '한 번 더 누르면 끝나요' : '■ 투표 끝내기')+'</button>'
-            : '<button type="button" class="btn tb-sm" data-tb="copy" data-v="'+esc(pollResult(p))+'">📋 결과 복사</button><button type="button" class="btn tb-sm" data-tb="v-del">'+(SURE==='del' ? '한 번 더 누르면 지워져요' : '결과 지우기')+'</button>')+'</div></div>';
+            : '<button type="button" class="btn tb-sm" data-tb="copy" data-v="'+esc(pollResult(p))+'">📋 결과 복사</button><button type="button" class="btn tb-sm" data-tb="v-del">'+(SURE==='del' ? '한 번 더 누르면 지워져요' : '결과 지우기')+'</button>'+(FULL ? '<button type="button" class="btn primary tb-sm" data-tb="v-new">+ 새 투표</button>' : ''))+'</div></div>';
     if(html!==POLL_HTML) el.innerHTML = POLL_HTML = html; // 바뀐 게 없으면 그대로 (누르는 중에 버튼이 바뀌지 않게)
     $('#tb-p-left').textContent = pollLeft();
   }
@@ -295,7 +308,7 @@
     FULL = on; root.classList.toggle('tb-full', on);
     document.documentElement.style.overflow = on ? 'hidden' : '';
     root.querySelectorAll('[data-tb="full"]').forEach(function(b){ b.textContent = fullText(); });
-    SURE = ''; POLL_HTML = null; drawPoll();
+    SURE = ''; NEWP = false; POLL_HTML = null; drawPoll();
     if(on){
       NATIVE = false;
       if(root.requestFullscreen) root.requestFullscreen().then(function(){ if(FULL) NATIVE = true; else document.exitFullscreen(); }).catch(function(){});
@@ -317,7 +330,7 @@
       '<div class="tb-tabs" role="tablist">'+TABS.map(function(t){ return '<button type="button" role="tab" class="memo-tab" data-tb="tab" data-tab="'+t[0]+'">'+t[1]+'<i></i></button>'; }).join('')+'</div>'+
       '<div data-pane="calc">'+calcPane()+'</div>'+
       '<div data-pane="poll">'+pollPane()+'</div><div data-pane="ladder" id="tb-ladder"></div></div>';
-    drawHist(); drawLadder(); drawShared(); showTab();
+    drawHist(); drawLadder(); drawOpts(); drawShared(); showTab();
   }
   function drawHead(){
     var open = OPEN || POP;
@@ -345,7 +358,7 @@
   }
   function send(method, url, body, btn){
     if(btn) btn.disabled = true;
-    return H.api(method, url, body).then(function(r){ take(r); return r; }).catch(function(e){ H.toast(e.message); throw e; }).finally(function(){ if(btn) btn.disabled = false; });
+    return H.api(method, url, body).then(function(r){ take(r); return r; }).catch(function(e){ say(e.message); throw e; }).finally(function(){ if(btn) btn.disabled = false; });
   }
   var quiet = function(){};
   // 투표 탭을 보고 있고 투표가 진행 중일 때만 2초마다 표를 받는다
@@ -365,6 +378,10 @@
     'hist-clear': function(){ HIST = []; put('tb-hist','[]'); drawHist(); },
     'v-stop': function(b){ if(sure('stop', '투표를 끝낼까요? 끝내면 더 이상 표를 세지 않아요.')) send('POST', '/api/tools/poll/stop', {}, b).catch(quiet); },
     'v-del': function(b){ if(sure('del', '투표 결과를 지울까요? 다른 매니저 화면에서도 사라져요.')) send('DELETE', '/api/tools/poll', null, b).catch(quiet); },
+    'v-new': function(){ NEWP = true; drawPoll(); root.scrollTop = 0; $('.tb-v-q').focus(); },
+    'v-back': function(){ NEWP = false; drawPoll(); },
+    'v-opt-add': addOpt,
+    'v-opt-del': function(b){ var i = +b.getAttribute('data-i'); VO.splice(i, 1); drawOpts(Math.min(i, VO.length-1)); },
     'l-n': function(b){ setLadN(L.n + (+b.getAttribute('data-d'))); },
     'l-start': ladStart,
     'l-go': function(b){ ladGo([+b.getAttribute('data-i')]); },
@@ -381,11 +398,19 @@
   root.addEventListener('input', function(ev){
     var id = ev.target.id;
     if(id==='tb-expr') drawExpr();
+    else if(ev.target.hasAttribute('data-opt')) VO[+ev.target.getAttribute('data-opt')] = ev.target.value;
     else if(ev.target.hasAttribute('data-lad')){ L[ev.target.getAttribute('data-lad')][+ev.target.getAttribute('data-i')] = ev.target.value; ladSave(); var lm = $('#tb-l-msg.warn'); if(lm){ lm.classList.remove('warn'); lm.textContent = '결과를 비워 둔 칸은 "통과"가 돼요.'; } }
   });
   root.addEventListener('keydown', function(ev){
     if(ev.key!=='Enter' || ev.isComposing) return;
     if(ev.target.id==='tb-expr'){ ev.preventDefault(); equal(); }
+    // 투표: 엔터를 치면 다음 항목으로, 마지막 칸이면 새 칸
+    else if(ev.target.classList.contains('tb-v-q')){ ev.preventDefault(); $('[data-opt="0"]').focus(); }
+    else if(ev.target.hasAttribute('data-opt')){
+      ev.preventDefault();
+      var oi = +ev.target.getAttribute('data-opt'), on = $('[data-opt="'+(oi+1)+'"]');
+      if(on){ on.focus(); on.select(); } else if(ev.target.value.trim()) addOpt();
+    }
     // 사다리: 엔터를 치면 다음 칸으로
     else if(ev.target.hasAttribute('data-lad')){
       ev.preventDefault();
@@ -393,12 +418,27 @@
       if(nx){ nx.focus(); nx.select(); }
     }
   });
+  // 여러 줄을 붙여넣으면 한 줄씩 항목 칸에 나눠 넣는다
+  root.addEventListener('paste', function(ev){
+    if(!ev.target.hasAttribute || !ev.target.hasAttribute('data-opt')) return;
+    var rows = ev.clipboardData.getData('text').split(/\r?\n/).map(function(x){ return x.trim().slice(0, 40); }).filter(Boolean);
+    if(rows.length < 2) return;
+    ev.preventDefault();
+    var i = +ev.target.getAttribute('data-opt');
+    rows.slice(0, VMAX-i).forEach(function(x, k){ VO[i+k] = x; });
+    drawOpts(Math.min(i+rows.length, VO.length)-1);
+  });
   root.addEventListener('submit', function(ev){
     ev.preventDefault();
     var f = ev.target, btn = f.querySelector('[type=submit]');
     if(f.id==='tb-v-form'){
-      var opts = f.elements.opts.value.split('\n').map(function(s){ return s.trim(); }).filter(Boolean);
-      send('POST', '/api/tools/poll', { q: f.elements.q.value, opts: opts, min: +f.elements.min.value }, btn).then(function(){ f.reset(); }, quiet);
+      var opts = VO.map(function(x){ return x.trim(); }).filter(Boolean);
+      if(opts.length < VMIN){
+        say('항목을 '+VMIN+'개 이상 적어 주세요');
+        for(var k=0;k<VO.length;k++) if(!VO[k].trim()){ $('[data-opt="'+k+'"]').focus(); break; }
+        return;
+      }
+      send('POST', '/api/tools/poll', { q: f.elements.q.value, opts: opts, min: +f.elements.min.value }, btn).then(function(){ f.reset(); VO = ['', '']; drawOpts(); }, quiet);
     }
   });
 
