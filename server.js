@@ -12,6 +12,7 @@ const push = require('./push');
 const asdfc = require('./asdfc');
 const sll = require('./sll');
 const lolTier = require('./lol-tier');
+const tools = require('./tools');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -67,13 +68,14 @@ push.mount(app); // 🔔 방송 알림 (웹 푸시)
 asdfc.mount(app); // ⚽ 숲뿌리그 선수 정보 (asdfc.kr 스쿼드 · 공식경기)
 sll.mount(app); // 🎮 SLL 대회 정보 (SOOP e스포츠 GGGL)
 lolTier.mount(app); // 🏆 이상호 롤 티어 · 최근 전적
+tools.mount(app); // 🧰 편의 도구: 같이 쓰는 타이머 · 자주 쓰는 문구 · 채팅 투표
 
 // 지금 돌고 있는 버전 (배포 확인용, /deploy-site 가 씀). Render 가 배포한 커밋을 RENDER_GIT_COMMIT 으로 넣어준다.
 const STARTED_AT = Date.now();
 app.get('/api/version', (req, res) => res.json({ commit: process.env.RENDER_GIT_COMMIT || '', startedAt: STARTED_AT }));
 
-// 방송 참여 중 매니저만 따로 (작업실 화면이 5초마다 부른다)
-app.get('/api/managers', (req, res) => res.json(watch.managers()));
+// 방송 참여 중 매니저만 따로 (작업실 화면이 5초마다 부른다). toolsRev 가 바뀌면 화면이 /api/tools 를 다시 받는다.
+app.get('/api/managers', (req, res) => res.json({ ...watch.managers(), toolsRev: tools.rev() }));
 
 app.get('/api/state', async (req, res) => {
   try { await sendState(res); }
@@ -508,6 +510,7 @@ app.post('/api/events', async (req, res) => {
     const out = { ...e, time: time || '', title: title.trim(), memo: (memo || '').trim() };
     if (end) out.end = end; else delete out.end;
     if (color) out.color = color; else delete out.color;
+    if (req.body.dday !== undefined) { if (req.body.dday) out.dday = true; else delete out.dday; } // 📅 D-day 로 보여 줄 일정
     return out;
   };
   if (id) {
@@ -522,6 +525,17 @@ app.post('/api/events', async (req, res) => {
     events[dateKey].push(fields({ id: newId }));
   }
   events[dateKey].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+  await setState('events', events);
+  res.json({ ok: true, events });
+});
+
+// 📅 D-day 표시만 켜고 끄기 (🧰 편의 도구의 D-day 탭)
+app.post('/api/events/:dateKey/:id/dday', async (req, res) => {
+  const { dateKey, id } = req.params;
+  const events = await getState('events', {});
+  const ev = (events[dateKey] || []).find((e) => e.id === id);
+  if (!ev) return res.status(404).json({ error: '해당 일정을 찾을 수 없습니다' });
+  if ((req.body || {}).on) ev.dday = true; else delete ev.dday;
   await setState('events', events);
   res.json({ ok: true, events });
 });
@@ -644,9 +658,10 @@ app.listen(PORT, () => {
   console.log(' 이 창을 닫으면 서버가 멈춥니다. (로컬 실행 시)');
   console.log('==========================================');
   roulette.resume().catch((e) => console.error('[roulette] 복구 실패:', e.message));
-  watch.resume().catch((e) => console.error('[watch] 복구 실패:', e.message));
+  // 투표는 채팅 기록으로 다시 세므로 채팅 기록을 읽은 다음에
+  watch.resume().catch((e) => console.error('[watch] 복구 실패:', e.message)).then(() => tools.resume()).catch((e) => console.error('[tools] 복구 실패:', e.message));
   lolTier.get(); // 첫 화면부터 티어가 보이게 미리 받아 둔다
-  backup.start({ onRestore: () => { memoCache = null; watch.reloadWatchlist(); } });
+  backup.start({ onRestore: () => { memoCache = null; watch.reloadWatchlist(); tools.bump(); } });
   // 트래키파이 약관(무단 수집·복제 금지)에 맞춰, 예전에 받아 저장해 둔 트래키파이 데이터를 지운다.
   // 롤 월즈가 끝나서 월즈 일정·결과(worlds)도 지운다.
   for (const k of ['sanctions', 'channelCounts', 'userSummaries', 'broadcasts', 'worlds']) deleteState(k).catch(() => {});

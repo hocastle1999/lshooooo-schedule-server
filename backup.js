@@ -1,6 +1,6 @@
 // backup.js — 자동 백업과 되돌리기
 //
-// 매니저가 직접 쓰는 데이터(일정, 날짜 미정 일정, 메모장, 제재 기준, 주의 시청자)를
+// 매니저가 직접 쓰는 데이터(일정, 날짜 미정 일정, 메모장, 제재 기준, 주의 시청자, 금지 단어, 자주 쓰는 문구)를
 // 하루에 한 번(한국 시간 날짜가 바뀌면) 통째로 복사해 둔다. 자동 백업은 최근 7일치만 남긴다.
 // 되돌리기 전에는 지금 상태를 '되돌리기 전' 백업으로 먼저 남겨서, 되돌린 것도 다시 되돌릴 수 있다.
 // 첨부 파일·제재 기록·룰렛 명단은 크기가 크거나 따로 다시 받을 수 있어서 넣지 않는다.
@@ -10,8 +10,8 @@ const audit = require('./audit');
 const auth = require('./auth');
 
 const INDEX_KEY = 'backups';
-const KEYS = ['events', 'unscheduled', 'memos', 'sanctionRules', 'watchlist', 'bannedWords'];
-const LABELS = { events: '일정', unscheduled: '날짜 미정 일정', memos: '메모장', sanctionRules: '제재 기준', watchlist: '주의 시청자', bannedWords: '금지 단어' };
+const KEYS = ['events', 'unscheduled', 'memos', 'sanctionRules', 'watchlist', 'bannedWords', 'toolPhrases'];
+const LABELS = { events: '일정', unscheduled: '날짜 미정 일정', memos: '메모장', sanctionRules: '제재 기준', watchlist: '주의 시청자', bannedWords: '금지 단어', toolPhrases: '자주 쓰는 문구' };
 const KEEP = { auto: 7, manual: 5, 'before-restore': 3 };
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 
@@ -34,6 +34,7 @@ function summarize(data) {
     memos: (data.memos || []).length,
     sanctionRules: data.sanctionRules && data.sanctionRules.text ? data.sanctionRules.text.length : 0,
     watchlist: (data.watchlist || []).length,
+    toolPhrases: (data.toolPhrases || []).length,
   };
 }
 

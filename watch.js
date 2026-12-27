@@ -554,7 +554,15 @@ function wlChatAdd(c) {
   if (arr.length > WL_CHATS_MAX) wlChats[c.userId] = arr.slice(-WL_CHATS_MAX);
 }
 
+// 🧰 편의 도구(채팅 투표)처럼 채팅을 같이 받아 볼 다른 모듈
+const chatListeners = [];
+function onChatLine(fn) { chatListeners.push(fn); }
+// ts 이후 채팅 기록 [ts, id, nick, message] (오래된 → 최신)
+function chatSince(ts) { return chatLog.filter((r) => r[0] >= ts); }
+function isLive() { return chatStatus.state === 'live'; }
+
 function onChat(c) {
+  for (const fn of chatListeners) { try { fn(c); } catch (e) { console.error('[watch] 채팅 전달 실패:', e.message); } }
   if (c.userId && c.nickname) nickNow.set(c.userId, c.nickname);
   if (c.userId && c.message) {
     const line = [c.ts || Date.now(), normId(c.userId), c.nickname || '', String(c.message).slice(0, 300)];
@@ -1391,4 +1399,4 @@ async function reloadWatchlist() {
   bannedWords = Array.isArray(bw) ? bw : [];
 }
 
-module.exports = { mount, resume, managers, onPacket, resyncManagers, reloadWatchlist, _onChat: (c) => onChat(c), _macroScan: () => macroScan(true) };
+module.exports = { mount, resume, managers, onChatLine, chatSince, isLive, ready: () => ensureLoaded(), onPacket, resyncManagers, reloadWatchlist, _onChat: (c) => onChat(c), _macroScan: () => macroScan(true) };
