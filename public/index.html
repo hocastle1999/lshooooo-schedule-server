@@ -194,7 +194,7 @@
   .tbd-item .m{font-size:12px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .tbd-item .btns{display:flex;gap:4px;flex:none;}
   .tbd-add{display:flex;gap:6px;}
-  .tbd-add input{flex:1;font:inherit;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;color:var(--text);}
+  .tbd-add input{flex:1;min-width:0;font:inherit;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;color:var(--text);}
   .tbd-add input:focus{outline:2px solid var(--accent);outline-offset:1px;}
   .tbd-add button{flex:none;}
   .memo-box{width:100%;min-height:440px;font:inherit;font-size:13px;line-height:1.6;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);resize:vertical;}
@@ -302,8 +302,9 @@
     /* 좁은 폰: 달력 제목 · 버튼이 두 줄로 쪼개지지 않게 */
     .cal-head h2{font-size:19px;white-space:nowrap;}
     .cal-head .today-btn{white-space:nowrap;}
-    .cal-folded .weekdays, .cal-folded .grid{display:none;}
-    .cal-folded .agenda{margin-top:4px;}
+    /* 달력 접기: 제목 줄만 남기고 달력 · 이 달 일정 목록 · 달 넘기기 버튼까지 모두 */
+    .cal-folded > :not(.cal-head), .cal-folded .cal-nav{display:none;}
+    .cal-folded .cal-head{margin-bottom:0;}
     .m-fold-wrap{position:relative;}
     .m-fold-btn{display:inline-flex;position:absolute;top:14px;right:14px;z-index:2;font:inherit;font-size:12px;font-weight:700;border:1px solid var(--border);background:var(--surface-2);color:var(--text-dim);border-radius:8px;padding:4px 9px;cursor:pointer;}
     .m-fold-wrap.folded .card > :not(h2){display:none;}
