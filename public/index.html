@@ -252,6 +252,12 @@
   .modal h3{margin:0;font-size:16px;}
   .modal.wide{max-width:640px;}
   .set-open{font-weight:700;}
+  /* 설정 창 (PC): 메모장 창처럼 옮기고 크기를 바꾼다. 창 폭에 맞춰 스위치가 1~3줄로 */
+  .set-panel{position:fixed;z-index:17;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:var(--surface);border:1px solid var(--border);box-shadow:0 12px 40px rgba(0,0,0,.35);}
+  .set-panel .set-box{display:flex;flex-direction:column;gap:12px;padding:14px 18px 22px;}
+  .set-panel .set-box > *{flex:none;}
+  @container (max-width:430px){.set-panel .set-grid{grid-template-columns:minmax(0,1fr);}}
+  @container (min-width:820px){.set-panel .set-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
   .set-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 -4px;}
   .set-head .btn{flex:none;padding:4px 10px;font-size:12px;}
   .set-box .set-head h4{margin:0;}
@@ -2045,7 +2051,8 @@
   var PANELS = {
     memo: { key:'memo-panel-geo', minW:360, minH:260, geo:null },
     lol:  { key:'lol-panel-geo',  minW:370, minH:200, geo:null },
-    tools:{ key:'tools-panel-geo', minW:370, minH:260, geo:null }
+    tools:{ key:'tools-panel-geo', minW:370, minH:260, geo:null },
+    set:  { key:'set-panel-geo', minW:300, minH:220, geo:null }
   };
   Object.keys(PANELS).forEach(function(k){
     try { PANELS[k].geo = JSON.parse(localStorage.getItem(PANELS[k].key) || 'null'); } catch(e) { PANELS[k].geo = null; }
@@ -2153,11 +2160,12 @@
     if(memo && PANELS.memo.geo) memo.style.cssText = panelStyle(panelClamp(PANELS.memo.geo, 'memo'));
     if(lol) lol.style.cssText = panelStyle(lolPanelGeo());
     var tb = panelEl('tools'); if(tb) tb.style.cssText = panelStyle(toolsPanelGeo());
+    var st = panelEl('set'); if(st) st.style.cssText = panelStyle(setPanelGeo());
     placeGvModal();
   });
   window.addEventListener('scroll', function(){ placeGvModal(); }, {passive:true}); // 원래 자리 메모장이 화면에 들어오고 나갈 때
   // 폭이 바뀌어 모바일/PC 가 바뀌면 메모장 자리를 다시 그린다
-  if(MOBILE_MQ.addEventListener) MOBILE_MQ.addEventListener('change', function(){ stashMemoDraft(); render(); });
+  if(MOBILE_MQ.addEventListener) MOBILE_MQ.addEventListener('change', function(){ var st = panelEl('set'); if(st) st.remove(); stashMemoDraft(); render(); });
   // 화면을 다시 그리면 메모장 입력칸이 새로 만들어져서 스크롤이 맨 위로 돌아가고 커서도 빠진다.
   // 그래서 다시 그리기 전에 스크롤·커서·늘린 높이를 기억했다가, 같은 페이지면 그대로 되돌린다.
   function memoKeep(){
@@ -2248,26 +2256,47 @@
     return g==='cards' ? CARDS : [['managers','🟢 방송 참여 중 매니저']].concat(TOOLS.map(function(l){ return [l.url, l.label]; }), TOPBTNS, LINKS.map(function(l){ return [l.url, l.label]; }));
   }
   function settingsHTML(){
+    var pop = !isMobile(); // PC 는 위쪽 띠에 제목과 닫기가 있다
     var headOf = function(title, g){
       var all = setGroup(g).every(function(x){ return shown(x[0]); });
       return '<div class="set-head"><h4>'+title+'</h4><button type="button" class="btn" data-action="settings-all" data-g="'+g+'" data-v="'+(all?'0':'1')+'">'+(all?'모두 끄기':'모두 켜기')+'</button></div>';
     };
     var group = function(list){ return '<div class="set-grid">'+list.map(function(x){ return setSwitch(x[0], x[1], shown(x[0])); }).join('')+'</div>'; };
-    return '<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button><h3>⚙ 설정</h3>'+
+    return (pop ? '' : '<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button><h3>⚙ 설정</h3>')+
       '<div class="set-note">이 브라우저에만 적용돼요. 숨겨도 내용은 지워지지 않고, 다른 매니저 화면도 그대로예요.</div>'+
       headOf('작업실에 보일 칸', 'cards')+group(CARDS)+
       (window.WINTER ? '<h4>화면 효과</h4><div class="set-grid">'+setSwitch('fx:theme', '🏔 겨울 디자인', WINTER.themeOn())+setSwitch('fx:snow', '❄️ 눈 내리기', WINTER.themeOn() && WINTER.isOn(), !WINTER.themeOn())+'</div>'+
         '<div class="set-note">화면 효과는 시청자 검색 · 후원 룰렛에도 같이 적용돼요. 눈은 겨울 디자인을 켰을 때만 내려요.</div>' : '')+
       headOf('위쪽 표시 · 버튼 · 링크', 'tops')+group(setGroup('tops'))+
-      '<div class="modal-actions"><span></span><button type="button" class="btn primary" data-action="close-modal">닫기</button></div>';
+      (pop ? '' : '<div class="modal-actions"><span></span><button type="button" class="btn primary" data-action="close-modal">닫기</button></div>');
   }
+  // 한 번도 옮기지 않았으면 화면 가운데
+  function setPanelGeo(){
+    if(PANELS.set.geo) return panelClamp(PANELS.set.geo, 'set');
+    var w = 640, h = Math.min(720, window.innerHeight - 48);
+    return panelClamp({ x: (window.innerWidth - w)/2, y: (window.innerHeight - h)/2, w: w, h: h }, 'set');
+  }
+  // PC: 옮길 수 있는 창 (render() 가 다시 그리는 #app 밖에 둬서 화면이 바뀌어도 그대로 있다). 폰: 예전처럼 가운데 창
   function openSettings(){
+    var old = panelEl('set'); if(old){ old.remove(); return; } // 열려 있으면 닫기
+    if(!isMobile()){
+      var p = document.createElement('aside');
+      p.className = 'set-panel'; p.setAttribute('data-panel', 'set'); p.setAttribute('aria-label', '설정');
+      p.style.cssText = panelStyle(setPanelGeo());
+      p.innerHTML = '<div class="mp-bar" data-drag="move" title="끌어서 옮기기"><span>⚙ 설정 · 끌어서 옮기기 · ◢ 모서리로 크기</span>'+
+          '<span class="mp-bar-btns"><button type="button" class="btn" data-action="set-geo-reset" title="처음 위치·크기(화면 가운데)로">기본 위치로</button>'+
+          '<button type="button" class="btn" data-action="open-settings" title="설정 창 닫기">✕ 닫기</button></span></div>'+
+        '<div class="mp-scroll set-box">'+settingsHTML()+'</div>'+
+        '<div class="mp-grip" data-drag="size" title="끌어서 크기 조절"></div>';
+      document.body.appendChild(p);
+      return;
+    }
     showModal(settingsHTML(), '');
     document.querySelector('#modal-slot .modal').classList.add('wide', 'set-box');
   }
   // 창 안을 다시 그리되 스크롤과 누르던 스위치는 그대로
   function drawSettings(key){
-    var box = document.querySelector('#modal-slot .set-box'); if(!box) return;
+    var box = document.querySelector('.set-box'); if(!box) return;
     var top = box.scrollTop; box.innerHTML = settingsHTML(); box.scrollTop = top;
     var el = key && [].filter.call(box.querySelectorAll('[data-set]'), function(x){ return x.getAttribute('data-set')===key; })[0];
     if(el) el.focus({preventScroll:true});
@@ -2419,7 +2448,7 @@
     if(TOOLBOX.isFull()) return true; // 사다리 · 투표를 전체 화면으로 보는 중에 다시 그리면 전체 화면이 풀린다
     if(uploading || panelDrag || document.querySelector('.overlay')) return true; // 메모 창을 끌고 있는 중에도 다시 그리지 않는다
     var active = document.activeElement;
-    return Boolean(active && (active.tagName==='INPUT' || active.tagName==='TEXTAREA') && active.value);
+    return Boolean(active && (active.tagName==='INPUT' || active.tagName==='TEXTAREA') && active.type!=='checkbox' && active.value); // 설정 스위치를 누른 뒤에도 20초 동기화는 계속
   }
   // fromTimer: 20초 자동 동기화. 요청을 보낸 뒤 응답이 오기 전에 메모장을 눌러 치기 시작했을 수 있어서
   // 응답이 온 뒤에도 한 번 더 확인하고, 입력 중이면 이번엔 다시 그리지 않는다 (치던 글자·한글 조합이 끊기지 않게).
@@ -2798,6 +2827,7 @@
     if(action==='lol-panel'){ LOL_PANEL = !LOL_PANEL; PANEL_FRONT = LOL_PANEL ? 'lol' : PANEL_FRONT; try { localStorage.setItem('lol-panel', LOL_PANEL ? '1' : '0'); } catch(e){} stashMemoDraft(); render(); return; }
     if(action==='lol-geo-reset'){ PANELS.lol.geo = null; panelSave('lol'); var lp = panelEl('lol'); if(lp) lp.style.cssText = panelStyle(lolPanelGeo()); return; }
     if(action==='tools-panel'){ TOOLS_PANEL = !TOOLS_PANEL; PANEL_FRONT = TOOLS_PANEL ? 'tools' : PANEL_FRONT; try { localStorage.setItem('tools-panel', TOOLS_PANEL ? '1' : '0'); } catch(e){} stashMemoDraft(); render(); return; }
+    if(action==='set-geo-reset'){ PANELS.set.geo = null; panelSave('set'); var sp = panelEl('set'); if(sp) sp.style.cssText = panelStyle(setPanelGeo()); return; }
     if(action==='tools-geo-reset'){ PANELS.tools.geo = null; panelSave('tools'); var tp = panelEl('tools'); if(tp) tp.style.cssText = panelStyle(toolsPanelGeo()); return; }
     if(action==='open-rules'){ openRulesModal(false); return; }
     if(action==='open-notes'){ openNotesModal(false); return; }
