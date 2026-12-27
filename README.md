@@ -141,6 +141,7 @@ SOOP 방송 화면에 붙는 Tampermonkey 스크립트 두 가지. 매니저마�
 - **매크로 찾기**: 20초마다 최근 3분 채팅에서 매니저(스트리머 빼고)가 **매장 대상 공지**("매장 대상"·"1채팅 35반응") ·**중계 채팅 공지**("중계 채팅 공지"·"중계 시 제재 기준이 높습니다"·"매니저가 아닌 분들의 채팅 관리")·**시네티 채팅 공지**("시네티 채팅 공지"·"영화 감상에 방해되는 채팅"·"영화 내용 스포일러") 중 하나를 쳤으면 표시합니다. 띄어쓰기·기호는 무시합니다. 이 세 공지만 매크로로 보고, 같은 말을 여러 번 치거나 명령어에 바로 답하는 건 사람도 하는 일이라 잡지 않습니다. 매크로를 끄면 마지막 공지 15분 뒤 표시가 사라집니다.
 - **채팅 기록**: 금지 단어·💬 최근 채팅용으로 **최근 7일 · 최대 2만 줄**을 메모리에 모으고 2분마다(그리고 서버가 꺼질 때) 저장합니다. 저장은 **새로 온 줄만** Redis 목록 `chatLines` 끝에 덧붙이고(RPUSH) 최근 2만 줄만 남깁니다(LTRIM).
 - **나간 시청자**(`viewerHistoryH`, 24시간 · 최대 3만 명): 5분마다 **바뀐 사람만** Redis 해시에 넣고(HSET) 빠진 사람만 지웁니다(HDEL).
+- **주의 시청자 채팅 · 알림**: 사람마다 최근 1000줄(`watchChat_<id>`), 알림 최근 300개(`watchAlertLines`)를 Redis 목록에 **새 줄만** 30초마다(그리고 서버가 꺼질 때) 덧붙입니다. 매니저가 목록을 고친 것은 3초 뒤 저장합니다. 예전엔 바뀔 때마다 모두의 채팅을 통째로 올려서 bandwidth 가 많이 나갔습니다.
 - 예전엔 두 기록을 통째로(~2MB · ~1.8MB) 2분 · 5분마다 다시 올려서 방송 중 Render 나가는 데이터(Service-Initiated)가 한 시간에 60~130MB씩 늘었습니다 (2026-12 한 달 무료 5GB를 13일 만에 넘김). 예전 키(`chatLog` · `viewerHistory`)는 서버가 처음 켜질 때 새 형식으로 옮기고 지웁니다.
 - Render 무료 플랜은 15분간 접속이 없으면 잠들기 때문에, 채팅을 받는 동안은 10분마다 자기 자신을 불러 깨어 있게 합니다 (`keepawake.js`).
 
@@ -226,11 +227,13 @@ public/
 
 ### 저장소 키 (Upstash)
 
+- **나가는 데이터 확인** (`store.js`): 한 시간에 한 번 Render 로그에 `[bandwidth] 지난 1시간 · 저장 … · 화면(압축 전) …` 한 줄로 무엇이 얼마나 나갔는지 남김. bandwidth 가 늘면 이 줄부터 보기.
+- **예전 형식 값**: `roulette` · `roulette_log` · `watchAlerts` · `watchChats` 는 2026-12-28 에 새 형식으로 옮긴 뒤 안 씀 (되돌릴 때를 위해 남겨 둠).
 - **서버 메모리에 들고 있기** (`store.js`): 이 서버 하나만 Upstash 에 쓰므로 한 번 읽거나 쓴 값은 메모리에 두고 다시 묻지 않음 (첨부 파일 내용 `file_…` 은 빼고). 예전엔 화면이 20초마다 부르는 `/api/state` 한 번에 GET 이 8번씩 나가서 2026-12-19 Upstash 무료 한도를 넘겼고, 읽기·쓰기가 다 막혀 서버가 계속 재시작됐음.
 - **못 읽은 값은 덮어쓰지 않음**: 읽기에 실패하면 화면엔 기본값을 보여 주지만, 그 키는 다시 읽힐 때까지 저장을 막음 (기본값으로 진짜 메모·일정이 지워지지 않게).
 - 처리 안 된 오류(`unhandledRejection`)는 기록만 하고 서버는 계속 돎. 최근 10분 안에 저장소 오류가 있으면 작업실 맨 위에 빨간 경고 띠 (`/api/state` 의 `storeError`).
 
-`events`, `unscheduled`, `memos`, `files`·`file_<id>`, `notices`, `meta`, `sanctionRules`, `patchNotes`·`patchNotesAdded`·`patchNotesAddedLines`, `roulette`(전자비서 포함), `roulette_log`, `watchlist`, `watchAlerts`, `bannedWords`, `chatLines`(목록) · `viewerHistoryH`(해시), `auditLog`, `backups`·`backup:<id>`, `pushSubs`, `pushLast`, `vapidKeys`, `leagueScores`, `toolPoll`
+`events`, `unscheduled`, `memos`, `files`·`file_<id>`, `notices`, `meta`, `sanctionRules`, `patchNotes`·`patchNotesAdded`·`patchNotesAddedLines`, `rouletteSet`(설정) · `rouletteEntries`(명단, 해시) · `rouletteSecLines`(전자비서, 목록) · `rouletteLogLines`(후원 기록, 목록), `watchlist`, `watchAlertLines`(목록) · `watchAlertSeq`, `watchChatIds` · `watchChat_<id>`(목록), `bannedWords`, `chatLines`(목록) · `viewerHistoryH`(해시), `auditLog`, `backups`·`backup:<id>`, `pushSubs`, `pushLast`, `vapidKeys`, `leagueScores`, `toolPoll`
 
 ---
 

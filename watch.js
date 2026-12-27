@@ -13,7 +13,7 @@
 // 확인하다가 방송이 켜지면 자동으로 들어간다. 그래서 서버가 잠들지 않게 한다 (keepawake.js).
 
 const { SoopChat } = require('./soop-chat');
-const { getState, setState, deleteState, listAppend, listAll, hashSet, hashDel, hashAll } = require('./store');
+const { getState, setState, deleteState, mustGetState, listAppend, listAll, listReplace, hashSet, hashDel, hashAll } = require('./store');
 const keepAwake = require('./keepawake');
 const push = require('./push');
 
@@ -432,13 +432,22 @@ function onPacket({ code, parts }) {
 // 매니저가 등록한 시청자가 채팅을 치면 알림 기록에 남긴다. 화면은 몇 초마다 새 알림만 받아 간다.
 // 목록과 최근 알림은 저장해 둬서 서버가 재시작돼도 남는다. 로그인이 없어서 목록은 매니저 모두가 같이 쓴다.
 const WL_KEY = 'watchlist';
-const WL_ALERTS_KEY = 'watchAlerts';
+// 알림은 목록(watchAlertLines)에 새 줄만 덧붙인다. 알림을 지웠을 때만 통째로 바꾸고, 그때 번호(seq)도 따로 남긴다.
+const WL_ALERTS_KEY = 'watchAlerts'; // 예전 형식 { seq, alerts } — 옮긴 뒤에는 안 쓴다
+const WL_ALERT_LIST = 'watchAlertLines';
+const WL_ALERT_SEQ = 'watchAlertSeq';
 const WL_MAX_ALERTS = 300;
 let watchlist = []; // [{ id, nick, memo, addedAt, lastChatAt }]
 let watchSet = new Set();
 let wlAlerts = []; // [{ seq, ts, id, nick, message }] 오래된 → 최신
 let wlSeq = 0;
-let wlSaveTimer = null;
+let wlSaveTimer = null, wlSaveAt = 0;
+let wlLoaded = false;
+let wlAlertNew = []; // 아직 저장 안 한 새 알림
+let wlAlertRewrite = false; // 알림을 지워서 통째로 바꿔야 함
+const wlChatNew = new Map(); // 아이디 → 아직 저장 안 한 새 채팅 줄
+let wlSavedSig = ''; // 마지막으로 저장한 주의 시청자 목록 (같으면 다시 안 보냄)
+let wlSaving = Promise.resolve();
 function wlRebuild() { watchSet = new Set(watchlist.map((w) => w.id)); }
 // 이 서버가 아는 사람들: 아이디 → 닉네임들 (참여 중 · 24시간 안에 나간 · 7일 채팅 · 채팅방에서 본 닉네임 · 제재 기록)
 function knownPeople() {
@@ -480,16 +489,90 @@ function wlFixNickIds() {
   if (changed) { wlRebuild(); wlSaveSoon(); }
   return changed;
 }
-function wlSaveSoon() {
-  if (wlSaveTimer) return;
-  wlSaveTimer = setTimeout(async () => {
-    wlSaveTimer = null;
-    try {
-      await setState(WL_KEY, watchlist);
-      await setState(WL_ALERTS_KEY, { seq: wlSeq, alerts: wlAlerts.slice(-WL_MAX_ALERTS) });
-      await setState(WL_CHATS_KEY, wlChats);
-    } catch (e) { console.error('[watch] 주의 시청자 저장 실패:', e.message); }
-  }, 3000);
+// 매니저가 고친 것은 3초 뒤, 채팅·입장·퇴장으로 바뀐 것은 30초씩 모아서 저장한다 (서버가 꺼질 때는 바로).
+// (예전엔 바뀔 때마다 주의 시청자 채팅 전부 — 사람마다 1000줄 — 를 통째로 올려서 방송 중 Render 나가는 데이터가 한 시간에 수십 MB씩 늘었다)
+const WL_SAVE_MS = 3000, WL_SAVE_SLOW_MS = 30 * 1000;
+function wlSaveSoon(delay = WL_SAVE_MS) {
+  const at = Date.now() + delay;
+  if (wlSaveTimer && wlSaveAt <= at) return;
+  clearTimeout(wlSaveTimer);
+  wlSaveAt = at;
+  wlSaveTimer = setTimeout(wlSave, delay);
+}
+function wlSave() { // 저장이 겹치지 않게 한 줄로
+  clearTimeout(wlSaveTimer); wlSaveTimer = null;
+  wlSaving = wlSaving.then(wlSaveNow).catch((e) => {
+    console.error('[watch] 주의 시청자 저장 실패 (1분 뒤 다시):', e.message);
+    wlSaveSoon(60 * 1000);
+  });
+  return wlSaving;
+}
+async function wlSaveNow() {
+  if (!wlLoaded) return;
+  const sig = JSON.stringify(watchlist);
+  if (sig !== wlSavedSig) { await setState(WL_KEY, watchlist); wlSavedSig = sig; }
+  if (wlAlertRewrite) {
+    const all = wlAlerts.slice(-WL_MAX_ALERTS), seq = wlSeq;
+    wlAlertRewrite = false; wlAlertNew = [];
+    try { await setState(WL_ALERT_SEQ, seq); await listReplace(WL_ALERT_LIST, all); }
+    catch (e) { wlAlertRewrite = true; throw e; }
+  } else if (wlAlertNew.length) {
+    const rows = wlAlertNew.slice(-WL_MAX_ALERTS); wlAlertNew = [];
+    try { await listAppend(WL_ALERT_LIST, rows, WL_MAX_ALERTS); }
+    catch (e) { wlAlertNew = rows.concat(wlAlertNew); throw e; }
+  }
+  // 채팅은 사람마다 목록 하나 (watchChat_아이디). 누구 것이 있는지는 watchChatIds 에 먼저 적어 둔다
+  const fresh = [...wlChatNew.keys()].filter((id) => !wlChatIds.has(id));
+  if (fresh.length) { await setState(WL_CHAT_IDS, [...wlChatIds, ...fresh]); for (const id of fresh) wlChatIds.add(id); }
+  for (const [id, rows] of [...wlChatNew]) {
+    wlChatNew.delete(id);
+    try { await listAppend(WL_CHAT_PRE + id, rows, WL_CHATS_MAX); }
+    catch (e) { wlChatNew.set(id, rows.concat(wlChatNew.get(id) || []).slice(-WL_CHATS_MAX)); throw e; }
+  }
+}
+// 저장해 둔 목록·알림·채팅 읽기. 예전 형식만 있으면 새 형식으로 한 번 옮긴다 (watchChatIds 가 있으면 이미 옮긴 것).
+// 옛 값(watchChats · watchAlerts)은 되돌릴 일이 있을까 봐 지우지 않고 둔다.
+async function wlLoad() {
+  if (wlLoaded) return;
+  const wl = await mustGetState(WL_KEY, []);
+  let ids = await mustGetState(WL_CHAT_IDS, null), alerts, seq, chats = {};
+  if (Array.isArray(ids)) {
+    alerts = await listAll(WL_ALERT_LIST);
+    seq = (await mustGetState(WL_ALERT_SEQ, 0)) || 0;
+    for (let i = 0; i < ids.length; i += 10) {
+      await Promise.all(ids.slice(i, i + 10).map(async (id) => { chats[id] = await listAll(WL_CHAT_PRE + id); }));
+    }
+  } else {
+    const wa = await mustGetState(WL_ALERTS_KEY, null), wc = await mustGetState(WL_CHATS_KEY, null);
+    alerts = wa && Array.isArray(wa.alerts) ? wa.alerts.slice(-WL_MAX_ALERTS) : [];
+    seq = (wa && wa.seq) || 0;
+    if (wc && typeof wc === 'object') for (const [id, rows] of Object.entries(wc)) if (Array.isArray(rows) && rows.length) chats[id] = rows.slice(-WL_CHATS_MAX);
+    ids = Object.keys(chats);
+    await setState(WL_ALERT_SEQ, seq);
+    await listReplace(WL_ALERT_LIST, alerts);
+    for (const id of ids) { // 옮기다 끊겨서 다시 하는 경우도 있으니 비우고 넣는다
+      await listReplace(WL_CHAT_PRE + id, []);
+      await listAppend(WL_CHAT_PRE + id, chats[id], WL_CHATS_MAX);
+    }
+    await setState(WL_CHAT_IDS, ids); // 다 옮긴 뒤에만 적는다
+    if (ids.length || alerts.length) console.log(`[watch] 주의 시청자 채팅 ${ids.length}명 ${Object.values(chats).reduce((n, r) => n + r.length, 0)}줄 · 알림 ${alerts.length}개를 새 저장 형식으로 옮김`);
+  }
+  // 저장을 다시 시도하다 두 번 들어간 줄은 하나로
+  const uniq = (rows, key) => { const seen = new Set(); return rows.filter((r) => r && !seen.has(key(r)) && seen.add(key(r))); };
+  watchlist = Array.isArray(wl) ? wl : [];
+  wlSavedSig = JSON.stringify(watchlist);
+  wlAlerts = uniq(alerts, (a) => a.seq);
+  wlSeq = wlAlerts.reduce((m, a) => Math.max(m, a.seq || 0), seq);
+  wlChats = {};
+  for (const id of ids) wlChats[id] = uniq((chats[id] || []).filter(Array.isArray), (r) => r[0] + '|' + r[2]);
+  wlChatIds = new Set(ids);
+  wlLoaded = true;
+  wlRebuild();
+}
+function wlAlertAdd(a) {
+  wlAlerts.push(a); wlAlertNew.push(a);
+  if (wlAlerts.length > WL_MAX_ALERTS) wlAlerts = wlAlerts.slice(-WL_MAX_ALERTS);
+  wlSaveSoon(WL_SAVE_SLOW_MS);
 }
 // ---- 채팅 기록 (참여자 검색 → 채팅 검색) ----
 // 채팅 내용으로 누가 쳤는지 찾을 수 있게 최근 채팅을 모아 둔다. [ts, id, nick, message]
@@ -533,24 +616,27 @@ function wlPresence(kind, id, nick) {
   if (!w) return;
   const now = Date.now();
   // 강퇴되면 바로 퇴장도 온다 → 강퇴 직후(10초 안) 퇴장은 따로 남기지 않는다
-  if (kind === 'leave' && w.lastKickAt && now - w.lastKickAt < 10000) { w.lastLeftAt = now; wlSaveSoon(); return; }
+  if (kind === 'leave' && w.lastKickAt && now - w.lastKickAt < 10000) { w.lastLeftAt = now; wlSaveSoon(WL_SAVE_SLOW_MS); return; }
   if (kind === 'join') w.lastJoinAt = now;
   if (kind === 'leave') w.lastLeftAt = now;
   if (kind === 'kick') { w.lastKickAt = now; w.lastLeftAt = now; }
   if (kind === 'mute') w.lastMuteAt = now;
   if (nick) w.nick = nick;
-  wlAlerts.push({ seq: ++wlSeq, ts: now, id, nick: nick || w.nick || id, message: PRESENCE_TEXT[kind], kind });
-  if (wlAlerts.length > WL_MAX_ALERTS) wlAlerts = wlAlerts.slice(-WL_MAX_ALERTS);
-  wlSaveSoon();
+  wlAlertAdd({ seq: ++wlSeq, ts: now, id, nick: nick || w.nick || id, message: PRESENCE_TEXT[kind], kind });
 }
 
 // 주의 시청자 채팅은 7일·2만 줄 채팅 기록과 따로, 사람마다 최근 1000줄을 기간 제한 없이 저장한다 (💬 에서 같이 보인다)
-const WL_CHATS_KEY = 'watchChats';
+const WL_CHATS_KEY = 'watchChats'; // 예전 형식 (모두를 통째로 한 값) — 옮긴 뒤에는 안 쓴다
+const WL_CHAT_PRE = 'watchChat_'; // 새 형식: 사람마다 목록 하나, 새 줄만 덧붙인다
+const WL_CHAT_IDS = 'watchChatIds'; // 채팅이 저장된 아이디들
+let wlChatIds = new Set();
 const WL_CHATS_MAX = 1000;
 let wlChats = {}; // id → [[ts, nick, message]] 오래된 → 최신
 function wlChatAdd(c) {
   const arr = wlChats[c.userId] || (wlChats[c.userId] = []);
-  arr.push([c.ts || Date.now(), c.nickname || '', String(c.message || '').slice(0, 300)]);
+  const row = [c.ts || Date.now(), c.nickname || '', String(c.message || '').slice(0, 300)];
+  arr.push(row);
+  const wait = wlChatNew.get(c.userId); if (wait) wait.push(row); else wlChatNew.set(c.userId, [row]);
   if (arr.length > WL_CHATS_MAX) wlChats[c.userId] = arr.slice(-WL_CHATS_MAX);
 }
 
@@ -576,9 +662,7 @@ function onChat(c) {
   const w = watchlist.find((x) => x.id === c.userId);
   if (w) { w.lastChatAt = c.ts; if (c.nickname) w.nick = c.nickname; }
   if (c.message) wlChatAdd(c);
-  wlAlerts.push({ seq: ++wlSeq, ts: c.ts, id: c.userId, nick: c.nickname || c.userId, message: String(c.message || '').slice(0, 300) });
-  if (wlAlerts.length > WL_MAX_ALERTS) wlAlerts = wlAlerts.slice(-WL_MAX_ALERTS);
-  wlSaveSoon();
+  wlAlertAdd({ seq: ++wlSeq, ts: c.ts, id: c.userId, nick: c.nickname || c.userId, message: String(c.message || '').slice(0, 300) });
 }
 
 function startChat() {
@@ -600,7 +684,7 @@ function startChat() {
   setInterval(macroScan, 20 * 1000); // 매크로 돌리는 매니저 찾기
   setInterval(chatSave, 2 * 60 * 1000);
   setInterval(departedSave, 5 * 60 * 1000);
-  for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { Promise.all([chatSave(), departedSave()]).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 5000); });
+  for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { Promise.all([chatSave(), departedSave(), wlSave()]).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 5000); });
   // 트래키파이 제재 기록 갱신은 끔 (TRACKIFY_OFF)
   if (!TRACKIFY_OFF) { setInterval(syncSanctions, SYNC_EVERY_MS); syncSanctions(); }
 }
@@ -724,12 +808,7 @@ function managers() {
 function ensureLoaded() {
   if (!loading) {
     loading = (async () => {
-      const wl = await getState(WL_KEY, []);
-      if (Array.isArray(wl)) { watchlist = wl; wlRebuild(); }
-      const wa = await getState(WL_ALERTS_KEY, null);
-      if (wa && Array.isArray(wa.alerts)) { wlAlerts = wa.alerts; wlSeq = wa.seq || 0; }
-      const wc = await getState(WL_CHATS_KEY, {});
-      if (wc && typeof wc === 'object') wlChats = wc;
+      await wlLoad();
       const bw = await getState(BW_KEY, []);
       if (Array.isArray(bw)) bannedWords = bw;
       // 나간 시청자: 새 형식(해시)이 있으면 그것, 없으면 예전 형식을 읽어 새 형식으로 한 번 옮긴다
@@ -1103,6 +1182,7 @@ function mount(app) {
   app.delete('/api/watchlist/alerts', async (req, res) => {
     await ensureLoaded();
     wlAlerts = [];
+    wlAlertRewrite = true;
     wlSaveSoon();
     res.json({ ok: true, seq: wlSeq, alerts: [] });
   });
@@ -1110,6 +1190,7 @@ function mount(app) {
     await ensureLoaded();
     const seq = parseInt(req.params.seq, 10);
     wlAlerts = wlAlerts.filter((x) => x.seq !== seq);
+    wlAlertRewrite = true;
     wlSaveSoon();
     res.json({ ok: true, seq: wlSeq, alerts: wlAlerts.slice(-100).reverse() });
   });
@@ -1394,9 +1475,10 @@ function mount(app) {
 async function reloadWatchlist() {
   const wl = await getState(WL_KEY, []);
   watchlist = Array.isArray(wl) ? wl : [];
+  wlSavedSig = JSON.stringify(watchlist);
   wlRebuild();
   const bw = await getState(BW_KEY, []);
   bannedWords = Array.isArray(bw) ? bw : [];
 }
 
-module.exports = { mount, resume, managers, onChatLine, chatSince, isLive, ready: () => ensureLoaded(), onPacket, resyncManagers, reloadWatchlist, _onChat: (c) => onChat(c), _macroScan: () => macroScan(true) };
+module.exports = { mount, resume, managers, onChatLine, chatSince, isLive, ready: () => ensureLoaded(), onPacket, resyncManagers, reloadWatchlist, _onChat: (c) => onChat(c), _wlSave: () => wlSave(), _macroScan: () => macroScan(true) };

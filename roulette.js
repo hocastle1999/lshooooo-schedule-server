@@ -16,12 +16,17 @@
 //   화면·복사에는 그 후원(종류가 켜져 있고) 개수가 '기준 개수' 이상인 것만 나온다.
 
 const { SoopChat } = require('./soop-chat');
-const { getState, setState } = require('./store');
+const { mustGetState, setState, listAppend, listAll, listReplace, hashSet, hashDel, hashAll } = require('./store');
 const keepAwake = require('./keepawake');
 
 const CATEGORIES = ['별풍선', '애드벌룬', '도전미션', '대결미션'];
-const STATE_KEY = 'roulette';
-const LOG_KEY = 'roulette_log';
+const STATE_KEY = 'roulette'; // 예전 형식 (설정 · 명단 · 전자비서를 통째로 한 값) — 옮긴 뒤에는 안 쓴다
+const LOG_KEY = 'roulette_log'; // 예전 형식 (후원 기록 통째로)
+// 새 형식: 바뀐 것만 보낸다 (예전엔 후원이 올 때마다 명단과 기록 3000줄을 통째로 올렸다)
+const SET_KEY = 'rouletteSet'; // 설정 (바뀌었을 때만)
+const ENTRIES_HASH = 'rouletteEntries'; // 명단: 아이디 → { ..., o: 처음 후원한 순서 } (바뀐 사람만)
+const SEC_LIST = 'rouletteSecLines'; // 전자비서 (새 줄만)
+const LOG_LIST = 'rouletteLogLines'; // 후원 기록 (새 줄만)
 const MAX_LOG_ROWS = 3000;
 const SAVE_DELAY_MS = 1500;
 
@@ -52,6 +57,12 @@ let chat = null;
 let chatStatus = { state: 'idle', message: '대기 중', title: '' };
 let saveTimer = null;
 let loading = null;
+// 저장소에 이미 있는 것 · 아직 안 보낸 것
+let savedSet = ''; // 마지막으로 저장한 설정 (JSON 글자)
+const savedEntries = new Map(); // 아이디 → 마지막으로 저장한 값 (JSON 글자)
+let secNew = [], secRewrite = false; // 전자비서 새 줄 / 비워서 통째로 바꿔야 함
+let logNew = [];
+let saving = Promise.resolve();
 
 // ---- 계산 (aggregator.go 와 동일) ----
 
@@ -143,7 +154,8 @@ function secOnChat(c) {
   if (Date.now() - p.at > sec.windowSec * 1000) return;
   const message = String(c.message || '').trim().slice(0, 200);
   if (!message) return;
-  sec.items.push({ ts: Date.now(), id: c.userId, name: c.nickname || p.name, category: p.category, count: p.count, message });
+  const item = { ts: Date.now(), id: c.userId, name: c.nickname || p.name, category: p.category, count: p.count, message };
+  sec.items.push(item); secNew.push(item);
   if (sec.items.length > SEC_MAX_ITEMS) sec.items = sec.items.slice(-SEC_MAX_ITEMS);
   console.log(`[roulette] [전자비서] ${secLine(sec.items[sec.items.length - 1])}`);
   scheduleSave();
@@ -161,14 +173,47 @@ function scheduleSave() {
   saveTimer = setTimeout(saveNow, SAVE_DELAY_MS);
 }
 
-async function saveNow() {
+function saveNow() { // 저장이 겹치지 않게 한 줄로
   clearTimeout(saveTimer);
   saveTimer = null;
-  try {
-    await setState(STATE_KEY, state);
-    await setState(LOG_KEY, log);
-  } catch (e) {
-    console.error('[roulette] 저장 실패:', e.message);
+  saving = saving.then(saveChanged).catch((e) => {
+    console.error('[roulette] 저장 실패 (30초 뒤 다시):', e.message);
+    if (!saveTimer) saveTimer = setTimeout(saveNow, 30 * 1000);
+  });
+  return saving;
+}
+function settingsOf() {
+  const { active, streamer, unit, bonus, enabled, secretary } = state;
+  return { active, streamer, unit, bonus, enabled, secretary: { on: secretary.on, windowSec: secretary.windowSec } };
+}
+async function saveChanged() {
+  const set = settingsOf(), sig = JSON.stringify(set);
+  if (sig !== savedSet) { await setState(SET_KEY, set); savedSet = sig; }
+  // 명단: 달라진 사람만 넣고, 리셋으로 없어진 사람만 지운다
+  const put = {}, sigs = new Map(), keys = new Set();
+  state.entries.forEach((e, o) => {
+    keys.add(e.key);
+    const s = JSON.stringify({ ...e, o });
+    if (savedEntries.get(e.key) !== s) { put[e.key] = JSON.parse(s); sigs.set(e.key, s); }
+  });
+  const gone = [...savedEntries.keys()].filter((k) => !keys.has(k));
+  await hashSet(ENTRIES_HASH, put);
+  for (const [k, s] of sigs) savedEntries.set(k, s);
+  await hashDel(ENTRIES_HASH, gone);
+  for (const k of gone) savedEntries.delete(k);
+  // 전자비서
+  if (secRewrite) {
+    const all = state.secretary.items.slice(-SEC_MAX_ITEMS);
+    secRewrite = false; secNew = [];
+    try { await listReplace(SEC_LIST, all); } catch (e) { secRewrite = true; throw e; }
+  } else if (secNew.length) {
+    const rows = secNew; secNew = [];
+    try { await listAppend(SEC_LIST, rows, SEC_MAX_ITEMS); } catch (e) { secNew = rows.concat(secNew); throw e; }
+  }
+  // 후원 기록
+  if (logNew.length) {
+    const rows = logNew; logNew = [];
+    try { await listAppend(LOG_LIST, rows, MAX_LOG_ROWS); } catch (e) { logNew = rows.concat(logNew); throw e; }
   }
 }
 
@@ -178,7 +223,8 @@ function nowLabel() {
 }
 
 function addLog(category, id, name, count, title, rawType) {
-  log.push([nowLabel(), category, id || '', name || '', count, title || '', rawType || '']);
+  const row = [nowLabel(), category, id || '', name || '', count, title || '', rawType || ''];
+  log.push(row); logNew.push(row);
   if (log.length > MAX_LOG_ROWS) log = log.slice(-MAX_LOG_ROWS);
 }
 
@@ -272,22 +318,56 @@ function cleanSettings(body) {
   return { unit, bonus, enabled };
 }
 
+function useSaved(saved, rows) {
+  state = { ...state, ...saved, enabled: { ...defaultEnabled(), ...(saved.enabled || {}) }, secretary: { ...state.secretary, ...(saved.secretary || {}) } };
+  if (!Array.isArray(state.secretary.items)) state.secretary.items = [];
+  log = rows;
+}
+
 function ensureLoaded() {
   if (!loading) {
     loading = (async () => {
-      const saved = await getState(STATE_KEY, null);
-      if (saved && typeof saved === 'object') state = { ...state, ...saved, enabled: { ...defaultEnabled(), ...(saved.enabled || {}) }, secretary: { ...state.secretary, ...(saved.secretary || {}) } };
-      if (!Array.isArray(state.secretary.items)) state.secretary.items = [];
-      const savedLog = await getState(LOG_KEY, []);
-      if (Array.isArray(savedLog)) log = savedLog;
+      const set = await mustGetState(SET_KEY, null);
+      if (set && typeof set === 'object') {
+        const [ents, items, lines] = await Promise.all([hashAll(ENTRIES_HASH), listAll(SEC_LIST), listAll(LOG_LIST)]);
+        const rows = Object.values(ents).filter((e) => e && e.key).sort((a, b) => (a.o || 0) - (b.o || 0));
+        for (const e of rows) savedEntries.set(e.key, JSON.stringify(e));
+        useSaved({ ...set, entries: rows.map(({ o, ...e }) => e), secretary: { ...(set.secretary || {}), items } }, lines);
+        savedSet = JSON.stringify(set);
+        return;
+      }
+      // 예전 형식을 읽어 새 형식으로 한 번 옮긴다. 옛 값은 되돌릴 일이 있을까 봐 지우지 않고 둔다.
+      const saved = await mustGetState(STATE_KEY, null), savedLog = await mustGetState(LOG_KEY, null);
+      if (!saved && !savedLog) return; // 처음 쓰는 저장소
+      const old = saved && typeof saved === 'object' ? saved : {};
+      const entries = Array.isArray(old.entries) ? old.entries : [], rows = Array.isArray(savedLog) ? savedLog.slice(-MAX_LOG_ROWS) : [];
+      const items = old.secretary && Array.isArray(old.secretary.items) ? old.secretary.items.slice(-SEC_MAX_ITEMS) : [];
+      await hashDel(ENTRIES_HASH, Object.keys(await hashAll(ENTRIES_HASH))); // 옮기다 끊겨서 다시 하는 경우도 있으니 비우고 넣는다
+      await hashSet(ENTRIES_HASH, Object.fromEntries(entries.map((e, o) => [e.key, { ...e, o }])));
+      await listReplace(SEC_LIST, items);
+      await listReplace(LOG_LIST, []);
+      await listAppend(LOG_LIST, rows, MAX_LOG_ROWS);
+      useSaved({ ...old, entries }, rows);
+      entries.forEach((e, o) => savedEntries.set(e.key, JSON.stringify({ ...e, o })));
+      const now = settingsOf();
+      await setState(SET_KEY, now); // 다 옮긴 뒤에만 적는다 (이게 있으면 옮긴 것)
+      savedSet = JSON.stringify(now);
+      console.log(`[roulette] 명단 ${entries.length}명 · 전자비서 ${items.length}개 · 기록 ${rows.length}줄을 새 저장 형식으로 옮김`);
     })();
+    loading.catch(() => { loading = null; }); // 실패하면 다음 호출 때 다시 읽는다
   }
   return loading;
 }
 
 // 서버가 켜질 때 호출: 수집 중이던 상태였으면 다시 접속한다.
 async function resume() {
-  await ensureLoaded();
+  try { await ensureLoaded(); }
+  catch (e) { // 저장소를 못 읽으면 1분마다 다시 (그 사이 화면에서 불러 먼저 읽혔어도 접속은 여기서 한다)
+    console.error('[roulette] 복구 실패 (1분 뒤 다시):', e.message);
+    setTimeout(resume, 60 * 1000);
+    return;
+  }
+  if (chat) return; // 이미 접속함
   if (state.active) {
     console.log(`[roulette] 이전에 수집 중이던 ${state.streamer} 채팅에 다시 접속합니다.`);
     startChat();
@@ -300,6 +380,8 @@ function csvCell(v) {
 }
 
 function mount(app) {
+  // 저장소를 못 읽었으면 빈 명단을 보여주거나 고치지 않게 여기서 막는다
+  app.use('/api/roulette', (req, res, next) => ensureLoaded().then(() => next(), (e) => res.status(503).json({ error: '저장소를 읽지 못했어요: ' + e.message })));
   app.get('/api/roulette', async (req, res) => {
     await ensureLoaded();
     res.json(snapshot());
@@ -340,6 +422,7 @@ function mount(app) {
     await ensureLoaded();
     state.entries = [];
     state.secretary.items = [];
+    secRewrite = true;
     secPending.clear();
     addLog('리셋', '', '', 0, '', '');
     await saveNow();
@@ -360,6 +443,7 @@ function mount(app) {
   app.post('/api/roulette/secretary/clear', async (req, res) => {
     await ensureLoaded();
     state.secretary.items = [];
+    secRewrite = true;
     secPending.clear();
     await saveNow();
     res.json(snapshot());
@@ -375,4 +459,4 @@ function mount(app) {
   });
 }
 
-module.exports = { mount, resume, multiplierOf, onPacket, _state: () => state, _secOnChat: secOnChat };
+module.exports = { mount, resume, multiplierOf, onPacket, _state: () => state, _secOnChat: secOnChat, _saveNow: saveNow, _ready: ensureLoaded };

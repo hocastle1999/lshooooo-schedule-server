@@ -55,6 +55,31 @@ const clone = (v) => (v === null || typeof v !== 'object' ? v : structuredClone(
 const readFailed = new Set();
 let lastError = null; // { message, at } — 작업실 화면 위 경고용
 
+// ---- 나가는 데이터 재기 ----
+// Render bandwidth 가 늘었을 때 무엇 때문인지 바로 알 수 있게, 저장하느라 보낸 크기를 키마다 세어 한 시간에 한 번 로그에 남긴다.
+// (사람·파일마다 따로 있는 키는 하나로 묶는다)
+const sent = new Map(); // 이름 → { bytes, n }
+const sentName = (key) => String(key).replace(/^(watchChat_|file_|backup:).*/, '$1*');
+function countSent(name, bytes) {
+  if (!sent.has(name) && sent.size >= 200) name = name.slice(0, 3) + '그 밖'; // 이상한 주소가 많이 와도 끝없이 늘지 않게
+  const s = sent.get(name) || { bytes: 0, n: 0 };
+  s.bytes += bytes; s.n++; sent.set(name, s);
+}
+function countSave(key, ...args) {
+  // Upstash 로 보내는 모양(값을 글자로 바꾸고 통째로 한 번 더 JSON)으로 잰다
+  countSent('저장 ' + sentName(key), Buffer.byteLength(JSON.stringify([key, ...args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a)))])));
+}
+function sentReport() {
+  const rows = [...sent].sort((a, b) => b[1].bytes - a[1].bytes); sent.clear();
+  const mb = (b) => (b / 1e6).toFixed(2) + 'MB';
+  const part = (pre) => {
+    const list = rows.filter(([k]) => k.startsWith(pre));
+    return mb(list.reduce((t, [, s]) => t + s.bytes, 0)) + (list.length ? ' (' + list.slice(0, 6).map(([k, s]) => k.slice(pre.length) + ' ' + mb(s.bytes) + '·' + s.n + '번').join(', ') + ')' : '');
+  };
+  return '[bandwidth] 지난 1시간 · 저장 ' + part('저장 ') + ' · 화면(압축 전) ' + part('화면 ');
+}
+setInterval(() => { if (sent.size) console.log(sentReport()); }, 60 * 60 * 1000).unref();
+
 async function getState(key, fallback) {
   if (useRedis) {
     if (cache.has(key)) { const v = cache.get(key); return v === null || v === undefined ? fallback : clone(v); }
@@ -73,9 +98,17 @@ async function getState(key, fallback) {
   return localRead(key, fallback);
 }
 
+// 못 읽었으면 기본값 대신 오류를 낸다 (옛 형식에서 옮길 때: 못 읽은 걸 '없음'으로 보면 안 되니까)
+async function mustGetState(key, fallback) {
+  const v = await getState(key, fallback);
+  if (readFailed.has(key)) throw new Error('저장소에서 "' + key + '" 를 읽지 못했어요');
+  return v;
+}
+
 async function setState(key, value) {
   if (useRedis) {
     if (readFailed.has(key)) throw new Error('저장소에서 "' + key + '" 를 못 읽은 상태라 덮어쓰지 않아요 (기본값으로 진짜 데이터가 지워지지 않게)');
+    countSave(key, value);
     try { await redis.set(key, value); }
     catch (e) { lastError = { message: e.message, at: Date.now() }; throw e; }
     if (cacheable(key)) cache.set(key, clone(value)); else cache.delete(key);
@@ -97,12 +130,24 @@ const CHUNK = 500; // 한 번에 보내는 개수
 // 목록 끝에 덧붙이고, 가장 최근 max 개만 남긴다
 async function listAppend(key, items, max) {
   if (!items.length) return;
+  countSave(key, ...items);
   if (useRedis) {
     for (let i = 0; i < items.length; i += CHUNK) await redis.rpush(key, ...items.slice(i, i + CHUNK));
     await redis.ltrim(key, -max, -1);
     return;
   }
   localWrite(key, localRead(key, []).concat(items).slice(-max));
+}
+// 목록을 통째로 바꾼다 (지우기 버튼처럼 드물게). 지우기와 넣기를 한 번에 해서 중간에 끊겨도 반만 남지 않는다. items 는 500개까지
+async function listReplace(key, items) {
+  countSave(key, ...items);
+  if (useRedis) {
+    const m = redis.multi(); m.del(key);
+    if (items.length) m.rpush(key, ...items);
+    await m.exec();
+    return;
+  }
+  localWrite(key, items);
 }
 async function listAll(key) {
   if (useRedis) { const v = await redis.lrange(key, 0, -1); return Array.isArray(v) ? v : []; }
@@ -112,6 +157,7 @@ async function listAll(key) {
 async function hashSet(key, obj) {
   const ents = Object.entries(obj);
   if (!ents.length) return;
+  countSave(key, obj);
   if (useRedis) {
     for (let i = 0; i < ents.length; i += CHUNK) await redis.hset(key, Object.fromEntries(ents.slice(i, i + CHUNK)));
     return;
@@ -120,6 +166,7 @@ async function hashSet(key, obj) {
 }
 async function hashDel(key, fields) {
   if (!fields.length) return;
+  countSave(key, fields);
   if (useRedis) {
     for (let i = 0; i < fields.length; i += CHUNK) await redis.hdel(key, ...fields.slice(i, i + CHUNK));
     return;
@@ -136,4 +183,4 @@ function storeError() {
   return lastError && Date.now() - lastError.at < 10 * 60 * 1000 ? lastError.message : null;
 }
 
-module.exports = { getState, setState, deleteState, useRedis, listAppend, listAll, hashSet, hashDel, hashAll, storeError };
+module.exports = { getState, mustGetState, setState, deleteState, useRedis, listAppend, listAll, listReplace, countSent, sentReport, hashSet, hashDel, hashAll, storeError };

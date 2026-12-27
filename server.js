@@ -1,7 +1,7 @@
 const express = require('express');
 const path = require('path');
 const { runCrawl } = require('./crawler');
-const { getState, setState, deleteState, storeError } = require('./store');
+const { getState, setState, deleteState, storeError, countSent } = require('./store');
 const roulette = require('./roulette');
 const watch = require('./watch');
 const keepAwake = require('./keepawake');
@@ -30,6 +30,12 @@ const DEFAULT_META = {
 // 파일 업로드 경로는 base64로 인코딩된 파일이 들어오므로 본문 크기 제한을 넉넉히 둡니다.
 // (파일 1개 최대 5MB -> base64로 약 6.7MB. Upstash 무료 플랜의 요청 크기 한도는 10MB)
 // 이 파서를 전역 express.json()보다 먼저 등록해야 기본 100kb 제한에 안 걸립니다.
+// 화면으로 보낸 크기도 주소마다 센다 (한 시간에 한 번 로그, store.js 의 [bandwidth]). 실제로는 Render 가 압축해서 이보다 작게 나간다.
+app.use((req, res, next) => {
+  const name = '화면 ' + req.path.split('/').slice(0, 3).join('/');
+  res.on('finish', () => { const n = Number(res.getHeader('content-length')); if (n && res.statusCode === 200 && req.method !== 'HEAD') countSent(name, n); });
+  next();
+});
 app.use('/api/files', express.json({ limit: '9mb' }));
 app.use(express.json());
 // 로그인 확인과 변경 기록은 정적 파일·API 보다 먼저
