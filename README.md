@@ -67,7 +67,7 @@ SOOP 스트리머 **이상호(lshooooo)** 방송 매니저들이 같이 쓰는 �
 |---|---|
 | **1 시청자 검색** (`#search`, `#q=검색어`) | 아이디·닉네임으로 찾기. 지금 방송에 있는 시청자 + 최근 24시간 안에 들어왔다 나간·강퇴된 시청자 + 최근 7일 안에 채팅 친 시청자. 매니저·열혈팬·구독·팬클럽·입장·퇴장 시각·채팅 수 표시. 줄마다 **☆ 주의 추가 / ⭐ 주의 해제** 버튼으로 바로 주의 시청자 등록·해제 |
 | **2 주의 시청자** (`#watch`) | 아이디나 닉네임으로 추가(닉네임이면 참여 중·24시간 안에 나간·7일 채팅·제재 기록에서 아이디를 찾아 저장, 예전에 닉네임이 아이디 자리에 들어간 것은 그 사람이 보이면 자동으로 아이디로 고침). 등록해 둔 시청자가 채팅·입장·퇴장하거나 강퇴·채금되면 알림. 참여 중/나감/강퇴 상태, 이름 옆에 **가장 최근 제재**(강퇴·채금, 날짜·시각), 사람마다 채팅 1000줄 따로 저장(줄 수는 목록에 안 보이고 💬 로 보기). 🔔 브라우저 알림 켜기/끄기, 🔈 소리 켜기/끄기, 탭에 안 읽은 수. 채팅 알림 목록 접기. 목록·메모는 매니저 모두가 같이 씀 |
-| **3 금지 단어** (`#banned`) | 금지 단어를 등록하면 그 단어가 들어간 채팅을 최신순으로 (띄어쓰기·대소문자 무시). 단어를 눌러 그 단어만 보기. **↕ 앞뒤**(또는 채팅)를 누르면 그때 채팅방 전체의 앞뒤 채팅 10줄씩 (50줄씩까지 더 보기) |
+| **3 금지 단어** (`#banned`) | 금지 단어를 등록하면 그 단어가 들어간 채팅을 최신순으로 (띄어쓰기·대소문자 무시). 단어를 눌러 그 단어만 보기. **↕ 앞뒤**(또는 채팅)를 누르면 그때 채팅방 전체의 앞뒤 채팅 10줄씩 (50줄씩까지 더 보기). **강퇴·채금 기록**: 금지 단어를 친 시청자가 24시간 안에 강퇴·채금되면 그 채팅 · 걸린 단어 · 앞뒤 채팅을 자동으로 따로 저장 (채팅 2만 줄이 넘어 지워져도 남음, 최근 1,000개) |
 
 공통:
 
@@ -225,6 +225,7 @@ public/
 | `GET /soop-search.user.js` · `GET /soop-watch.user.js` | 열쇠를 넣은 설치 파일 (로그인 또는 `?k=열쇠` 자동 업데이트) |
 | `GET·POST·DELETE /api/watchlist` · `GET /api/watchlist/alerts?since` | 주의 시청자 · 채팅 알림 |
 | `GET /api/chat/around?ts&id&n` | 한 채팅의 앞뒤 채팅 (기본 10줄씩, 최대 50) |
+| `GET /api/banned-words/records` · `GET·DELETE /api/banned-words/records/:id` | 금지 단어를 치고 강퇴·채금된 시청자 기록 · 하나 보기 · 지우기 |
 | `GET /api/banned-words?word` · `POST /api/banned-words` · `DELETE /api/banned-words/:word` | 금지 단어 · 그 단어가 들어간 채팅 |
 | `GET /api/chat/user?id` · `GET /api/chat/info` | 💬 시청자별 최근 채팅 · ! 채팅 기록 안내 |
 | `GET /api/push/key` · `POST /api/push/subscribe·unsubscribe·me·test` | 🔔 방송 알림 구독 |
@@ -243,7 +244,7 @@ public/
 - **못 읽은 값은 덮어쓰지 않음**: 읽기에 실패하면 화면엔 기본값을 보여 주지만, 그 키는 다시 읽힐 때까지 저장을 막음 (기본값으로 진짜 메모·일정이 지워지지 않게).
 - 처리 안 된 오류(`unhandledRejection`)는 기록만 하고 서버는 계속 돎. 최근 10분 안에 저장소 오류가 있으면 작업실 맨 위에 빨간 경고 띠 (`/api/state` 의 `storeError`).
 
-`events`, `unscheduled`, `memos`, `files`·`file_<id>`, `notices`, `meta`, `sanctionRules`, `patchNotes`·`patchNotesAdded`·`patchNotesAddedLines`, `rouletteSet`(설정) · `rouletteEntries`(명단, 해시) · `rouletteSecLines`(전자비서, 목록) · `rouletteLogLines`(후원 기록, 목록), `donationLines`(후원 장부, 목록) · `donationCasts`, `diaryCasts`(방송 일지, 방송마다 한 칸) · `diaryMarks`(📌 표시, 하나에 한 칸), `watchlist`, `watchAlertLines`(목록) · `watchAlertSeq`, `watchChatIds` · `watchChat_<id>`(목록), `bannedWords`, `chatLines`(목록) · `viewerHistoryH`(해시), `auditLog`, `backups`·`backup:<id>`, `pushSubs`, `pushLast`, `vapidKeys`, `leagueScores`, `toolPoll`
+`events`, `unscheduled`, `memos`, `files`·`file_<id>`, `notices`, `meta`, `sanctionRules`, `patchNotes`·`patchNotesAdded`·`patchNotesAddedLines`, `rouletteSet`(설정) · `rouletteEntries`(명단, 해시) · `rouletteSecLines`(전자비서, 목록) · `rouletteLogLines`(후원 기록, 목록), `donationLines`(후원 장부, 목록) · `donationCasts`, `bwSanctions`(제재된 금지 단어 채팅, 한 명에 한 칸), `diaryCasts`(방송 일지, 방송마다 한 칸) · `diaryMarks`(📌 표시, 하나에 한 칸), `watchlist`, `watchAlertLines`(목록) · `watchAlertSeq`, `watchChatIds` · `watchChat_<id>`(목록), `bannedWords`, `chatLines`(목록) · `viewerHistoryH`(해시), `auditLog`, `backups`·`backup:<id>`, `pushSubs`, `pushLast`, `vapidKeys`, `leagueScores`, `toolPoll`
 
 ---
 

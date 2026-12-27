@@ -30,6 +30,7 @@ const FLAG_SUBSCRIBER = 1 << 28;
 const flag1 = (flag) => Number(String(flag || '').split('|')[0]) || 0;
 
 let chat = null;
+const INST = Math.random().toString(36).slice(2, 6); // 이 서버 표시 (재시작하면 화면이 새로 받게)
 let chatStatus = { state: 'connecting', message: '연결 준비 중', title: '' };
 let connectedAt = 0;
 // 채팅 서버가 주는 아이디 그대로("abc(2)" = 같은 아이디의 두 번째 접속) → { id, nick, manager, joinedAt }
@@ -608,6 +609,78 @@ const BW_KEY = 'bannedWords';
 let bannedWords = []; // [{ w, at }]
 const bwNorm = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
 
+// 금지 단어를 친 시청자가 강퇴·채금되면 그 채팅을 따로 남긴다. 채팅 기록은 2만 줄이 넘으면 지워져서, 여기 것은 거기와 상관없이 남는다.
+// 한 줄 = { id, uid, nick, at(처음 제재), acts:[[시각, 'kick'|'mute', 초]], words, hits:[[ts,글]], own:[[ts,글]] 그 사람 채팅, near:[[ts,id,닉,글]] 앞뒤 채팅 }
+const BWS_KEY = 'bwSanctions'; // 해시: id → 위 내용
+const BWS_MAX = 1000;
+const BWS_WINDOW_MS = 24 * 3600 * 1000; // 제재 전 24시간 안에 친 금지 단어만 본다 (며칠 전 채팅을 엮지 않게)
+let bwRecs = new Map();
+let bwRecRev = 0;
+let bwHitLog = []; // 24시간 안에 금지 단어를 친 줄 [ts, 아이디, 닉네임, 글]. 채팅이 2만 줄을 넘어 지워져도 제재될 때 찾을 수 있게
+const bwRecWait = new Set(); // 아직 저장 못 한 기록
+let bwRecTimer = null;
+const bwKeys = () => bannedWords.map((b) => bwNorm(b.w)).filter(Boolean);
+const bwHitsOf = (msg, keys) => { const m = bwNorm(msg); return keys.filter((k) => m.includes(k)); };
+function bwHitAdd(line, keys = bwKeys()) {
+  if (!keys.length || !bwHitsOf(line[3], keys).length) return;
+  bwHitLog.push(line);
+  const cut = Date.now() - BWS_WINDOW_MS;
+  if (bwHitLog.length > 5000 || bwHitLog[0][0] < cut) bwHitLog = bwHitLog.filter((r) => r[0] >= cut).slice(-5000);
+}
+// 서버가 켜졌을 때 · 단어를 새로 넣었을 때: 모아 둔 채팅에서 다시 찾는다
+function bwHitSeed() {
+  const keys = bwKeys(), have = new Set(bwHitLog.map((r) => r[0] + '|' + r[1] + '|' + r[3]));
+  for (const r of chatSince(Date.now() - BWS_WINDOW_MS)) if (!have.has(r[0] + '|' + r[1] + '|' + r[3])) bwHitAdd(r, keys);
+  bwHitLog.sort((a, b) => a[0] - b[0]);
+}
+async function bwRecSave() {
+  clearTimeout(bwRecTimer); bwRecTimer = null;
+  const ids = [...bwRecWait]; bwRecWait.clear();
+  const obj = {}; for (const id of ids) if (bwRecs.has(id)) obj[id] = bwRecs.get(id);
+  try {
+    if (Object.keys(obj).length) await hashSet(BWS_KEY, obj);
+    const over = [...bwRecs.values()].sort((a, b) => a.at - b.at).slice(0, Math.max(0, bwRecs.size - BWS_MAX)).map((r) => r.id);
+    if (over.length) { await hashDel(BWS_KEY, over); over.forEach((id) => bwRecs.delete(id)); }
+  } catch (e) {
+    ids.forEach((id) => bwRecWait.add(id));
+    if (!bwRecTimer) bwRecTimer = setTimeout(bwRecSave, 60 * 1000);
+    console.error('[watch] 제재된 금지 단어 채팅 저장 실패 (1분 뒤 다시):', e.message);
+  }
+}
+const sancSeen = new Map(); // 아이디|종류 → 시각. 강퇴 하나에 알림이 두세 번 와서 1분 안의 같은 것은 하나로
+async function onSanction(s) {
+  // 강퇴는 '강제 퇴장'(4)·'강퇴'(11), 채금은 8. 76 은 강퇴 취소일 수도 있어서, 25 는 뜻이 확실하지 않아서 쓰지 않는다 (강퇴면 4 가 같이 온다)
+  if (!s.userId || (s.type !== 'kick' && s.type !== 'mute') || s.status !== undefined) return;
+  const now = Date.now(), uid = normId(s.userId), key = uid + '|' + s.type;
+  if (now - (sancSeen.get(key) || 0) < 60 * 1000) return;
+  sancSeen.set(key, now);
+  if (sancSeen.size > 500) for (const [k, t] of sancSeen) if (now - t > 60 * 1000) sancSeen.delete(k);
+  if (s.type === 'mute') console.log(`[watch] 채금: ${uid} (${s.duration || 0}초)`);
+  await ensureLoaded().catch(() => {});
+  const keys = bwKeys(), hits = bwHitLog.filter((r) => r[1] === uid && r[0] >= now - BWS_WINDOW_MS && bwHitsOf(r[3], keys).length);
+  if (!hits.length) return;
+  const last = hits[hits.length - 1], act = [now, s.type, s.duration || 0];
+  // 채금 뒤 강퇴처럼 이어진 제재: 그 사이 금지 단어를 더 안 쳤으면 같은 기록에 제재만 덧붙인다
+  const prev = [...bwRecs.values()].filter((r) => r.uid === uid).sort((a, b) => b.at - a.at)[0];
+  let rec;
+  if (prev && prev.hits.length && prev.hits[prev.hits.length - 1][0] >= last[0]) { rec = prev; rec.acts = rec.acts.concat([act]).slice(-20); }
+  else {
+    const fresh = prev ? hits.filter((r) => r[0] > prev.hits[prev.hits.length - 1][0]) : hits;
+    const mine = chatLog.filter((r) => r[1] === uid && r[0] >= now - BWS_WINDOW_MS).slice(-20).concat(fresh.slice(-20));
+    const at = chatLog.findIndex((r) => r[0] === last[0] && r[1] === uid && r[3] === last[3]);
+    rec = {
+      id: uid + '_' + now.toString(36), uid, nick: s.nickname || nickNow.get(uid) || last[2] || uid, at: now, acts: [act],
+      words: bannedWords.filter((b) => fresh.some((r) => bwHitsOf(r[3], [bwNorm(b.w)]).length)).map((b) => b.w),
+      hits: fresh.slice(-20).map((r) => [r[0], r[3]]),
+      own: [...new Map(mine.map((r) => [r[0] + '|' + r[3], [r[0], r[3]]])).values()].sort((a, b) => a[0] - b[0]),
+      near: at < 0 ? [] : chatLog.slice(Math.max(0, at - 10), at + 11).map((r) => r.slice(0, 4)),
+    };
+    bwRecs.set(rec.id, rec);
+  }
+  bwRecRev++; bwRecWait.add(rec.id);
+  await bwRecSave();
+}
+
 // 주의 시청자 입장·퇴장·강퇴·채금: 목록에 마지막 시각을 남기고, 채팅 알림 목록에도 한 줄 넣는다.
 const PRESENCE_TEXT = { join: '🟢 입장', leave: '⚪ 퇴장', kick: '🚫 강퇴', mute: '🔇 채팅 금지' };
 function wlPresence(kind, id, nick) {
@@ -658,6 +731,7 @@ function onChat(c) {
     const line = [c.ts || Date.now(), normId(c.userId), c.nickname || '', String(c.message).slice(0, 300)];
     chatLog.push(line);
     chatNew.push(line);
+    bwHitAdd(line);
     if (chatNew.length > CHAT_MAX) chatNew = chatNew.slice(-CHAT_MAX);
     if (chatLog.length > CHAT_MAX + 1000) chatTrim();
     chatDirty = true;
@@ -684,13 +758,14 @@ function startChat() {
   chat.on('title', (title) => { chatStatus = { ...chatStatus, title }; tell(titleListeners, title); push.onTitle(title); });
   chat.on('chat', onChat);
   chat.on('packet', onPacket);
+  chat.on('sanction', (s) => onSanction(s).catch((e) => console.error('[watch] 제재 기록 실패:', e.message)));
   chat.on('packet', (p) => tell(packetListeners, p));
   keepAwake.acquire('watch');
   setInterval(resyncManagers, RESYNC_MS);
   setInterval(macroScan, 20 * 1000); // 매크로 돌리는 매니저 찾기
   setInterval(chatSave, 2 * 60 * 1000);
   setInterval(departedSave, 5 * 60 * 1000);
-  for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { Promise.all([chatSave(), departedSave(), wlSave(), ...exitSaves.map((fn) => Promise.resolve().then(fn).catch(() => {}))]).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 5000); });
+  for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { Promise.all([chatSave(), departedSave(), wlSave(), bwRecSave(), ...exitSaves.map((fn) => Promise.resolve().then(fn).catch(() => {}))]).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 5000); });
   // 트래키파이 제재 기록 갱신은 끔 (TRACKIFY_OFF)
   if (!TRACKIFY_OFF) { setInterval(syncSanctions, SYNC_EVERY_MS); syncSanctions(); }
 }
@@ -817,6 +892,11 @@ function ensureLoaded() {
       await wlLoad();
       const bw = await getState(BW_KEY, []);
       if (Array.isArray(bw)) bannedWords = bw;
+      for (const r of Object.values(await hashAll(BWS_KEY)).filter((x) => x && x.id && Array.isArray(x.acts) && Array.isArray(x.hits)).sort((a, b) => a.at - b.at)) {
+        // 배포로 두 서버가 잠깐 겹쳐 같은 제재를 둘 다 적은 것은 하나만
+        if (!bwRecs.has(r.id) && ![...bwRecs.values()].some((x) => x.uid === r.uid && Math.abs(x.at - r.at) < 60 * 1000 && x.acts[0][1] === r.acts[0][1])) bwRecs.set(r.id, r);
+      }
+      bwRecRev++;
       // 나간 시청자: 새 형식(해시)이 있으면 그것, 없으면 예전 형식을 읽어 새 형식으로 한 번 옮긴다
       const dhH = await hashAll(DEPARTED_HASH);
       let dRows = Object.entries(dhH).filter(([, r]) => Array.isArray(r)).map(([id, r]) => [id, r[0], r[1], r[2], r[3]]);
@@ -833,6 +913,7 @@ function ensureLoaded() {
       if (cFromOld) { const old = await getState(CHAT_KEY, []); cl = Array.isArray(old) ? old : []; }
       cl = cl.filter((r) => Array.isArray(r));
       chatLog = cl.concat(chatLog).sort((a, b) => a[0] - b[0]); chatTrim();
+      bwHitSeed();
       if (cFromOld && cl.length) {
         try { await listAppend(CHAT_LIST, cl.slice(-CHAT_MAX), CHAT_MAX); await deleteState(CHAT_KEY); }
         catch (e) { console.error('[watch] 채팅 기록 옮기기 실패:', e.message); }
@@ -1455,6 +1536,7 @@ function mount(app) {
       stored: chatLog.length,
       since: chatLog.length ? chatLog[0][0] : 0,
       word: only,
+      recRev: INST + bwRecRev,
       words: bannedWords.map((b) => ({ w: b.w, at: b.at, count: counts.get(bwNorm(b.w)) || 0 })),
       total,
       people: [...people.values()].sort((a, b) => b.count - a.count || b.last - a.last).slice(0, 200)
@@ -1466,6 +1548,28 @@ function mount(app) {
     await ensureLoaded();
     res.json(await bwView(String(req.query.word || '')));
   });
+  // 금지 단어를 치고 강퇴·채금된 시청자 기록 (최신 제재순, 200개). 채팅 전체는 하나씩 열 때만 받는다
+  app.get('/api/banned-words/records', async (req, res) => {
+    await ensureLoaded();
+    const lastAct = (r) => r.acts[r.acts.length - 1][0];
+    const all = [...bwRecs.values()].sort((a, b) => lastAct(b) - lastAct(a));
+    res.json({ rev: INST + bwRecRev, total: all.length, max: BWS_MAX, list: all.slice(0, 200).map((r) => ({ id: r.id, uid: r.uid, nick: r.nick, nickNow: nickInfo(r.uid, r.nick).nick, acts: r.acts, words: r.words, n: r.hits.length, hits: r.hits.slice(-3) })) });
+  });
+  app.get('/api/banned-words/records/:id', async (req, res) => {
+    await ensureLoaded();
+    const r = bwRecs.get(req.params.id);
+    if (!r) return res.status(404).json({ error: '다른 매니저가 지운 기록이에요' });
+    res.json({ ...r, nickNow: nickInfo(r.uid, r.nick).nick });
+  });
+  app.delete('/api/banned-words/records/:id', async (req, res) => {
+    await ensureLoaded();
+    const id = req.params.id;
+    if (bwRecs.has(id)) {
+      try { await hashDel(BWS_KEY, [id]); } catch (e) { return res.status(503).json({ error: '지우지 못했어요: ' + e.message }); }
+      bwRecs.delete(id); bwRecWait.delete(id); bwRecRev++;
+    }
+    res.json({ ok: true });
+  });
   app.post('/api/banned-words', async (req, res) => {
     await ensureLoaded();
     const w = String((req.body || {}).word || '').trim().slice(0, 50);
@@ -1474,6 +1578,7 @@ function mount(app) {
     if (bannedWords.length >= 300) return res.status(400).json({ error: '금지 단어는 300개까지예요' });
     bannedWords.push({ w, at: Date.now() });
     await setState(BW_KEY, bannedWords);
+    bwHitSeed();
     res.json({ ok: true, ...(await bwView('')) });
   });
   app.delete('/api/banned-words/:word', async (req, res) => {
@@ -1502,4 +1607,4 @@ async function reloadWatchlist() {
   bannedWords = Array.isArray(bw) ? bw : [];
 }
 
-module.exports = { mount, resume, managers, onChatLine, onPacketLine, onStatusLine, onTitleLine, onExit, chatSince, isLive, ready: () => ensureLoaded(), onPacket, resyncManagers, reloadWatchlist, _onChat: (c) => onChat(c), _wlSave: () => wlSave(), _macroScan: () => macroScan(true) };
+module.exports = { mount, resume, managers, onChatLine, onPacketLine, onStatusLine, onTitleLine, onExit, chatSince, isLive, chatInfoRaw: () => ({ stored: chatLog.length, max: CHAT_MAX, since: chatLog.length ? chatLog[0][0] : 0 }), _onSanction: onSanction, _onChat: onChat, _trim: (n) => { chatLog = chatLog.slice(-n); }, _bwRecSave: bwRecSave, ready: () => ensureLoaded(), onPacket, resyncManagers, reloadWatchlist, _onChat: (c) => onChat(c), _wlSave: () => wlSave(), _macroScan: () => macroScan(true) };

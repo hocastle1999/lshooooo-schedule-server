@@ -100,6 +100,7 @@ async function describe(req) {
   if (m === 'POST' && p === '/api/roulette/secretary/clear') return ['전자비서 목록 비우기', ''];
   if (m === 'POST' && p === '/api/roulette/filter') return ['후원 룰렛 설정 변경', `기준 ${b.unit || 1}개${b.bonus === false ? '' : ' · 보너스'}`, true];
   if (m === 'POST' && p === '/api/banned-words') return ['금지 단어 추가', short(b.word, 30)];
+  if (m === 'DELETE' && p.startsWith('/api/banned-words/records/')) return ['제재된 금지 단어 채팅 기록 지우기', short(decodeURIComponent(p.slice(26)).replace(/_[^_]*$/, ''), 30)];
   if (m === 'DELETE' && (x = p.match(/^\/api\/banned-words\/(.+)$/))) return ['금지 단어 빼기', short(decodeURIComponent(x[1]), 30)];
   if (m === 'POST' && p === '/api/watchlist') return ['주의 시청자 추가', short(b.q) + (b.memo ? ` (${short(b.memo, 30)})` : '')];
   if (m === 'DELETE' && p === '/api/watchlist/alerts') return ['채팅 알림 전체 지우기', ''];

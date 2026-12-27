@@ -118,6 +118,7 @@ async function onStatus(s) {
     const c = liveCast();
     if (!c) return;
     if (now - c.seen < 5 * MIN) { c.seen = now; tick(now); c.end = now; } else c.end = c.seen;
+    report(c, c.end, '방송 끝');
     dirty.add(c.bno); rev++; save();
   }
 }
@@ -161,7 +162,17 @@ function tick(now = Date.now()) {
     if (x >= SPIKE_X && putSpike(c.spikes, { ts: c.start + m * MIN, n: count(m), x: Math.round(x * 10) / 10, w: topWord(per.get(m)) })) rev++;
   }
   dirty.add(c.bno);
+  if (now - lastReport >= 60 * MIN) report(c, now, '방송 중');
   if (now - lastSave >= BUCKET * MIN - 1000) { rev++; save(); }
+}
+// 하루 채팅을 모두 저장할 수 있는지 따져 보려고, 방송 중 1시간마다와 끝날 때 채팅 양을 서버 기록에 남긴다
+let lastReport = Date.now();
+function report(c, now, why) {
+  lastReport = now;
+  const n = c.g.reduce((a, x) => a + x[0], 0), rows = watch.chatSince(c.start), info = watch.chatInfoRaw();
+  const avg = rows.length ? Buffer.byteLength(JSON.stringify(rows)) / rows.length : 0;
+  const top = Math.max(0, ...c.g.map((x) => x[0])) / BUCKET;
+  console.log(`[채팅 양] ${why} · 방송 ${((now - c.start) / 3600000).toFixed(1)}시간 · 채팅 ${n}줄 · 한 줄 평균 ${avg.toFixed(0)}바이트 · 모두 저장하면 약 ${(n * avg / 1048576).toFixed(2)}MB · 가장 많을 때 1분 ${top.toFixed(0)}줄 · 남아 있는 ${info.stored}줄(최대 ${info.max})은 최근 ${((now - info.since) / 3600000).toFixed(1)}시간치`);
 }
 // 2분마다: SOOP 방송국 정보의 지금 시청자 수
 async function countViewers() {
