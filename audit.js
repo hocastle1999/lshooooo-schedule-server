@@ -90,6 +90,7 @@ async function describe(req) {
     return ['숲뿌리그 스코어', b.a === null && b.b === null ? `${k[0]} ${short(k[1], 20)} VS ${short(k[2], 20)} 지움` : `${k[0]} ${short(k[1], 20)} ${b.a} : ${b.b} ${short(k[2], 20)}`];
   }
   if (m === 'POST' && p === '/api/roulette/start') return ['후원 룰렛 수집 시작', short(b.streamer)];
+  if (m === 'POST' && p === '/api/donations/to-roulette') return ['후원 장부로 룰렛 명단 만들기', ''];
   if (m === 'POST' && p === '/api/roulette/stop') return ['후원 룰렛 수집 중지', ''];
   if (m === 'POST' && p === '/api/roulette/reset') return ['후원 룰렛 명단 초기화', ''];
   if (m === 'POST' && p === '/api/roulette/secretary') return ['전자비서 수집 설정 변경', (b.on === false ? '끔' : '켬') + (b.windowSec ? ' · ' + b.windowSec + '초' : ''), true];

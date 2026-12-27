@@ -163,6 +163,15 @@
   .sec-win{font-size:13px;color:var(--text-dim);display:inline-flex;align-items:center;gap:6px;}
   .sec-win input{width:64px;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font:inherit;}
   #secText{min-height:140px;}
+  /* 📒 후원 장부 */
+  .bk-row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;}
+  .bk-f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text-dim);flex:1 1 180px;min-width:0;}
+  .bk-cast{flex:1 1 100%;}
+  .bk-f select,.bk-f input{width:100%;min-width:0;box-sizing:border-box;height:38px;padding:0 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);color:var(--text);font:inherit;font-size:13px;}
+  .bk-sum{flex-direction:row;flex-wrap:wrap;gap:5px 16px;margin:0 0 10px;}
+  .bk-table{max-height:420px;overflow-y:auto;}
+  .bk-make{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:800;}
+  .bk-make:hover:not(:disabled){color:#fff;filter:brightness(1.08);}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:13px;font-weight:600;padding:9px 16px;border-radius:999px;box-shadow:var(--shadow);z-index:30;pointer-events:none;}
   .head-actions{margin-left:auto;display:flex;gap:6px;}
   .head-actions .btn{padding:5px 10px;font-size:12px;}
@@ -233,7 +242,7 @@
 
       <!-- 1 룰렛 명단 / 2 룰렛 돌리기 / 3 전자비서 수집: 같은 자리에서 골라 본다 (고른 탭은 이 브라우저에 기억) -->
       <section class="card" id="rlList">
-        <h2><div class="rl-tabs"><button type="button" class="rl-tab on" data-rl-tab="list"><span class="n">1</span>룰렛 명단</button><button type="button" class="rl-tab" data-rl-tab="wheel"><span class="n">2</span>룰렛 돌리기</button><button type="button" class="rl-tab" data-rl-tab="sec"><span class="n">3</span>전자비서 수집</button></div><span class="badge">룰렛 사이트 이름 입력창에 붙여넣기</span></h2>
+        <h2><div class="rl-tabs"><button type="button" class="rl-tab on" data-rl-tab="list"><span class="n">1</span>룰렛 명단</button><button type="button" class="rl-tab" data-rl-tab="wheel"><span class="n">2</span>룰렛 돌리기</button><button type="button" class="rl-tab" data-rl-tab="sec"><span class="n">3</span>전자비서 수집</button><button type="button" class="rl-tab" data-rl-tab="book"><span class="n">4</span>후원 장부</button></div><span class="badge">룰렛 사이트 이름 입력창에 붙여넣기</span></h2>
         <textarea id="list" readonly placeholder="후원이 들어오면 자동으로 채워집니다…"></textarea>
         <div class="actions">
           <button class="btn" id="copyBtn">명단 복사</button>
@@ -244,7 +253,7 @@
       </section>
 
       <section class="card" id="rlWheel" hidden>
-        <h2><div class="rl-tabs"><button type="button" class="rl-tab" data-rl-tab="list"><span class="n">1</span>룰렛 명단</button><button type="button" class="rl-tab on" data-rl-tab="wheel"><span class="n">2</span>룰렛 돌리기</button><button type="button" class="rl-tab" data-rl-tab="sec"><span class="n">3</span>전자비서 수집</button></div><span class="badge" id="wheelBadge">0명</span></h2>
+        <h2><div class="rl-tabs"><button type="button" class="rl-tab" data-rl-tab="list"><span class="n">1</span>룰렛 명단</button><button type="button" class="rl-tab on" data-rl-tab="wheel"><span class="n">2</span>룰렛 돌리기</button><button type="button" class="rl-tab" data-rl-tab="sec"><span class="n">3</span>전자비서 수집</button><button type="button" class="rl-tab" data-rl-tab="book"><span class="n">4</span>후원 장부</button></div><span class="badge" id="wheelBadge">0명</span></h2>
         <div class="wheel-modes" id="wheelModes">
           <button type="button" class="btn" data-mode="wheel">🎡 돌림판</button>
           <button type="button" class="btn" data-mode="snow">❄️ 눈꽃 핀볼</button>
@@ -280,7 +289,7 @@
       </section>
 
       <section class="card" id="rlSec" hidden>
-        <h2><div class="rl-tabs"><button type="button" class="rl-tab" data-rl-tab="list"><span class="n">1</span>룰렛 명단</button><button type="button" class="rl-tab" data-rl-tab="wheel"><span class="n">2</span>룰렛 돌리기</button><button type="button" class="rl-tab on" data-rl-tab="sec"><span class="n">3</span>전자비서 수집</button></div><span class="badge" id="secBadge">0개</span></h2>
+        <h2><div class="rl-tabs"><button type="button" class="rl-tab" data-rl-tab="list"><span class="n">1</span>룰렛 명단</button><button type="button" class="rl-tab" data-rl-tab="wheel"><span class="n">2</span>룰렛 돌리기</button><button type="button" class="rl-tab on" data-rl-tab="sec"><span class="n">3</span>전자비서 수집</button><button type="button" class="rl-tab" data-rl-tab="book"><span class="n">4</span>후원 장부</button></div><span class="badge" id="secBadge">0개</span></h2>
         <div class="sec-opts">
           <label class="wheel-opt"><input type="checkbox" id="secOn" checked>전자비서 수집 켜기</label>
           <label class="sec-win">후원 후 <input type="number" id="secWin" min="5" max="300" value="30"> 초 안에 친 첫 채팅</label>
@@ -293,6 +302,35 @@
           <span class="copied" id="secCopied">복사됐습니다!</span>
         </div>
         <div class="hint">같은 사람이 시간 안에 같은 종류로 여러 번 후원하면 개수를 합치고, 채팅은 첫 채팅 하나만 받아요. 위의 <b>초기화</b>를 누르면 전자비서 목록도 같이 비워져요. 목록은 매니저 모두가 같이 봐요.</div>
+      </section>
+
+      <!-- 4 후원 장부: 수집을 안 켜도 방송 중 후원을 서버가 항상 적어 둔 것. 시간을 골라 보고 명단으로 만든다 -->
+      <section class="card" id="rlBook" hidden>
+        <h2><div class="rl-tabs"><button type="button" class="rl-tab" data-rl-tab="list"><span class="n">1</span>룰렛 명단</button><button type="button" class="rl-tab" data-rl-tab="wheel"><span class="n">2</span>룰렛 돌리기</button><button type="button" class="rl-tab" data-rl-tab="sec"><span class="n">3</span>전자비서 수집</button><button type="button" class="rl-tab on" data-rl-tab="book"><span class="n">4</span>후원 장부</button></div> <span class="badge" id="bkBadge">0명</span></h2>
+        <div class="hint" style="margin:0 0 10px"><b>수집을 켜지 않아도</b> 이상호 방송이 켜져 있으면 후원을 항상 적어 둬요 (최근 30일). 시간을 골라 룰렛 명단을 만들 수 있어요.</div>
+        <div class="bk-row">
+          <label class="bk-f bk-cast">방송<select id="bkCast"></select></label>
+          <label class="bk-f">시작<input type="datetime-local" id="bkFrom"></label>
+          <label class="bk-f">끝<input type="datetime-local" id="bkTo"></label>
+        </div>
+        <div class="wheel-modes bk-quick" id="bkQuick">
+          <button type="button" class="btn" data-q="all">방송 전체</button>
+          <button type="button" class="btn" data-q="30">최근 30분</button>
+          <button type="button" class="btn" data-q="60">최근 1시간</button>
+          <button type="button" class="btn" data-q="180">최근 3시간</button>
+        </div>
+        <div class="cat-sum bk-sum" id="bkSum"></div>
+        <div class="table-wrap bk-table">
+          <table>
+            <thead><tr><th>닉네임(아이디)</th><th class="num">별풍선</th><th class="num">애드벌룬</th><th class="num">도전미션</th><th class="num">대결미션</th><th class="num">합계</th><th class="num">배수</th></tr></thead>
+            <tbody id="bkBody"></tbody>
+          </table>
+        </div>
+        <div class="actions">
+          <button class="btn bk-make" id="bkMake" disabled>이 후원으로 룰렛 명단 만들기</button>
+          <button class="btn" id="bkCsv" disabled>엑셀(CSV)로 받기</button>
+        </div>
+        <div class="hint">명단을 만들면 <b>1 룰렛 명단</b>이 고른 시간의 후원으로 <b>바뀌어요</b>. 수집이 켜져 있으면 그 뒤 후원은 이어서 더해져요. 기준 개수 · 보너스 · 체크박스는 왼쪽 설정을 그대로 따라요.</div>
       </section>
     </div>
   </div>
@@ -344,6 +382,18 @@
 
   var STATUS_LABEL = { idle:'수집 중지됨', connecting:'연결 중', live:'수집 중', offline:'방송 대기 중', reconnecting:'재연결 중', error:'오류' };
 
+  function rowsHTML(rows){
+    return rows.map(function(e){
+      var c = e.counts || {};
+      var name = '<button type="button" class="copy" data-copy="'+esc(e.name)+'" title="닉네임 복사">'+esc(e.name)+'</button>' +
+        (e.id && e.id!==e.name ? '<span class="uid">(<button type="button" class="copy" data-copy="'+esc(e.id)+'" title="아이디 복사">'+esc(e.id)+'</button>)</span>' : '');
+      return '<tr><td class="name">'+name+'</td>'+
+        CATS.map(function(k){ return '<td class="num">'+fmt(c[k])+'</td>'; }).join('')+
+        '<td class="num">'+fmt(e.total)+'</td>'+
+        '<td class="num mult">'+(e.multiplier>0 ? '*'+e.multiplier : '-')+'</td></tr>';
+    }).join('');
+  }
+
   function render(d){
     current = d;
     var st = d.status || {state:'idle'};
@@ -383,19 +433,12 @@
     var rows = d.entries.slice().sort(sortMode === 'recent'
       ? function(a,b){ return (b.lastAt-a.lastAt) || (b.order-a.order); }
       : function(a,b){ return (b.total-a.total) || (b.lastAt-a.lastAt); });
-    $('body').innerHTML = rows.length ? rows.map(function(e){
-      var c = e.counts || {};
-      var name = '<button type="button" class="copy" data-copy="'+esc(e.name)+'" title="닉네임 복사">'+esc(e.name)+'</button>' +
-        (e.id && e.id!==e.name ? '<span class="uid">(<button type="button" class="copy" data-copy="'+esc(e.id)+'" title="아이디 복사">'+esc(e.id)+'</button>)</span>' : '');
-      return '<tr><td class="name">'+name+'</td>'+
-        CATS.map(function(k){ return '<td class="num">'+fmt(c[k])+'</td>'; }).join('')+
-        '<td class="num">'+fmt(e.total)+'</td>'+
-        '<td class="num mult">'+(e.multiplier>0 ? '*'+e.multiplier : '-')+'</td></tr>';
-    }).join('') : '<tr class="empty"><td colspan="7">아직 후원 기록이 없습니다.</td></tr>';
+    $('body').innerHTML = rows.length ? rowsHTML(rows) : '<tr class="empty"><td colspan="7">아직 후원 기록이 없습니다.</td></tr>';
 
     if (document.activeElement !== listEl) listEl.value = d.rouletteText;
     wheel.setList(d.rouletteText);
     renderSecretary(d.secretary);
+    if (bk.data && !$('rlBook').hidden && !filterTimer && bk.set !== JSON.stringify(settings())) bkLoad(); // 기준 개수 등이 바뀌면 장부 배수도 다시
   }
 
   // ---- 실시간 후원 현황 접기/펼치기 (이 브라우저에 기억) ----
@@ -408,12 +451,86 @@
   $('liveFold').addEventListener('click', function(){ setLiveFold($('liveTable').hidden); });
   (function(){ var open = true; try { open = localStorage.getItem('roulette-live-open') !== '0'; } catch(e) {} setLiveFold(open); })();
 
-  // ---- 1 룰렛 명단 / 2 룰렛 돌리기 / 3 전자비서 수집 탭 ----
+  // ---- 후원 장부 (4번째 탭) ----
+  // 끝 칸을 비워 두면 '지금까지'. 방송 중이고 끝이 비어 있으면 10초마다 다시 받는다.
+  var bk = { casts: [], quick: 'all', data: null, seq: 0, set: '' };
+  function two(n){ return (n<10?'0':'')+n; }
+  function toLocal(t){ var d = new Date(t); return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate())+'T'+two(d.getHours())+':'+two(d.getMinutes()); }
+  function bkCast(){ return bk.casts.filter(function(c){ return c.bno === $('bkCast').value; })[0]; }
+  function castLabel(c){
+    var a = new Date(c.start), z = c.end ? new Date(c.end) : null;
+    return (a.getMonth()+1)+'/'+a.getDate()+' '+two(a.getHours())+':'+two(a.getMinutes())+' ~ '+(z ? two(z.getHours())+':'+two(z.getMinutes()) : '방송 중')+(c.title ? ' · '+c.title : '');
+  }
+  // 칸에는 분까지만 보이니, 방송 전체를 고르면 초까지 맞는 원래 시각을 쓴다
+  function bkRange(){
+    var c = bkCast();
+    if (bk.quick === 'all' && c) return { from: c.start, to: c.end || 0 };
+    if (/^\d+$/.test(bk.quick)) return { from: Date.now() - bk.quick*60000, to: 0 };
+    var f = $('bkFrom').value, t = $('bkTo').value;
+    return { from: f ? new Date(f).getTime() : 0, to: t ? new Date(t).getTime() + 59999 : 0 }; // 끝은 그 분이 다 지날 때까지
+  }
+  function bkPaint(){
+    document.querySelectorAll('#bkQuick button').forEach(function(b){ b.classList.toggle('on', b.dataset.q === bk.quick); });
+    if (bk.quick) { var r = bkRange(); $('bkFrom').value = r.from ? toLocal(r.from) : ''; $('bkTo').value = r.to ? toLocal(r.to) : ''; }
+  }
+  function bkEmpty(msg){
+    bk.data = null; $('bkSum').innerHTML = ''; $('bkBadge').textContent = '0명';
+    $('bkMake').disabled = $('bkCsv').disabled = true;
+    $('bkBody').innerHTML = '<tr class="empty"><td colspan="7">'+esc(msg)+'</td></tr>';
+  }
+  async function bkLoad(){
+    var r = bkRange(), my = ++bk.seq;
+    if (!r.from) return bkEmpty(bk.casts.length ? '시작 시각을 골라주세요.' : '아직 적어 둔 방송이 없어요. 다음 방송부터 자동으로 적어요.');
+    var d;
+    try { d = await api('/api/donations/range?from='+r.from+(r.to ? '&to='+r.to : '')); }
+    catch(e){ if (my === bk.seq) bkEmpty(e.message); return; }
+    if (my !== bk.seq) return; // 그새 다른 시간을 골랐음
+    var list = d.entries.slice().sort(function(a,b){ return (b.total-a.total) || (b.lastAt-a.lastAt); });
+    var slots = list.reduce(function(a,e){ return a+e.multiplier; }, 0);
+    bk.data = d; bk.set = JSON.stringify(settings());
+    $('bkBadge').textContent = fmt(list.length)+'명';
+    $('bkSum').innerHTML = CATS.map(function(k){ return '<div>'+k+' <b>'+fmt(d.totals[k])+'개</b></div>'; }).join('')+'<div>후원 <b>'+fmt(d.n)+'번</b></div><div>룰렛 총 칸 <b>'+fmt(slots)+'칸</b></div>';
+    $('bkMake').disabled = $('bkCsv').disabled = !list.length;
+    $('bkBody').innerHTML = list.length ? rowsHTML(list.slice(0,300)) + (list.length > 300 ? '<tr class="empty"><td colspan="7">많이 후원한 300명만 보여요. 명단과 CSV에는 '+fmt(list.length)+'명이 모두 들어가요.</td></tr>' : '')
+      : '<tr class="empty"><td colspan="7">이 시간에는 기록된 후원이 없어요.</td></tr>';
+  }
+  async function bookOpen(){
+    try {
+      var d = await api('/api/donations'), was = $('bkCast').value;
+      bk.casts = d.casts;
+      $('bkCast').innerHTML = d.casts.length ? d.casts.map(function(c){ return '<option value="'+esc(c.bno)+'">'+esc(castLabel(c))+'</option>'; }).join('') : '<option value="">아직 없음</option>';
+      if (d.casts.some(function(c){ return c.bno === was; })) $('bkCast').value = was;
+    } catch(e){ return bkEmpty(e.message); }
+    bkPaint(); bkLoad();
+  }
+  $('bkCast').addEventListener('change', function(){ bk.quick = 'all'; bkPaint(); bkLoad(); });
+  $('bkQuick').addEventListener('click', function(e){ var b = e.target.closest('[data-q]'); if (b) { bk.quick = b.dataset.q; bkPaint(); bkLoad(); } });
+  ['bkFrom','bkTo'].forEach(function(id){ $(id).addEventListener('change', function(){ bk.quick = ''; bkPaint(); bkLoad(); }); });
+  setInterval(function(){
+    if (document.hidden || $('rlBook').hidden) return;
+    if (['bkCast','bkFrom','bkTo'].indexOf(document.activeElement && document.activeElement.id) >= 0) return; // 고르는 중
+    if (!bk.quick && $('bkTo').value) return; // 지난 시간을 골라 둔 것은 바뀌지 않는다
+    bookOpen();
+  }, 10000);
+  $('bkMake').addEventListener('click', async function(){
+    if (!bk.data) return;
+    var have = current && current.entries.length, r = bkRange();
+    if (have && !confirm('지금 룰렛 명단 '+current.entries.length+'명을 지우고, 고른 시간의 후원 '+bk.data.entries.length+'명으로 바꿀까요?')) return;
+    try { var d = await api('/api/donations/to-roulette', r); render(d); showRlTab('list'); toast('후원 '+d.entries.length+'명으로 명단을 만들었어요'); }
+    catch(e){ showError('명단 만들기 실패: '+e.message); }
+  });
+  $('bkCsv').addEventListener('click', function(){
+    if (bk.data) location.href = '/api/donations/csv?from='+bk.data.from+'&to='+bk.data.to;
+  });
+
+  // ---- 1 룰렛 명단 / 2 룰렛 돌리기 / 3 전자비서 수집 / 4 후원 장부 탭 ----
   function showRlTab(t){
-    if (t !== 'wheel' && t !== 'sec') t = 'list';
+    if (t !== 'wheel' && t !== 'sec' && t !== 'book') t = 'list';
     $('rlList').hidden = t !== 'list';
     $('rlWheel').hidden = t !== 'wheel';
     $('rlSec').hidden = t !== 'sec';
+    $('rlBook').hidden = t !== 'book';
+    if (t === 'book') bookOpen();
     try { localStorage.setItem('roulette-tab', t); } catch(e) {}
   }
   document.addEventListener('click', function(e){
@@ -502,7 +619,7 @@
     setTimeout(function(){ t.remove(); }, 1400);
   }
   // 표의 닉네임/아이디를 누르면 복사
-  $('body').addEventListener('click', async function(e){
+  [$('body'), $('bkBody')].forEach(function(tb){ tb.addEventListener('click', async function(e){
     var btn = e.target.closest('[data-copy]');
     if (!btn) return;
     var text = btn.getAttribute('data-copy');
@@ -513,7 +630,7 @@
     }
     btn.classList.add('done');
     toast('“' + text + '” 복사했어요');
-  });
+  }); });
 
   $('copyBtn').addEventListener('click', async function(){
     try { await navigator.clipboard.writeText(listEl.value); }

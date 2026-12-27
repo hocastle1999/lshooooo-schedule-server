@@ -643,6 +643,10 @@ function wlChatAdd(c) {
 // 🧰 편의 도구(채팅 투표)처럼 채팅을 같이 받아 볼 다른 모듈
 const chatListeners = [];
 function onChatLine(fn) { chatListeners.push(fn); }
+// 📒 후원 장부처럼 같은 연결의 패킷 · 방송 상태 · 제목을 같이 받아 볼 모듈, 서버가 꺼질 때 저장할 것
+const packetListeners = [], statusListeners = [], titleListeners = [], exitSaves = [];
+const onPacketLine = (fn) => packetListeners.push(fn), onStatusLine = (fn) => statusListeners.push(fn), onTitleLine = (fn) => titleListeners.push(fn), onExit = (fn) => exitSaves.push(fn);
+function tell(list, v) { for (const fn of list) { try { fn(v); } catch (e) { console.error('[watch] 전달 실패:', e.message); } } }
 // ts 이후 채팅 기록 [ts, id, nick, message] (오래된 → 최신)
 function chatSince(ts) { return chatLog.filter((r) => r[0] >= ts); }
 function isLive() { return chatStatus.state === 'live'; }
@@ -674,17 +678,19 @@ function startChat() {
     else connectedAt = Date.now();
     chatStatus = { state: s.state, message: s.message, title: s.title || '' };
     console.log(`[watch] ${STREAMER}: ${s.state} - ${s.message}`);
+    tell(statusListeners, s);
     push.onStatus(s); // 🔔 방송 시작·종료 알림 (같은 방송은 한 번만)
   });
-  chat.on('title', (title) => { chatStatus = { ...chatStatus, title }; push.onTitle(title); });
+  chat.on('title', (title) => { chatStatus = { ...chatStatus, title }; tell(titleListeners, title); push.onTitle(title); });
   chat.on('chat', onChat);
   chat.on('packet', onPacket);
+  chat.on('packet', (p) => tell(packetListeners, p));
   keepAwake.acquire('watch');
   setInterval(resyncManagers, RESYNC_MS);
   setInterval(macroScan, 20 * 1000); // 매크로 돌리는 매니저 찾기
   setInterval(chatSave, 2 * 60 * 1000);
   setInterval(departedSave, 5 * 60 * 1000);
-  for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { Promise.all([chatSave(), departedSave(), wlSave()]).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 5000); });
+  for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { Promise.all([chatSave(), departedSave(), wlSave(), ...exitSaves.map((fn) => Promise.resolve().then(fn).catch(() => {}))]).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 5000); });
   // 트래키파이 제재 기록 갱신은 끔 (TRACKIFY_OFF)
   if (!TRACKIFY_OFF) { setInterval(syncSanctions, SYNC_EVERY_MS); syncSanctions(); }
 }
@@ -1481,4 +1487,4 @@ async function reloadWatchlist() {
   bannedWords = Array.isArray(bw) ? bw : [];
 }
 
-module.exports = { mount, resume, managers, onChatLine, chatSince, isLive, ready: () => ensureLoaded(), onPacket, resyncManagers, reloadWatchlist, _onChat: (c) => onChat(c), _wlSave: () => wlSave(), _macroScan: () => macroScan(true) };
+module.exports = { mount, resume, managers, onChatLine, onPacketLine, onStatusLine, onTitleLine, onExit, chatSince, isLive, ready: () => ensureLoaded(), onPacket, resyncManagers, reloadWatchlist, _onChat: (c) => onChat(c), _wlSave: () => wlSave(), _macroScan: () => macroScan(true) };

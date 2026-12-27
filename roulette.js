@@ -100,6 +100,14 @@ function rouletteText() {
     .join(',');
 }
 
+// 지금 설정(기준 개수 · 보너스 · 체크박스)으로 합계와 배수를 붙인다
+function viewOf(entries) {
+  return entries.map((e, order) => {
+    const total = totalOf(e, state.enabled);
+    return { id: e.id, name: e.name, counts: e.counts, total, multiplier: multiplierOf(total, state.unit, state.bonus), lastAt: e.lastAt || 0, order };
+  });
+}
+
 function snapshot() {
   return {
     active: state.active,
@@ -110,10 +118,7 @@ function snapshot() {
     categories: CATEGORIES,
     status: state.active ? chatStatus : { state: 'idle', message: '수집 중지됨', title: '' },
     // order: 처음 후원한 순서. lastAt 이 없는 예전 기록은 최신순 정렬에서 이 순서로 대신한다.
-    entries: state.entries.map((e, order) => {
-      const total = totalOf(e, state.enabled);
-      return { id: e.id, name: e.name, counts: e.counts, total, multiplier: multiplierOf(total, state.unit, state.bonus), lastAt: e.lastAt || 0, order };
-    }),
+    entries: viewOf(state.entries),
     rouletteText: rouletteText(),
     logCount: log.length,
     secretary: secretaryView(),
@@ -256,33 +261,43 @@ function addDonation(category, id, name, count, title, rawType) {
 // parts 는 soop-chat.js 의 parsePacket 결과 (헤더 다음 \f 부터 나눈 필드).
 // 필드 위치는 halfdogs/soopchat 의 parseBalloon / parseAdballoon 과 같다
 // (그쪽은 헤더까지 포함해서 나누므로 인덱스가 1씩 크다).
-function onPacket({ code, parts }) {
+// 후원이면 { category, id, name, count, title, type }, 아니면 null. 후원 장부(donations.js)도 같이 쓴다.
+function parseDonation({ code, parts }) {
+  const make = (category, id, name, count, title, type) => {
+    id = String(id || '').replace(/\(\d+\)$/, ''); // "abc(2)" 다중 접속 표시 제거
+    name = String(name || '').trim() || id;
+    return id || name ? { category, id, name, count: count > 0 ? count : 1, title: title || '', type: type || '' } : null;
+  };
   if (code === 18) {
     // 별풍선: bjId | userId | nick | count | ...
     const count = parseInt(parts[3], 10);
-    if (parts[1] && Number.isFinite(count)) addDonation('별풍선', parts[1], parts[2], count);
-  } else if (code === 87) {
+    return parts[1] && Number.isFinite(count) ? make('별풍선', parts[1], parts[2], count) : null;
+  }
+  if (code === 87) {
     // 애드벌룬: - | - | userId | nick | ... | count(9)
     const count = parseInt(parts[9], 10);
-    if (parts[2] && Number.isFinite(count)) addDonation('애드벌룬', parts[2], parts[3], count);
-  } else if (code === 121) {
-    // 미션 별풍선: JSON. 후원이 아닌 알림(CHALLENGE_NOTICE 등)도 오므로 필드를 꼭 확인한다.
-    let data;
-    try { data = JSON.parse(parts[0]); } catch { return; }
-    if (!data || typeof data !== 'object') return;
-    const count = parseInt(data.gift_count, 10);
-    if (!(count > 0)) return;
-    const id = typeof data.user_id === 'string' ? data.user_id : '';
-    const nick = typeof data.user_nick === 'string' ? data.user_nick : '';
-    if (!id && !nick) return;
-    const type = typeof data.type === 'string' ? data.type : '';
-    // 확인되지 않은 새 type 은 일단 대결미션으로 잠정 분류 (로그에 원본 type 이 남는다)
-    const category = type.toUpperCase() === MISSION_CHALLENGE ? '도전미션' : '대결미션';
-    if (type && type.toUpperCase() !== MISSION_CHALLENGE && type.toUpperCase() !== MISSION_BATTLE) {
-      console.log(`[roulette] 처음 보는 미션 유형 type=${type} → 대결미션으로 분류`);
-    }
-    addDonation(category, id || nick, nick || id, count, data.title, type);
+    return parts[2] && Number.isFinite(count) ? make('애드벌룬', parts[2], parts[3], count) : null;
   }
+  if (code !== 121) return null;
+  // 미션 별풍선: JSON. 후원이 아닌 알림(CHALLENGE_NOTICE 등)도 오므로 필드를 꼭 확인한다.
+  let data;
+  try { data = JSON.parse(parts[0]); } catch { return null; }
+  if (!data || typeof data !== 'object') return null;
+  const count = parseInt(data.gift_count, 10);
+  if (!(count > 0)) return null;
+  const id = typeof data.user_id === 'string' ? data.user_id : '';
+  const nick = typeof data.user_nick === 'string' ? data.user_nick : '';
+  if (!id && !nick) return null;
+  const type = typeof data.type === 'string' ? data.type : '';
+  // 확인되지 않은 새 type 은 일단 대결미션으로 잠정 분류 (로그에 원본 type 이 남는다)
+  return make(type.toUpperCase() === MISSION_CHALLENGE ? '도전미션' : '대결미션', id || nick, nick || id, count, data.title, type);
+}
+function onPacket(pkt) {
+  const d = parseDonation(pkt);
+  if (!d) return;
+  const t = d.type.toUpperCase();
+  if (t && t !== MISSION_CHALLENGE && t !== MISSION_BATTLE) console.log(`[roulette] 처음 보는 미션 유형 type=${d.type} → 대결미션으로 분류`);
+  addDonation(d.category, d.id, d.name, d.count, d.title, d.type);
 }
 
 // ---- 채팅 연결 ----
@@ -374,6 +389,21 @@ async function resume() {
   }
 }
 
+// 후원 장부에서 고른 시간의 후원으로 명단을 바꾼다 (전자비서 목록 · 수집 상태는 그대로)
+async function setEntries(entries) {
+  await ensureLoaded();
+  state.entries = entries;
+  addLog('장부로 명단 만들기', '', '', entries.length, '', '');
+  await saveNow();
+  return snapshot();
+}
+
+function sendCsv(res, name, rows) {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(name));
+  res.send('\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n'); // BOM: 엑셀에서 한글이 안 깨지게
+}
+
 function csvCell(v) {
   const s = String(v == null ? '' : v);
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -451,12 +481,8 @@ function mount(app) {
 
   app.get('/api/roulette/log.csv', async (req, res) => {
     await ensureLoaded();
-    const header = ['시간', '종류', '아이디', '닉네임', '개수', '미션제목', '미션원본유형'];
-    const body = [header, ...log].map((row) => row.map(csvCell).join(',')).join('\r\n');
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent('후원기록.csv'));
-    res.send('﻿' + body + '\r\n'); // BOM: 엑셀에서 한글이 안 깨지게
+    sendCsv(res, '후원기록.csv', [['시간', '종류', '아이디', '닉네임', '개수', '미션제목', '미션원본유형'], ...log]);
   });
 }
 
-module.exports = { mount, resume, multiplierOf, onPacket, _state: () => state, _secOnChat: secOnChat, _saveNow: saveNow, _ready: ensureLoaded };
+module.exports = { CATEGORIES, parseDonation, viewOf, setEntries, sendCsv, saveNow, mount, resume, multiplierOf, onPacket, _state: () => state, _secOnChat: secOnChat, _saveNow: saveNow, _ready: ensureLoaded };

@@ -43,7 +43,7 @@ SOOP 스트리머 **이상호(lshooooo)** 방송 매니저들이 같이 쓰는 �
 - 기준 별풍선 개수, 보너스 계산식(기본 배수 10마다 +1), 집계할 항목은 수집 중에도 바꿀 수 있음
 - 설정 칸에 **종류별 후원 개수**와 **총 후원 개수 · 참여 인원 · 룰렛 총 칸**
 - **실시간 후원 현황**: 최신순/개수순, 닉네임·아이디 눌러 복사, 접기
-- 탭 **1 룰렛 명단 · 2 룰렛 돌리기 · 3 전자비서 수집**
+- 탭 **1 룰렛 명단 · 2 룰렛 돌리기 · 3 전자비서 수집 · 4 후원 장부**
   - 룰렛 명단: 복사, [lazygyu 룰렛](https://lazygyu.github.io/roulette) 열기
   - 룰렛 돌리기: 사이트에서 바로 뽑기 (당첨자 빼기, 당첨 기록). 모양은 네 가지, 고른 모양은 브라우저마다 기억
     - 🎡 돌림판: 배수만큼 칸이 넓어짐
@@ -55,6 +55,9 @@ SOOP 스트리머 **이상호(lshooooo)** 방송 매니저들이 같이 쓰는 �
     - 확률은 네 가지가 똑같음: 당첨자를 배수 확률로 먼저 뽑고, 미리 굴려서 알아낸 당첨 자리(1등 또는 마지막) 구슬에 그 이름을 붙임 (`public/marble.js`). 구슬이 150개를 넘으면 비율대로 줄이고 300명을 넘으면 일부만 보여 주지만 확률은 그대로
     - [lazygyu 님의 구슬 추첨기](https://lazygyu.github.io/roulette)를 보고 떠올린 놀이로 코드 · 맵은 새로 만듦. 그쪽 이름은 상표라서 쓰지 않기
   - **전자비서 수집**: 후원 후 N초(기본 30초) 안에 그 사람이 친 첫 채팅을 `1. 닉네임(별풍선 200) : 채팅` 형식으로 모음. 기준 개수 이상·체크된 종류만 표시·복사. 같은 사람이 시간 안에 같은 종류로 또 후원하면 개수 합산
+  - **후원 장부** (`donations.js`): **수집을 켜지 않아도** 이상호 방송이 켜져 있으면 후원을 항상 적어 둠 (최근 30일 · 최대 2만 줄). 방송을 고르거나 시작 · 끝 시각, 최근 30분 · 1시간 · 3시간으로 골라 종류별 합계와 후원자를 보고, **이 후원으로 룰렛 명단 만들기**(지금 명단을 바꿈, 수집이 켜져 있으면 그 뒤 후원은 이어서 더함) · CSV 받기. 끝을 비우면 '지금까지'
+    - 채팅 연결은 시청자 검색(`watch.js`)과 같이 씀. 저장은 새 줄만 30초마다(`donationLines`), 방송 목록은 `donationCasts`
+    - 배포할 때 예전 서버와 새 서버가 잠깐 겹쳐 같은 후원을 두 번 적을 수 있어서, 줄마다 서버 표시를 넣고 다른 서버가 5초 안에 적은 같은 후원은 하나로 봄
 - 후원 기록 CSV 받기, 초기화. 수집 중에 서버가 재시작돼도 명단이 남고 자동으로 다시 접속
 
 ### 🔎 시청자 검색 · 주의 시청자 (`/watch.html`)
@@ -169,6 +172,7 @@ store.js         저장소 (Upstash Redis, 없으면 data/*.json)
 crawler.js       방송국 게시판 공지 크롤링 + 게시판 API 로 전체 본문·올린 시각·게시물 주소
 push.js          🔔 방송 알림 (웹 푸시, VAPID)
 roulette.js      후원 룰렛 명단 · 전자비서 수집
+donations.js     후원 장부 (방송 중 후원 항상 기록)
 watch.js         참여자 목록·매니저 표시·시청자 검색·주의 시청자·채팅 기록·금지 단어
 soop-chat.js     SOOP 채팅 클라이언트 (getCurrentThread/soopapi 프로토콜을 Node.js로)
 soop-ws.js       최소 WebSocket 클라이언트
@@ -210,6 +214,7 @@ public/
 | `POST /api/refresh` | 공지 지금 다시 가져오기 |
 | `POST /api/sanction-rules` · `POST /api/patch-notes` | 제재 기준 · 패치 노트 저장 |
 | `GET /api/roulette` · `POST /api/roulette/start·stop·filter·reset` · `GET /api/roulette/log.csv` | 후원 룰렛 |
+| `GET /api/donations` · `/api/donations/range` · `/api/donations/csv` (`?from=&to=` 밀리초) · `POST /api/donations/to-roulette` | 후원 장부 방송 목록 · 고른 시간 후원 · CSV · 룰렛 명단 만들기 |
 | `POST /api/roulette/secretary` · `POST /api/roulette/secretary/clear` | 전자비서 설정 · 비우기 |
 | `GET /api/viewers/search?q` | 시청자 검색 (참여 중·나감·강퇴·채팅만 남은 시청자) |
 | `GET /api/soop/search?q` · `GET /api/soop/watchlist` | SOOP 스크립트용: 지금 채팅방 참여자 검색 · 주의 시청자 아이디·닉네임·메모 (`X-Soop-Token`) |
@@ -233,7 +238,7 @@ public/
 - **못 읽은 값은 덮어쓰지 않음**: 읽기에 실패하면 화면엔 기본값을 보여 주지만, 그 키는 다시 읽힐 때까지 저장을 막음 (기본값으로 진짜 메모·일정이 지워지지 않게).
 - 처리 안 된 오류(`unhandledRejection`)는 기록만 하고 서버는 계속 돎. 최근 10분 안에 저장소 오류가 있으면 작업실 맨 위에 빨간 경고 띠 (`/api/state` 의 `storeError`).
 
-`events`, `unscheduled`, `memos`, `files`·`file_<id>`, `notices`, `meta`, `sanctionRules`, `patchNotes`·`patchNotesAdded`·`patchNotesAddedLines`, `rouletteSet`(설정) · `rouletteEntries`(명단, 해시) · `rouletteSecLines`(전자비서, 목록) · `rouletteLogLines`(후원 기록, 목록), `watchlist`, `watchAlertLines`(목록) · `watchAlertSeq`, `watchChatIds` · `watchChat_<id>`(목록), `bannedWords`, `chatLines`(목록) · `viewerHistoryH`(해시), `auditLog`, `backups`·`backup:<id>`, `pushSubs`, `pushLast`, `vapidKeys`, `leagueScores`, `toolPoll`
+`events`, `unscheduled`, `memos`, `files`·`file_<id>`, `notices`, `meta`, `sanctionRules`, `patchNotes`·`patchNotesAdded`·`patchNotesAddedLines`, `rouletteSet`(설정) · `rouletteEntries`(명단, 해시) · `rouletteSecLines`(전자비서, 목록) · `rouletteLogLines`(후원 기록, 목록), `donationLines`(후원 장부, 목록) · `donationCasts`, `watchlist`, `watchAlertLines`(목록) · `watchAlertSeq`, `watchChatIds` · `watchChat_<id>`(목록), `bannedWords`, `chatLines`(목록) · `viewerHistoryH`(해시), `auditLog`, `backups`·`backup:<id>`, `pushSubs`, `pushLast`, `vapidKeys`, `leagueScores`, `toolPoll`
 
 ---
 

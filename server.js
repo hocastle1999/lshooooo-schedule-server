@@ -13,6 +13,7 @@ const asdfc = require('./asdfc');
 const sll = require('./sll');
 const lolTier = require('./lol-tier');
 const tools = require('./tools');
+const donations = require('./donations');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -69,6 +70,7 @@ app.get(['/soop-search.user.js', '/soop-watch.user.js'], (req, res) => {
 
 keepAwake.mount(app);
 roulette.mount(app);
+donations.mount(app); // 📒 후원 장부: 수집을 안 켜도 방송 중 후원을 항상 적어 둔다
 watch.mount(app);
 push.mount(app); // 🔔 방송 알림 (웹 푸시)
 asdfc.mount(app); // ⚽ 숲뿌리그 선수 정보 (asdfc.kr 스쿼드 · 공식경기)
@@ -661,6 +663,8 @@ app.listen(PORT, () => {
   console.log(' 이 창을 닫으면 서버가 멈춥니다. (로컬 실행 시)');
   console.log('==========================================');
   roulette.resume().catch((e) => console.error('[roulette] 복구 실패:', e.message));
+  donations.resume();
+  watch.onExit(roulette.saveNow); // 서버가 꺼질 때 룰렛도 바로 저장
   // 투표는 채팅 기록으로 다시 세므로 채팅 기록을 읽은 다음에
   watch.resume().catch((e) => console.error('[watch] 복구 실패:', e.message)).then(() => tools.resume()).catch((e) => console.error('[tools] 복구 실패:', e.message));
   lolTier.get(); // 첫 화면부터 티어가 보이게 미리 받아 둔다
