@@ -69,9 +69,11 @@ function slim(j, slug) {
   };
 }
 
-async function load(slug) {
+const FORCE_GAP_MS = 60 * 1000; // ⟳ 새로고침은 1분에 한 번
+async function load(slug, force) {
   const hit = cache.get(slug);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.data;
+  if (hit && force && !pending.has(slug) && Date.now() - hit.at < FORCE_GAP_MS) throw Object.assign(new Error('방금 받았어요. ' + Math.ceil((FORCE_GAP_MS - (Date.now() - hit.at)) / 1000) + '초 뒤에 다시 눌러 주세요'), { status: 429 });
+  if (hit && !force && Date.now() - hit.at < CACHE_MS) return hit.data;
   if (pending.has(slug)) return pending.get(slug);
   const p = (async () => {
     try {
@@ -251,8 +253,9 @@ function mount(app) {
     const slug = String(req.params.slug || '');
     if (!/^[a-z0-9][a-z0-9_-]{1,39}$/i.test(slug)) return res.status(400).json({ error: '아이디가 이상해요' });
     try {
-      res.json(await load(slug));
+      res.json(await load(slug, req.query.force === '1'));
     } catch (e) {
+      if (e.status === 429) return res.status(429).json({ error: e.message });
       const old = cache.get(slug); // 실패하면 예전에 받은 것이라도
       if (old) return res.json(Object.assign({}, old.data, { stale: true }));
       res.status(e.status || 502).json({ error: e.message || 'asdfc.kr 에서 정보를 받지 못했어요' });

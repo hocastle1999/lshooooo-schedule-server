@@ -54,6 +54,7 @@ function ready() {
       casts = Array.isArray(c) ? c : [];
       for (const x of now) castUp(x);
       rows = tidy(saved.concat(fresh));
+      isReady = true;
     })();
     loaded.catch(() => { loaded = null; }); // 실패하면 다음에 다시 읽는다
   }
@@ -104,7 +105,7 @@ function castUp({ bno, title, start }) {
 const saveCasts = () => ready().then(() => setState(CASTS, casts)).catch((e) => console.error('[donations] 방송 목록 저장 실패:', e.message));
 function onStatus(s) {
   const last = casts[casts.length - 1];
-  if (s.state === 'live' && s.bno) { castUp({ bno: String(s.bno), title: s.title, start: Date.now() }); saveCasts(); }
+  if (s.state === 'live' && s.bno) { castUp({ bno: String(s.bno), title: s.title, start: s.startedAt || Date.now() }); saveCasts(); }
   else if (s.state === 'offline' && last && !last.end) { last.end = Date.now(); saveCasts(); save(); }
 }
 function onTitle(title) {
@@ -126,6 +127,14 @@ function entriesOf(from, to) {
     e.lastAt = ts;
   }
   return [...map.values()];
+}
+// 방송 일지가 쓰는 종류별 합계 { 별풍선: n, … }. 아직 못 읽었거나 30일이 지난 시간이면 null
+let isReady = false;
+function totalsOf(from, to) {
+  if (!isReady || from < Date.now() - KEEP_MS) return null;
+  const t = {};
+  for (const x of inRange(from, to)) t[CATS[x[1]]] = (t[CATS[x[1]]] || 0) + x[4];
+  return t;
 }
 function rangeOf(q) {
   const from = Number(q.from), to = q.to ? Number(q.to) : Date.now();
@@ -177,4 +186,4 @@ watch.onStatusLine(onStatus);
 watch.onTitleLine(onTitle);
 watch.onExit(save);
 
-module.exports = { mount, resume, _onPacket: onPacket, _onStatus: onStatus, _onTitle: onTitle, _save: save, _merge: mergeAgain, _tidy: tidy, _ready: ready };
+module.exports = { mount, resume, totalsOf, _onPacket: onPacket, _onStatus: onStatus, _onTitle: onTitle, _save: save, _merge: mergeAgain, _tidy: tidy, _ready: ready };

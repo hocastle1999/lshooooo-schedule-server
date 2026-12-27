@@ -595,6 +595,9 @@
   .guide-link .tx span{font-size:11.5px;color:var(--text-dim);}
   .guide-link .go{margin-left:auto;flex:none;color:var(--text-dim);}
   /* 🏆 이상호 롤 티어 · 최근 전적 */
+  .tier-tabs{display:flex;gap:6px;margin:4px 0 12px;}
+  .tier-tabs button{font:inherit;font-size:13px;font-weight:800;padding:6px 16px;border:1px solid var(--border);border-radius:999px;background:var(--surface-2);color:var(--text-dim);cursor:pointer;}
+  .tier-tabs button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);}
   .lol-acc + .lol-acc,.tft + .lol-acc{margin-top:14px;padding-top:14px;border-top:1px solid var(--border);}
   .lol-top{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:13px;line-height:1.35;color:var(--text-dim);}
   .lol-top > div{min-width:0;}
@@ -634,6 +637,7 @@
   [hidden]{display:none!important;}
 </style>
 <link rel="stylesheet" href="/tools.css">
+<link rel="stylesheet" href="/diary.css">
 <link rel="stylesheet" href="/winter.css">
 </head>
 <body>
@@ -644,6 +648,7 @@
 <script src="/unicode.js"></script>
 <script src="/push-ui.js"></script>
 <script src="/tools.js"></script>
+<script src="/diary.js"></script>
 <script>
 (function(){
   "use strict";
@@ -1183,25 +1188,8 @@
       }).join('')+'</div>';
   }
   function lgWL(r){ return r==='win' ? '<span class="lg-wl w">승</span>' : (r==='loss' ? '<span class="lg-wl l">패</span>' : (r==='draw' ? '<span class="lg-wl d">무</span>' : '<span class="lg-wl l">?</span>')); }
-  async function openLeaguePlayer(name){
-    var slug = lgSlugOf(name);
-    if(!slug){ toast(name+' 의 asdfc.kr 아이디를 몰라요'); return; }
-    var group = lgGroupOf(name);
-    var shell = function(body){
-      return '<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button><div class="lg-pf">'+body+'</div>'+
-        '<div class="modal-actions"><span></span><button type="button" class="btn" data-action="close-modal">닫기</button></div>';
-    };
-    showModal(shell('<h3 style="margin:0">'+esc(name)+'</h3><p class="hint">스쿼드 · 공식경기 불러오는 중…</p>'), '');
-    document.querySelector('#modal-slot .modal').classList.add('wide', 'lg-wide');
-    var d;
-    try { d = await api('GET', '/api/asdfc/'+encodeURIComponent(slug)); }
-    catch(e){
-      if(!document.querySelector('#modal-slot .lg-pf')) return;
-      showModal(shell('<h3 style="margin:0">'+esc(name)+'</h3><p class="hint" style="color:var(--danger)">'+esc(e.message)+'</p>'), '');
-      document.querySelector('#modal-slot .modal').classList.add('wide', 'lg-wide');
-      return;
-    }
-    if(!document.querySelector('#modal-slot .lg-pf')) return; // 그새 창을 닫음
+  // 선수 정보 내용: 선수 이름을 누르면 뜨는 창과 롤 티어 칸의 'FC온라인' 탭이 같이 쓴다 (srcOn = 출처 안내를 펼친 채로)
+  function lgPfHTML(d, name, slug, group, srcOn){
     var av = 'https://profile.img.sooplive.com/LOGO/'+encodeURIComponent(slug.slice(0,2))+'/'+encodeURIComponent(slug)+'/'+encodeURIComponent(slug)+'.jpg';
     // 넥슨 Open API 가 켜져 있으면 선발 · 최근 공식경기 · 역대 최고 등급은 넥슨 것, 나머지(지금 등급 · 넥슨 순위 · SSR · 전체 전적)는 asdfc.kr 것
     var nx = d.nexon && !d.nexon.error ? d.nexon : null;
@@ -1213,7 +1201,7 @@
     var html =
       '<div class="lg-pf-top"><img class="av" src="'+av+'" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">'+
         '<div><h3>'+esc(name)+(group?' <span class="grp" style="font-size:11px;font-weight:800;border:1px solid var(--border);border-radius:5px;padding:0 5px;color:var(--text-dim);vertical-align:2px;">'+esc(group)+'조</span>':'')+
-          '<button type="button" class="help-btn" data-action="league-src" aria-label="데이터 출처 보기" title="데이터 출처 보기">!</button></h3>'+
+          '<button type="button" class="help-btn'+(srcOn?' on':'')+'" data-action="league-src" aria-label="데이터 출처 보기" title="데이터 출처 보기">!</button></h3>'+
         '<p>'+(d.nickname?'FC 닉네임 <b>'+esc(d.nickname)+'</b>':'')+(d.controller?' · '+esc(d.controller):'')+
           (d.channelUrl?' · <a href="'+esc(d.channelUrl)+'" target="_blank" rel="noopener" style="color:var(--accent)">SOOP 채널 ↗</a>':'')+
           ' · <a href="https://asdfc.kr/?s='+encodeURIComponent(slug)+'&m=overview" target="_blank" rel="noopener" style="color:var(--accent)">asdfc.kr 에서 보기 ↗</a></p></div></div>'+
@@ -1248,13 +1236,34 @@
       }).join('')+'</div>' : '<p class="hint">'+(d.h2h ? '확인된 스트리머 맞대결이 없어요.' : '잠시 뒤 다시 열면 보여요.')+'</p>')+
       '</div></div>';
     // 출처 · 기준 안내는 이름 옆 ! 를 눌러야 보인다. 넥슨 실패 · 예전 내용 알림은 늘 보이게
-    html += '<p class="hint lg-src-note" style="margin-top:10px;" hidden>'+(nx ? '선발 · 최근 공식경기 · 역대 최고 등급: Data based on NEXON Open API (매시 정각에 두 시간 전 경기까지 올라와요). 나머지: FC CREATOR RANK(asdfc.kr). ' : 'FC CREATOR RANK(asdfc.kr) 기록이에요. ')+
+    html += '<p class="hint lg-src-note" style="margin-top:10px;"'+(srcOn?'':' hidden')+'>'+(nx ? '선발 · 최근 공식경기 · 역대 최고 등급: Data based on NEXON Open API (매시 정각에 두 시간 전 경기까지 올라와요). 나머지: FC CREATOR RANK(asdfc.kr). ' : 'FC CREATOR RANK(asdfc.kr) 기록이에요. ')+
       '선발은 가장 최근 경기에서 확인한 11명이라 지금 스쿼드와 다를 수 있어요.</p>';
     if((d.nexon && d.nexon.error) || d.stale)
       html += '<p class="hint" style="margin-top:6px;">'+
         (d.nexon && d.nexon.error ? '넥슨 API: '+esc(d.nexon.error)+' → asdfc.kr 기록으로 보여줘요. ' : '')+
         (d.stale?'asdfc.kr 연결이 안 돼서 전에 받은 내용을 보여줘요.':'')+'</p>';
-    showModal(shell(html), '');
+    return html;
+  }
+  async function openLeaguePlayer(name){
+    var slug = lgSlugOf(name);
+    if(!slug){ toast(name+' 의 asdfc.kr 아이디를 몰라요'); return; }
+    var group = lgGroupOf(name);
+    var shell = function(body){
+      return '<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button><div class="lg-pf">'+body+'</div>'+
+        '<div class="modal-actions"><span></span><button type="button" class="btn" data-action="close-modal">닫기</button></div>';
+    };
+    showModal(shell('<h3 style="margin:0">'+esc(name)+'</h3><p class="hint">스쿼드 · 공식경기 불러오는 중…</p>'), '');
+    document.querySelector('#modal-slot .modal').classList.add('wide', 'lg-wide');
+    var d;
+    try { d = await api('GET', '/api/asdfc/'+encodeURIComponent(slug)); }
+    catch(e){
+      if(!document.querySelector('#modal-slot .lg-pf')) return;
+      showModal(shell('<h3 style="margin:0">'+esc(name)+'</h3><p class="hint" style="color:var(--danger)">'+esc(e.message)+'</p>'), '');
+      document.querySelector('#modal-slot .modal').classList.add('wide', 'lg-wide');
+      return;
+    }
+    if(!document.querySelector('#modal-slot .lg-pf')) return; // 그새 창을 닫음
+    showModal(shell(lgPfHTML(d, name, slug, group, false)), '');
     document.querySelector('#modal-slot .modal').classList.add('wide', 'lg-wide');
   }
   function openLeagueScore(date, k){
@@ -1641,18 +1650,35 @@
   // 겹쳐 보기 창(⧉ 띄워 보기)에 떠 있으면 원래 자리는 비워 둔다. 메모장과 같은 방식.
   var LOL_PANEL = false;
   try { LOL_PANEL = localStorage.getItem('lol-panel') === '1'; } catch(e) {}
+  // 탭: 롤 / FC온라인 (브라우저마다 기억)
+  var LOL_TAB = 'lol'; try { if(localStorage.getItem('tier-tab') === 'fc') LOL_TAB = 'fc'; } catch(e) {}
+  var FC = null, FC_ERR = '', FC_BUSY = false, FC_SRC = false, FC_SLUG = 'lshooooo';
+  function fcHTML(){
+    if(!FC) return '<div class="empty">'+(FC_ERR ? 'FC온라인 정보를 받지 못했어요 ('+esc(FC_ERR)+')' : '받는 중…')+'</div>';
+    return '<p class="lol-sum" style="margin:0 0 10px;">'+esc(ago2(FC.fetchedAt))+'에 받음</p><div class="lg-pf">'+lgPfHTML(FC, FC.name, FC_SLUG, '', FC_SRC)+'</div>';
+  }
+  async function loadFc(force){
+    if(FC_BUSY) return;
+    if(force){ FC_BUSY = true; lolDraw(); }
+    try { FC = await api('GET', '/api/asdfc/'+FC_SLUG+(force ? '?force=1' : '')); FC_ERR = ''; if(force) toast(FC.stale ? '지금은 받지 못해서 전에 받은 내용을 보여줘요.' : 'FC온라인 정보를 새로 받았어요.'); }
+    catch(e){ if(force && FC) toast(e.message); else FC_ERR = (e && e.message) || '실패'; }
+    if(force) FC_BUSY = false;
+    lolDraw();
+  }
   function lolBlockHTML(){ return LOL_PANEL && !isMobile() ? '' : lolHTML(); }
   function lolHTML(){
-    var pop = LOL_PANEL && !isMobile(), open = LOL_OPEN || pop; // 띄운 창에서는 늘 펼친 채로
-    var popBtn = pop || isMobile() ? '' : '<button type="button" class="btn" data-action="lol-panel" title="롤 티어 · 최근 전적을 화면에 겹쳐 띄우기" style="padding:4px 10px;font-size:12px;flex:none;">⧉ 띄워 보기</button>';
+    var pop = LOL_PANEL && !isMobile(), open = LOL_OPEN || pop, fc = LOL_TAB === 'fc', busy = fc ? FC_BUSY : LOL_BUSY; // 띄운 창에서는 늘 펼친 채로
+    var popBtn = pop || isMobile() ? '' : '<button type="button" class="btn" data-action="lol-panel" title="티어 · 최근 전적을 화면에 겹쳐 띄우기" style="padding:4px 10px;font-size:12px;flex:none;">⧉ 띄워 보기</button>';
     var head = '<h2 style="font-weight:800;font-size:17px;margin:0 '+(open?'0 6px':'')+';display:flex;align-items:center;gap:6px;">'+
-      (pop ? '<span>🏆 롤 티어 · 최근 전적</span>'
-           : '<button type="button" data-action="lol-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(open?'▾':'▸')+' 🏆 롤 티어 · 최근 전적</button>')+helpBtn('lol')+
+      (pop ? '<span>🏆 티어 · 최근 전적</span>'
+           : '<button type="button" data-action="lol-toggle" style="font:inherit;font-weight:800;background:none;border:none;color:inherit;padding:0;cursor:pointer;text-align:left;">'+(open?'▾':'▸')+' 🏆 티어 · 최근 전적</button>')+helpBtn('lol')+
       '<span style="margin-left:auto;display:flex;gap:6px;flex:none;">'+
-      (open ? '<button type="button" class="btn" data-action="lol-refresh" style="padding:4px 10px;font-size:12px;flex:none;"'+(LOL_BUSY?' disabled':'')+'>'+(LOL_BUSY?'받는 중…':'⟳ 새로고침')+'</button>'
+      (open ? '<button type="button" class="btn" data-action="lol-refresh" style="padding:4px 10px;font-size:12px;flex:none;"'+(busy?' disabled':'')+'>'+(busy?'받는 중…':'⟳ 새로고침')+'</button>'
             : '<button type="button" class="btn" data-action="lol-toggle" style="padding:4px 10px;font-size:12px;flex:none;">보기</button>')+popBtn+'</span></h2>'+
-      helpText('lol', '이상호 롤 계정 두 개의 솔로랭크 티어와 최근 10판이에요. 10분에 한 번 새로 받고, ⟳ 새로고침을 누르면 바로 다시 받아요 (1분에 한 번). 딥롤에서 받을 때는 딥롤에 올라온 전적까지만 나와요. 방금 끝난 판이 없으면 아이디를 눌러 딥롤에서 전적 갱신을 누른 뒤 ⟳ 를 눌러 주세요. 롤체는 티어와 최근 10경기 등수(4등 안은 파랑, 아래는 그 판에서 오르내린 점수)를 보여 줘요. tactics.tools에 올라온 것까지 나와서 롤체지지와 조금 다를 수 있어요. 점수가 예전 것이면 출처의 tactics.tools를 눌러 UPDATE를 누른 뒤 ⟳ 를 눌러 주세요. 롤체 글자를 누르면 롤체지지가 열려요. PC에서는 ⧉ 띄워 보기로 따로 띄워서 옮기고 크기를 바꿀 수 있어요.');
+      helpText('lol', '<b>FC온라인</b> 탭은 이상호의 등급 · 선발 11명 · 최근 공식경기 · 스트리머 맞대결이에요 (asdfc.kr 기록, 30분에 한 번 새로 받아요). <b>롤</b> 탭은 이상호 롤 계정 두 개의 솔로랭크 티어와 최근 10판이에요. 10분에 한 번 새로 받고, ⟳ 새로고침을 누르면 바로 다시 받아요 (1분에 한 번). 딥롤에서 받을 때는 딥롤에 올라온 전적까지만 나와요. 방금 끝난 판이 없으면 아이디를 눌러 딥롤에서 전적 갱신을 누른 뒤 ⟳ 를 눌러 주세요. 롤체는 티어와 최근 10경기 등수(4등 안은 파랑, 아래는 그 판에서 오르내린 점수)를 보여 줘요. tactics.tools에 올라온 것까지 나와서 롤체지지와 조금 다를 수 있어요. 점수가 예전 것이면 출처의 tactics.tools를 눌러 UPDATE를 누른 뒤 ⟳ 를 눌러 주세요. 롤체 글자를 누르면 롤체지지가 열려요. PC에서는 ⧉ 띄워 보기로 따로 띄워서 옮기고 크기를 바꿀 수 있어요.');
     if(!open) return '<section class="card" id="lol-card">'+head+'</section>';
+    head += '<div class="tier-tabs">'+[['lol','롤'],['fc','FC온라인']].map(function(t){ return '<button type="button" data-action="tier-tab" data-v="'+t[0]+'" aria-pressed="'+(LOL_TAB===t[0])+'"'+(LOL_TAB===t[0]?' class="on"':'')+'>'+t[1]+'</button>'; }).join('')+'</div>';
+    if(fc) return '<section class="card" id="lol-card">'+head+fcHTML()+'</section>';
     if(!LOL) return '<section class="card" id="lol-card">'+head+'<div class="empty">'+(LOL_ERR ? '전적을 받지 못했어요 ('+esc(LOL_ERR)+')' : '받는 중…')+'</div></section>';
     var f = LOL.accounts.map(function(t){ return t.data; }).filter(Boolean)[0];
     var up = LOL.accounts.map(function(t){ return t.data && t.data.updatedAt ? t.id.split('#')[0]+' '+ago2(t.data.updatedAt) : ''; }).filter(Boolean);
@@ -2030,7 +2056,7 @@
   function lolPanelHTML(){
     if(isMobile() || !LOL_PANEL) return '';
     return '<aside class="lol-panel'+(PANEL_FRONT==='lol'?' mp-front':'')+'" data-panel="lol" style="'+panelStyle(lolPanelGeo())+'">'+
-      '<div class="mp-bar" data-drag="move" title="끌어서 옮기기"><span>🏆 롤 티어 · 끌어서 옮기기 · ◢ 모서리로 크기</span>'+
+      '<div class="mp-bar" data-drag="move" title="끌어서 옮기기"><span>🏆 티어 · 끌어서 옮기기 · ◢ 모서리로 크기</span>'+
         '<span class="mp-bar-btns"><button type="button" class="btn" data-action="lol-geo-reset" title="처음 위치·크기로">기본 위치로</button>'+
         '<button type="button" class="btn" data-action="lol-panel" title="겹쳐 보기 창을 닫고 원래 자리(날짜 미정 일정 아래)에서 보기">↙ 원래 자리로</button></span></div>'+
       '<div class="mp-scroll">'+lolHTML()+'</div>'+
@@ -2138,7 +2164,7 @@
     clearTimeout(renderWaitT);
     var memoKept = memoKeep();
     var lolSc = document.querySelector('.lol-panel .mp-scroll'), lolTop = lolSc ? lolSc.scrollTop : 0;
-    var tbSc = document.querySelector('.tools-panel .mp-scroll'), tbTop = tbSc ? tbSc.scrollTop : 0, tbBack = TOOLBOX.hold();
+    var tbSc = document.querySelector('.tools-panel .mp-scroll'), tbTop = tbSc ? tbSc.scrollTop : 0, tbBack = TOOLBOX.hold(), diBack = DIARY.hold();
     // 대진 상세 창을 띄운 채 메모장을 쓰다가(탭 바꾸기 · 겹쳐 보기 등) 화면을 다시 그려도 그 창은 닫지 않는다
     var keepSlot = document.querySelector('#modal-slot .gv-top') ? document.getElementById('modal-slot') : null;
     document.getElementById('app').innerHTML =
@@ -2163,14 +2189,15 @@
           // ⟳ 공지 새로고침은 '최근 방송 공지' 제목 옆으로 옮김 (sidebarHTML)
         '</div>'+
       '</div>'+
-      '<div class="layout"><div style="display:flex;flex-direction:column;gap:18px;">'+calendarHTML()+unscheduledHTML()+lolBlockHTML()+(SLL_ON ? sllHTML() : '')+(TOOLS_PANEL && !isMobile() ? '' : '<div id="tools-slot"></div>')+'</div><div style="display:flex;flex-direction:column;gap:18px;">'+memoBlockHTML()+sidebarHTML()+guideHTML()+adminHTML()+filesHTML()+'</div></div>'+
+      '<div class="layout"><div style="display:flex;flex-direction:column;gap:18px;">'+calendarHTML()+'<div id="diary-slot"></div>'+unscheduledHTML()+lolBlockHTML()+(SLL_ON ? sllHTML() : '')+(TOOLS_PANEL && !isMobile() ? '' : '<div id="tools-slot"></div>')+'</div><div style="display:flex;flex-direction:column;gap:18px;">'+memoBlockHTML()+sidebarHTML()+guideHTML()+adminHTML()+filesHTML()+'</div></div>'+
       // 📝 메모장 겹쳐 보기 창 (⧉ 띄워 보기로 열고, 열어 둔 채로 다른 칸도 쓸 수 있다)
       memoPanelHTML()+lolPanelHTML()+toolsPanelHTML()+
       '<div id="modal-slot"></div>';
     if(keepSlot){ var newSlot = document.getElementById('modal-slot'); newSlot.parentNode.replaceChild(keepSlot, newSlot); }
     TOOLBOX.place(document.getElementById('tools-slot'), TOOLS_PANEL && !isMobile(), isMobile());
     tbSc = document.querySelector('.tools-panel .mp-scroll'); if(tbSc) tbSc.scrollTop = tbTop;
-    tbBack();
+    DIARY.place(document.getElementById('diary-slot'));
+    tbBack(); diBack();
     memoRestore(memoKept);
     lolSc = document.querySelector('.lol-panel .mp-scroll'); if(lolSc) lolSc.scrollTop = lolTop;
     placeGvModal();
@@ -2679,7 +2706,8 @@
     if(action==='backup-del'){ if(!confirm('이 백업을 삭제할까요? 삭제하면 이 백업으로는 되돌릴 수 없어요.')) return; api('DELETE','/api/backups/'+encodeURIComponent(el.getAttribute('data-id'))).then(function(r){ ADM.backups=r.list; toast('백업을 삭제했어요'); stashMemoDraft(); render(); }).catch(function(e){ toast('삭제 실패: '+e.message); }); return; }
     if(action==='lol-toggle'){ LOL_OPEN = !LOL_OPEN; try { localStorage.setItem('lolOpen', LOL_OPEN ? '1' : '0'); } catch(e){} lolDraw(); return; }
     if(action==='lol-more'){ var lid = el.getAttribute('data-id'); LOL_MORE[lid] = !LOL_MORE[lid]; lolDraw(); return; }
-    if(action==='lol-refresh'){ refreshLol(); return; }
+    if(action==='lol-refresh'){ if(LOL_TAB==='fc') loadFc(true); else refreshLol(); return; }
+    if(action==='tier-tab'){ LOL_TAB = el.getAttribute('data-v')==='fc' ? 'fc' : 'lol'; try { localStorage.setItem('tier-tab', LOL_TAB); } catch(e){} lolDraw(); if(LOL_TAB==='fc') loadFc(); return; }
     if(action==='lol-panel'){ LOL_PANEL = !LOL_PANEL; PANEL_FRONT = LOL_PANEL ? 'lol' : PANEL_FRONT; try { localStorage.setItem('lol-panel', LOL_PANEL ? '1' : '0'); } catch(e){} stashMemoDraft(); render(); return; }
     if(action==='lol-geo-reset'){ PANELS.lol.geo = null; panelSave('lol'); var lp = panelEl('lol'); if(lp) lp.style.cssText = panelStyle(lolPanelGeo()); return; }
     if(action==='tools-panel'){ TOOLS_PANEL = !TOOLS_PANEL; PANEL_FRONT = TOOLS_PANEL ? 'tools' : PANEL_FRONT; try { localStorage.setItem('tools-panel', TOOLS_PANEL ? '1' : '0'); } catch(e){} stashMemoDraft(); render(); return; }
@@ -2700,12 +2728,12 @@
     if(action==='league-sq-view'){
       LG_SQV = el.getAttribute('data-v')==='pitch' ? 'pitch' : 'list';
       try { localStorage.setItem('lg-sq-view', LG_SQV); } catch(e) {}
-      var sqBox=document.querySelector('#modal-slot .lg-sq'), pwBox=document.querySelector('#modal-slot .lg-pitch-wrap');
+      var pfBox=el.closest('.lg-pf'), sqBox=pfBox.querySelector('.lg-sq'), pwBox=pfBox.querySelector('.lg-pitch-wrap');
       if(sqBox) sqBox.hidden = LG_SQV!=='list'; if(pwBox) pwBox.hidden = LG_SQV!=='pitch';
-      document.querySelectorAll('#modal-slot [data-action="league-sq-view"]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-v')===LG_SQV); });
+      pfBox.querySelectorAll('[data-action="league-sq-view"]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-v')===LG_SQV); });
       return;
     }
-    if(action==='league-src'){ var srcNote=document.querySelector('#modal-slot .lg-src-note'); if(srcNote){ srcNote.hidden=!srcNote.hidden; el.classList.toggle('on', !srcNote.hidden); } return; }
+    if(action==='league-src'){ var srcNote=el.closest('.lg-pf').querySelector('.lg-src-note'); if(srcNote){ srcNote.hidden=!srcNote.hidden; if(el.closest('#lol-card')) FC_SRC=!srcNote.hidden; el.classList.toggle('on', !srcNote.hidden); } return; }
     if(action==='toggle-help'){ var hk=el.getAttribute('data-key'); helpOpen[hk]=!helpOpen[hk]; stashMemoDraft(); render(); return; }
     if(action==='memo-move'){ moveMemo(el.getAttribute('data-id'), Number(el.getAttribute('data-dir'))); return; }
     if(action==='memo-delete'){ deleteMemoPage(el.getAttribute('data-id')); return; }
@@ -2918,14 +2946,15 @@
     if (document.querySelector('#modal-slot .overlay')) return; // 다른 창이 이미 열려 있으면 건너뜀
     openNotesModal(false);
   }
+  DIARY.init({ api: api, toast: toast }); // 📒 방송 일지
   TOOLBOX.init({ api: api, toast: toast, unfull: function(){ if(renderLater) renderBg(); } }); // 🧰 편의 도구
   loadState().then(showNotesOncePerDay).catch(function(){});
   api('GET', '/api/me').then(function(r){ ME = r; renderBg(); }).catch(function(){});
   loadAdmin();
   setInterval(loadAdmin, 60000);
   if(SLL_ON) loadSll();
-  loadLol();
-  setInterval(function(){ if(!document.hidden) loadLol(); }, 5*60*1000); // 🏆 롤 티어 · 최근 전적 (서버는 10분에 한 번 받음)
+  loadLol(); if(LOL_TAB==='fc') loadFc();
+  setInterval(function(){ if(!document.hidden){ loadLol(); if(LOL_TAB==='fc') loadFc(); } }, 5*60*1000); // 🏆 롤 티어 · 최근 전적 (서버는 10분에 한 번 받음)
   // ⚽ 숲뿌리그 칸은 대회가 끝나 화면에서 뺐다 (leagueHTML · loadLg* 코드는 남겨 둠, 다시 쓰려면 위 render() 와 여기에 되돌리기)
   setInterval(function(){ if(SLL_ON && !document.hidden) loadSll(); }, 3*60*1000); // 🎮 SLL 대회 정보 (서버도 3분 기억)
   // 방송 참여 중 매니저는 5초마다 따로 받아와서 그 칸만 다시 그린다

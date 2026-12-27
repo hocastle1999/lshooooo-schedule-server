@@ -89,6 +89,9 @@ async function describe(req) {
     const k = String(b.key || '').split('|');
     return ['숲뿌리그 스코어', b.a === null && b.b === null ? `${k[0]} ${short(k[1], 20)} VS ${short(k[2], 20)} 지움` : `${k[0]} ${short(k[1], 20)} ${b.a} : ${b.b} ${short(k[2], 20)}`];
   }
+  if (m === 'POST' && p === '/api/diary/marks') return ['방송 일지 표시 추가', short(b.text)];
+  if (m === 'POST' && p.startsWith('/api/diary/marks/')) return ['방송 일지 표시 수정', short(b.text), true];
+  if (m === 'DELETE' && p.startsWith('/api/diary/marks/')) return ['방송 일지 표시 삭제', ''];
   if (m === 'POST' && p === '/api/roulette/start') return ['후원 룰렛 수집 시작', short(b.streamer)];
   if (m === 'POST' && p === '/api/donations/to-roulette') return ['후원 장부로 룰렛 명단 만들기', ''];
   if (m === 'POST' && p === '/api/roulette/stop') return ['후원 룰렛 수집 중지', ''];

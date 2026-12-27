@@ -84,6 +84,7 @@ async function getDetail(bid, bno) {
     domain: String(ch.CHDOMAIN).toLowerCase(),
     chatNo: ch.CHATNO,
     port: Number(ch.CHPT) + 1,
+    startedAt: Number(ch.BTIME) > 0 ? Date.now() - Number(ch.BTIME) * 1000 : 0, // BTIME = 방송이 켜진 뒤 지난 초
   };
 }
 
@@ -184,7 +185,7 @@ class SoopChat extends EventEmitter {
             ws.close();
           }
         }, 60_000);
-        this._status('live', '채팅 연결됨', { title: info.title, bno: info.bno });
+        this._status('live', '채팅 연결됨', { title: info.title, bno: info.bno, startedAt: info.startedAt });
         return;
       }
       this._dispatch(pkt);
