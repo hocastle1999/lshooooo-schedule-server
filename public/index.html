@@ -2212,7 +2212,7 @@
             TOOLS.filter(function(l){ return shown(l.url); }).map(function(l){ return '<a class="tool-btn" href="'+esc(l.url)+'" target="_blank" rel="noopener">'+esc(l.label)+'</a>'; }).join('')+
             TOPBTNS.filter(function(b){ return shown(b[0]); }).map(function(b){ return '<button type="button" class="tool-btn" data-action="'+b[0]+'">'+b[1]+'</button>'; }).join('')+
           '</div>'+
-          '<div class="mgr-row">'+managersHTML()+'</div>'+
+          (shown('managers') ? '<div class="mgr-row">'+managersHTML()+'</div>' : '')+
         '</div>'+
       '</div>'+
       '<div class="top">'+
@@ -2245,7 +2245,7 @@
   }
   // 묶음마다 버튼 하나: 다 켜져 있으면 '모두 끄기', 하나라도 꺼져 있으면 '모두 켜기' (칸만 다 끄고 위쪽 버튼은 남겨 둘 수 있게 따로)
   function setGroup(g){
-    return g==='cards' ? CARDS : TOOLS.map(function(l){ return [l.url, l.label]; }).concat(TOPBTNS, LINKS.map(function(l){ return [l.url, l.label]; }));
+    return g==='cards' ? CARDS : [['managers','🟢 방송 참여 중 매니저']].concat(TOOLS.map(function(l){ return [l.url, l.label]; }), TOPBTNS, LINKS.map(function(l){ return [l.url, l.label]; }));
   }
   function settingsHTML(){
     var headOf = function(title, g){
@@ -2258,7 +2258,7 @@
       headOf('작업실에 보일 칸', 'cards')+group(CARDS)+
       (window.WINTER ? '<h4>화면 효과</h4><div class="set-grid">'+setSwitch('fx:theme', '🏔 겨울 디자인', WINTER.themeOn())+setSwitch('fx:snow', '❄️ 눈 내리기', WINTER.themeOn() && WINTER.isOn(), !WINTER.themeOn())+'</div>'+
         '<div class="set-note">화면 효과는 시청자 검색 · 후원 룰렛에도 같이 적용돼요. 눈은 겨울 디자인을 켰을 때만 내려요.</div>' : '')+
-      headOf('위쪽 버튼 · 링크', 'tops')+group(setGroup('tops'))+
+      headOf('위쪽 표시 · 버튼 · 링크', 'tops')+group(setGroup('tops'))+
       '<div class="modal-actions"><span></span><button type="button" class="btn primary" data-action="close-modal">닫기</button></div>';
   }
   function openSettings(){
