@@ -46,7 +46,7 @@
   .status-pill span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .dot{width:8px;height:8px;border-radius:50%;background:var(--text-dim);flex:none;}
   .dot.live{background:var(--ok);}
-  .dot.connecting,.dot.reconnecting,.dot.offline{background:var(--warm);}
+  .dot.connecting,.dot.reconnecting,.dot.offline,.dot.restricted{background:var(--warm);}
   .dot.error{background:var(--danger);}
   .layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:18px;align-items:start;}
   @media (max-width:860px){.layout{grid-template-columns:1fr;}}
@@ -380,7 +380,7 @@
     return data;
   }
 
-  var STATUS_LABEL = { idle:'수집 중지됨', connecting:'연결 중', live:'수집 중', offline:'방송 대기 중', reconnecting:'재연결 중', error:'오류' };
+  var STATUS_LABEL = { idle:'수집 중지됨', connecting:'연결 중', live:'수집 중', offline:'방송 대기 중', restricted:'방송 중 · 채팅방을 볼 수 없는 방송 (수집 안 됨)', reconnecting:'재연결 중', error:'오류' };
 
   function rowsHTML(rows){
     return rows.map(function(e){

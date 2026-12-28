@@ -103,7 +103,9 @@ function closeOld() {
 
 async function onStatus(s) {
   const now = Date.now();
-  if (s.state === 'live' && s.bno) {
+  if ((s.state === 'live' || s.state === 'restricted') && s.bno) {
+    const on = liveCast();
+    if (s.state === 'restricted' && on && on.bno === String(s.bno)) return; // 19세 방송: 1분마다 다시 오는 알림. 일지는 그대로 이어진다
     const bno = String(s.bno), title = s.title || '';
     await ready().catch(() => {}); // 저장소가 막혀 있어도 새로 적기 시작하고, 읽히면 그때 합친다
     let c = casts.get(bno);
@@ -199,7 +201,7 @@ const marksOf = (bno) => [...marks.values()].filter((m) => m.bno === bno).sort((
 function view(bno) {
   const all = list().reverse(), c = casts.get(String(bno || '')) || all[0] || null, live = liveCast();
   return {
-    rev: revOf(), now: Date.now(), live: live && watch.isLive() ? live.bno : '',
+    rev: revOf(), now: Date.now(), live: live && (watch.isLive() || watch.isRestricted()) ? live.bno : '',
     casts: all.map((x) => ({ bno: x.bno, title: x.title, start: x.start, end: x.end })),
     cast: c && { ...c, step: BUCKET * MIN, don: donOf(c, Date.now()), marks: marksOf(c.bno) },
   };

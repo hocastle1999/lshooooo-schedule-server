@@ -723,6 +723,8 @@ function tell(list, v) { for (const fn of list) { try { fn(v); } catch (e) { con
 // ts 이후 채팅 기록 [ts, id, nick, message] (오래된 → 최신)
 function chatSince(ts) { return chatLog.filter((r) => r[0] >= ts); }
 function isLive() { return chatStatus.state === 'live'; }
+// 방송은 켜져 있지만 19세 등이라 채팅방에 못 들어간 상태 (soop-chat.js getLive)
+function isRestricted() { return chatStatus.state === 'restricted'; }
 
 function onChat(c) {
   for (const fn of chatListeners) { try { fn(c); } catch (e) { console.error('[watch] 채팅 전달 실패:', e.message); } }
@@ -750,7 +752,7 @@ function startChat() {
     // 끊겼다가 다시 들어가면 참여자 목록을 처음부터 다시 받는다.
     if (s.state !== 'live') { viewers.clear(); conns.clear(); managerIds = new Set(); resyncPresent = new Map(); }
     else connectedAt = Date.now();
-    chatStatus = { state: s.state, message: s.message, title: s.title || '' };
+    chatStatus = { state: s.state, message: s.message, title: s.title || '', why: s.why || '' };
     console.log(`[watch] ${STREAMER}: ${s.state} - ${s.message}`);
     tell(statusListeners, s);
     push.onStatus(s); // 🔔 방송 시작·종료 알림 (같은 방송은 한 번만)
@@ -883,7 +885,7 @@ function managers() {
     }
   }
   list.sort((a, b) => a.joinedAt - b.joinedAt);
-  return { live: chatStatus.state === 'live', state: chatStatus.state, list, checkedAt: lastResync.at, checkOk: lastResync.ok };
+  return { live: chatStatus.state === 'live', state: chatStatus.state, why: chatStatus.why || '', list, checkedAt: lastResync.at, checkOk: lastResync.ok };
 }
 
 function ensureLoaded() {
@@ -1607,4 +1609,4 @@ async function reloadWatchlist() {
   bannedWords = Array.isArray(bw) ? bw : [];
 }
 
-module.exports = { mount, resume, managers, onChatLine, onPacketLine, onStatusLine, onTitleLine, onExit, chatSince, isLive, chatInfoRaw: () => ({ stored: chatLog.length, max: CHAT_MAX, since: chatLog.length ? chatLog[0][0] : 0 }), _onSanction: onSanction, _onChat: onChat, _trim: (n) => { chatLog = chatLog.slice(-n); }, _bwRecSave: bwRecSave, ready: () => ensureLoaded(), onPacket, resyncManagers, reloadWatchlist, _onChat: (c) => onChat(c), _wlSave: () => wlSave(), _macroScan: () => macroScan(true) };
+module.exports = { mount, resume, managers, onChatLine, onPacketLine, onStatusLine, onTitleLine, onExit, chatSince, isLive, isRestricted, chatInfoRaw: () => ({ stored: chatLog.length, max: CHAT_MAX, since: chatLog.length ? chatLog[0][0] : 0 }), _onSanction: onSanction, _onChat: onChat, _trim: (n) => { chatLog = chatLog.slice(-n); }, _bwRecSave: bwRecSave, ready: () => ensureLoaded(), onPacket, resyncManagers, reloadWatchlist, _onChat: (c) => onChat(c), _wlSave: () => wlSave(), _macroScan: () => macroScan(true) };

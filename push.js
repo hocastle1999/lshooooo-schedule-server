@@ -81,8 +81,11 @@ async function send(kind, payload, only) {
 async function onStatus(s) {
   try {
     await load();
-    if (s.state === 'live' && s.bno) {
-      if (String(s.bno) === String(last.bno)) return; // 같은 방송: 재연결·재시작
+    if ((s.state === 'live' || s.state === 'restricted') && s.bno) {
+      if (String(s.bno) === String(last.bno)) { // 같은 방송: 재연결·재시작 · 19세로 바뀜
+        if (last.ended) { last.ended = false; await saveLast(); } // 끝난 줄 알았는데 아직 방송 중
+        return;
+      }
       last = { bno: String(s.bno), title: s.title || '', startedAt: Date.now(), ended: false };
       await saveLast();
       // 오늘 일정 + 오늘에 걸쳐 있는 여러 날 일정 (시작 날짜 칸에 end 를 붙여 저장)

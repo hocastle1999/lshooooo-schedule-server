@@ -75,7 +75,6 @@ async function getDetail(bid, bno) {
   const ch = json.CHANNEL;
   if (!ch) throw new OfflineError('방송 정보가 없습니다 (RESULT=' + json.RESULT + ')');
   const result = Number(ch.RESULT);
-  if (result === -6) throw new Error('19세 방송은 익명으로 채팅을 받을 수 없습니다.');
   if (result !== 1) throw new OfflineError('방송 중이 아닙니다 (RESULT=' + result + ')');
   return {
     bjId: ch.BJID,
@@ -89,6 +88,31 @@ async function getDetail(bid, bno) {
 }
 
 class OfflineError extends Error {}
+// 방송은 켜져 있지만 로그인 없이는 채팅방에 들어갈 수 없는 방송 (19세 · 비밀번호 · 구독자 전용)
+class RestrictedError extends Error {}
+
+// 채팅 정보를 못 받았을 때: 정말 꺼진 건지, 켜져 있는데 제한된 방송인지 방송국 정보로 가른다
+// (2026-12-28: 방송 중에 19세로 바뀌자 '방송 꺼짐'으로 잘못 표시됐다)
+async function getLive(bid, bno) {
+  try { return await getDetail(bid, bno || await getBno(bid)); }
+  catch (e) {
+    if (!(e instanceof OfflineError)) throw e;
+    let b = null;
+    try {
+      const res = await fetch('https://chapi.sooplive.co.kr/api/' + encodeURIComponent(bid) + '/station', {
+        headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const j = await res.json();
+      b = j.broad && j.broad.broad_no ? { ...j.broad, start: (j.station && j.station.broad_start) || '' } : null;
+    } catch (err) { console.error(`[soop-chat] ${bid}: 방송국 정보 확인 실패:`, err.message); throw e; }
+    const why = !b ? '' : Number(b.broad_grade) === 19 ? '19세 방송' : b.is_password ? '비밀번호 방송' : Number(b.subscription_only) > 0 ? '구독자 전용 방송' : '';
+    if (!why) throw e;
+    const r = new RestrictedError(`${why}이라 로그인 없이는 채팅을 받을 수 없습니다. 풀리면 자동으로 연결합니다`);
+    r.info = { why, bno: String(b.broad_no), title: b.broad_title || '', startedAt: Date.parse(String(b.start).replace(' ', 'T') + '+09:00') || 0 };
+    throw r;
+  }
+}
 
 /**
  * events: status({state, message, title}), chat({...}), sanction({...})
@@ -117,14 +141,20 @@ class SoopChat extends EventEmitter {
     this.emit('status', { state, message, ...extra });
   }
 
+  _restricted(e) {
+    this._status('restricted', e.message, e.info);
+    if (this._title !== e.info.title) { this._title = e.info.title; this.emit('title', e.info.title); }
+    this._schedule(this.offlineRetryMs);
+  }
+
   async _connect() {
     if (this.closed) return;
     this._status('connecting', `${this.bid} 방송 정보 조회 중`);
     let info;
     try {
-      const bno = await getBno(this.bid);
-      info = await getDetail(this.bid, bno);
+      info = await getLive(this.bid);
     } catch (e) {
+      if (e instanceof RestrictedError) return this._restricted(e);
       const offline = e instanceof OfflineError;
       this._status(offline ? 'offline' : 'error', e.message);
       return this._schedule(offline ? this.offlineRetryMs : this._backoff());
@@ -174,14 +204,14 @@ class SoopChat extends EventEmitter {
         // 방송 중에 제목을 바꾸면 이때 같이 알아채서 'title' 이벤트로 알린다.
         this._liveCheck = setInterval(async () => {
           try {
-            const now = await getDetail(this.bid, info.bno);
+            const now = await getLive(this.bid, info.bno);
             if (now.title && now.title !== info.title) {
               info.title = now.title;
               this.emit('title', now.title);
             }
           } catch (e) {
-            if (!(e instanceof OfflineError) || ws.readyState !== 1) return; // 일시적인 조회 실패는 무시
-            this._ended = true;
+            if (!(e instanceof OfflineError || e instanceof RestrictedError) || ws.readyState !== 1) return; // 일시적인 조회 실패는 무시
+            this._ended = e;
             ws.close();
           }
         }, 60_000);
@@ -195,7 +225,9 @@ class SoopChat extends EventEmitter {
       this._cleanup();
       if (this.closed) return;
       if (this._ended) {
+        const e = this._ended;
         this._ended = false;
+        if (e instanceof RestrictedError) return this._restricted(e);
         this._status('offline', '방송이 끝났습니다. 다시 켜지면 자동으로 연결합니다');
         return this._schedule(this.offlineRetryMs);
       }

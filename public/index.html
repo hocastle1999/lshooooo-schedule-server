@@ -69,6 +69,7 @@
   .mgr-row{margin:6px 0 4px;}
   .mgr-dot{width:8px;height:8px;border-radius:50%;background:#1F9D55;box-shadow:0 0 0 3px rgba(31,157,85,.18);flex:none;}
   .mgr.off .mgr-dot{background:var(--text-dim);box-shadow:none;}
+  .mgr.limit .mgr-dot{background:var(--warm);}
   .mgr-count b{color:var(--text);}
   .mgr-chips{display:inline-flex;gap:5px;flex-wrap:wrap;}
   .mgr-chip{font-size:12px;font-weight:600;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:3px 9px;white-space:nowrap;}
@@ -2013,8 +2014,9 @@
   function managersHTML(){
     var m = STATE.managers || {list:[]};
     if(!m.live){
-      var why = m.state==='offline' ? '방송 꺼짐' : '방송 확인 중…';
-      return '<div class="mgr off"><span class="mgr-dot"></span><span class="mgr-count">매니저 · '+why+'</span></div>';
+      var on = m.state==='restricted';
+      var why = on ? esc(m.why || '제한된 방송')+' 중 (채팅방 못 봄)' : m.state==='offline' ? '방송 꺼짐' : '방송 확인 중…';
+      return '<div class="mgr off'+(on?' limit':'')+'"'+(on?' title="로그인 없이는 들어갈 수 없는 방송이라 참여 매니저 · 채팅 · 후원을 받을 수 없어요. 풀리면 1분 안에 자동으로 다시 연결돼요."':'')+'><span class="mgr-dot"></span><span class="mgr-count">매니저 · '+why+'</span></div>';
     }
     // 몇 명이든 모두 보여준다 (넘치면 다음 줄로)
     var chips = m.list.map(function(u){

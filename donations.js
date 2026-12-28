@@ -105,7 +105,8 @@ function castUp({ bno, title, start }) {
 const saveCasts = () => ready().then(() => setState(CASTS, casts)).catch((e) => console.error('[donations] 방송 목록 저장 실패:', e.message));
 function onStatus(s) {
   const last = casts[casts.length - 1];
-  if (s.state === 'live' && s.bno) { castUp({ bno: String(s.bno), title: s.title, start: s.startedAt || Date.now() }); saveCasts(); }
+  if (s.state === 'restricted' && last && !last.end && last.bno === String(s.bno)) return; // 19세 방송: 끝난 게 아니다
+  if ((s.state === 'live' || s.state === 'restricted') && s.bno) { castUp({ bno: String(s.bno), title: s.title, start: s.startedAt || Date.now() }); saveCasts(); }
   else if (s.state === 'offline' && last && !last.end) { last.end = Date.now(); saveCasts(); save(); }
 }
 function onTitle(title) {
