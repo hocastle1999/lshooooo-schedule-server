@@ -153,6 +153,33 @@ async function listAll(key) {
   if (useRedis) { const v = await redis.lrange(key, 0, -1); return Array.isArray(v) ? v : []; }
   const v = localRead(key, []); return Array.isArray(v) ? v : [];
 }
+// 큰 목록 · 큰 해시는 나눠서 읽는다 (저장소는 한 번에 10MB까지만 주고받을 수 있다)
+// 목록은 읽는 사이에 예전 서버가 끝에 붙이고 앞을 지우면 자리가 밀리므로, 앞 묶음과 3000개 겹치게 읽어 이어지는 자리를 찾는다.
+async function listAllBig(key, step = 20000, lap = 3000) {
+  if (!useRedis) return listAll(key);
+  const out = [];
+  for (let from = 0; ; from += step) {
+    const at = Math.max(0, from - lap), v = await redis.lrange(key, at, from + step - 1);
+    if (!Array.isArray(v) || !v.length) break;
+    let skip = 0;
+    if (out.length) {
+      const last = JSON.stringify(out[out.length - 1]);
+      for (let i = v.length - 1; i >= 0; i--) if (JSON.stringify(v[i]) === last) { skip = i + 1; break; }
+    }
+    for (let i = skip; i < v.length; i++) out.push(v[i]);
+    if (v.length < from + step - at) break;
+  }
+  return out;
+}
+async function hashAllBig(key, step = 300) {
+  if (!useRedis) return hashAll(key);
+  const names = await redis.hkeys(key), out = {};
+  for (let i = 0; i < (names || []).length; i += step) {
+    const v = await redis.hmget(key, ...names.slice(i, i + step));
+    for (const [k, x] of Object.entries(v || {})) if (x !== null && x !== undefined) out[k] = x;
+  }
+  return out;
+}
 // 해시: { 이름: 값 } 중 바뀐 것만 넣고, 없어진 것만 지운다
 async function hashSet(key, obj) {
   const ents = Object.entries(obj);
@@ -183,4 +210,4 @@ function storeError() {
   return lastError && Date.now() - lastError.at < 10 * 60 * 1000 ? lastError.message : null;
 }
 
-module.exports = { getState, mustGetState, setState, deleteState, useRedis, listAppend, listAll, listReplace, countSent, sentReport, hashSet, hashDel, hashAll, storeError };
+module.exports = { getState, mustGetState, setState, deleteState, useRedis, listAppend, listAll, listAllBig, hashAllBig, listReplace, countSent, sentReport, hashSet, hashDel, hashAll, storeError };
