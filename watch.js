@@ -619,13 +619,14 @@ const bwNorm = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
 
 // 📋 제재 기록: 강퇴·채금된 시청자 모두의 채팅과 앞뒤 채팅을 따로 남긴다. 채팅 기록은 30만 줄이 넘으면 지워져서, 여기 것은 거기와 상관없이 남는다.
 // (2026-12-30 전에는 금지 단어를 친 사람만 남겼다. 키 이름은 그때 것 그대로)
-// 한 줄 = { id, uid, nick, at(처음 제재), acts:[[시각, 'kick'|'mute', 초]], words, hits:[[ts,글]], own:[[ts,글]] 그 사람 채팅,
+// 한 줄 = { id, uid, nick, at(처음 제재), acts:[[시각, 'kick'|'mute', 초]], words, hits:[[ts,글]], own:[[ts,글]] 그 사람이 그날 친 채팅 모두(제재 뒤에 친 것도),
 //          near:[[ts,id,닉,글]] 앞뒤 채팅, nb: 앞뒤의 기준 'word'(금지 단어) | 'last'(마지막 채팅) | 'time'(제재 시각, 채팅이 없던 사람) }
 const BWS_KEY = 'bwSanctions'; // 해시: id → 위 내용
 const BWS_MAX = 3000;
-const BWS_WINDOW_MS = 24 * 3600 * 1000; // 제재 전 24시간 안에 친 채팅만 본다 (며칠 전 채팅을 엮지 않게)
+const BWS_WINDOW_MS = 24 * 3600 * 1000; // 24시간 안에 다시 제재됐는데 그 사이 채팅이 없으면 앞 기록에 잇는다
 const BWS_JOIN_MS = 10 * 60 * 1000; // 채금 뒤 강퇴처럼 10분 안에 이어진 제재는 한 기록에
-const BWS_NEAR = 10, BWS_OWN = 50;
+const BWS_NEAR = 10, BWS_OWN = 2000, BWS_LIST = 300; // BWS_LIST = 목록 한 칸에 보내는 줄 수 (넘으면 '채팅 보기'에서 모두)
+const sancDayNo = (ts) => Math.floor((ts + 3 * 3600 * 1000) / 86400000); // 하루 = 한국 시간 아침 6시 ~ 다음 날 아침 6시 (자정을 넘긴 방송이 둘로 나뉘지 않게)
 let bwRecs = new Map();
 let bwRecRev = 0;
 const BW_HITS_MAX = 100000;
@@ -653,7 +654,8 @@ async function bwRecSave() {
   const ids = [...bwRecWait]; bwRecWait.clear();
   const obj = {}; for (const id of ids) if (bwRecs.has(id)) obj[id] = bwRecs.get(id);
   try {
-    if (Object.keys(obj).length) await hashSet(BWS_KEY, obj);
+    const rows = Object.entries(obj);
+    for (let i = 0; i < rows.length; i += 100) await hashSet(BWS_KEY, Object.fromEntries(rows.slice(i, i + 100))); // 한 번에 10MB 를 넘지 않게 나눠서
     const over = [...bwRecs.values()].sort((a, b) => a.at - b.at).slice(0, Math.max(0, bwRecs.size - BWS_MAX)).map((r) => r.id);
     if (over.length) { await hashDel(BWS_KEY, over); over.forEach((id) => bwRecs.delete(id)); }
   } catch (e) {
@@ -683,14 +685,16 @@ function sancFlush() { for (const [id, t] of sancLate) { clearTimeout(t); const 
 const lastAct = (r) => r.acts[r.acts.length - 1][0];
 function bwRecTouch(rec) { if (bwRecs.has(rec.id)) { bwRecRev++; bwRecWait.add(rec.id); } }
 const sancRows = (a, b, key, max) => [...new Map(a.concat(b).map((r) => [key(r), r])).values()].sort((x, y) => x[0] - y[0]).slice(-max);
+const sancOwn = (r) => sancRows(r.hits, r.own || [], (x) => x[0] + '|' + x[1], BWS_OWN); // 예전 기록은 금지 단어 채팅이 own 에 없을 수 있어서 합친다
 // 제재 하나를 기록에 적는다. 10분 안에 이어졌거나 그 사이 채팅을 안 친 사람(24시간 안)이면 앞 기록에 제재만 덧붙인다
 function sancRecord(uid, nick, act) {
-  const at = act[0], mine = [];
-  for (let i = chatLog.length - 1; i >= 0 && chatLog[i][0] >= at - BWS_WINDOW_MS && mine.length < BWS_OWN; i--) if (chatLog[i][1] === uid && chatLog[i][0] <= at) mine.unshift(chatLog[i]);
+  const at = act[0], mine = [], day0 = sancDayNo(at) * 86400000 - 3 * 3600 * 1000; // 그날 아침 6시
+  for (let i = chatLog.length - 1; i >= 0 && chatLog[i][0] >= day0 && mine.length < BWS_OWN; i--) if (chatLog[i][1] === uid && chatLog[i][0] <= at) mine.push(chatLog[i]);
+  mine.reverse();
   const prev = [...bwRecs.values()].filter((r) => r.uid === uid && lastAct(r) <= at).sort((a, b) => lastAct(b) - lastAct(a))[0];
   const gap = prev ? at - lastAct(prev) : Infinity, talked = prev && mine.some((r) => r[0] > lastAct(prev));
   const join = gap < BWS_JOIN_MS || (gap < BWS_WINDOW_MS && !talked);
-  const from = Math.max(at - BWS_WINDOW_MS, prev ? lastAct(prev) : 0), keys = bwKeys();
+  const from = Math.max(day0, prev ? lastAct(prev) : 0), keys = bwKeys();
   const hits = bwHitLog.filter((r) => r[1] === uid && r[0] > from && r[0] <= at && bwHitsOf(r[3], keys).length);
   const rec = join ? prev : { id: uid + '_' + at.toString(36), uid, nick: '', at, acts: [], words: [], hits: [], own: [], near: [], nb: '' };
   const k2 = (r) => r[0] + '|' + r[1], cut = (r) => [r[0], r[3]];
@@ -700,9 +704,37 @@ function sancRecord(uid, nick, act) {
   rec.own = sancRows(rec.own, mine.map(cut), k2, BWS_OWN);
   rec.words = [...new Set(rec.words.concat(bannedWords.filter((b) => hits.some((r) => bwHitsOf(r[3], [bwNorm(b.w)]).length)).map((b) => b.w)))];
   bwRecs.set(rec.id, rec);
+  sancToday(rec, at);
   sancNear(rec);
   bwRecTouch(rec);
   return rec;
+}
+// 오늘 제재된 사람이 그 뒤에 또 친 채팅도 그 기록에 이어 적는다 (채금이 풀린 뒤, 강퇴가 취소된 뒤). 저장은 3분마다 모아서
+let sancDay = 0, sancMoreTimer = null;
+const sancDayRecs = new Map(); // 아이디 → 오늘 기록들
+function sancToday(rec, at) {
+  const day = sancDayNo(Date.now());
+  if (sancDay !== day) { sancDayRecs.clear(); sancDay = day; }
+  if (sancDayNo(at) !== day) return;
+  const l = sancDayRecs.get(rec.uid) || [];
+  if (!l.includes(rec)) l.push(rec);
+  sancDayRecs.set(rec.uid, l);
+}
+function sancMore(line) {
+  const l = sancDayRecs.get(line[1]);
+  if (!l || sancDayNo(line[0]) !== sancDay) return;
+  for (const rec of l) if (bwRecs.has(rec.id)) { rec.own = rec.own.concat([[line[0], line[3]]]).slice(-BWS_OWN); bwRecWait.add(rec.id); }
+  if (!sancMoreTimer) sancMoreTimer = setTimeout(() => { sancMoreTimer = null; bwRecRev++; bwRecSave(); }, 3 * 60 * 1000);
+}
+// 서버가 켜졌을 때: 채팅 기록에 아직 남아 있는 날의 제재 기록에 그날 채팅을 모두 채운다
+function sancFillDay() {
+  const by = new Map(), add = new Map();
+  for (const rec of bwRecs.values()) { by.set(rec.uid, (by.get(rec.uid) || []).concat([[rec, new Set(rec.acts.map((a) => sancDayNo(a[0])))]])); sancToday(rec, lastAct(rec)); }
+  for (const r of chatLog) for (const [rec, days] of by.get(r[1]) || []) if (days.has(sancDayNo(r[0]))) { if (!add.has(rec)) add.set(rec, []); add.get(rec).push([r[0], r[3]]); }
+  for (const [rec, rows] of add) {
+    const own = sancRows(rec.own || [], rows, (r) => r[0] + '|' + r[1], BWS_OWN);
+    if (own.length > (rec.own || []).length) { rec.own = own; bwRecTouch(rec); }
+  }
 }
 // 앞뒤 채팅 10줄씩: 제재 전 10분 안에 금지 단어를 쳤으면 그 채팅, 아니면 마지막 채팅, 채팅이 없었으면 제재 시각이 기준
 function sancNear(rec) {
@@ -785,6 +817,7 @@ function onChat(c) {
     chatLog.push(line);
     chatNew.push(line);
     bwHitAdd(line);
+    sancMore(line);
     if (chatNew.length > CHAT_MAX) chatNew = chatNew.slice(-CHAT_MAX);
     if (chatLog.length > CHAT_MAX + 1000) chatTrim();
     chatDirty = true;
@@ -945,7 +978,7 @@ function ensureLoaded() {
       await wlLoad();
       const bw = await getState(BW_KEY, []);
       if (Array.isArray(bw)) bannedWords = bw;
-      for (const r of Object.values(await hashAllBig(BWS_KEY)).filter((x) => x && x.id && Array.isArray(x.acts) && Array.isArray(x.hits)).sort((a, b) => a.at - b.at)) {
+      for (const r of Object.values(await hashAllBig(BWS_KEY, 100)).filter((x) => x && x.id && Array.isArray(x.acts) && Array.isArray(x.hits)).sort((a, b) => a.at - b.at)) {
         // 배포로 두 서버가 잠깐 겹쳐 같은 제재를 둘 다 적은 것은 하나만
         if (!bwRecs.has(r.id) && ![...bwRecs.values()].some((x) => x.uid === r.uid && Math.abs(x.at - r.at) < 60 * 1000 && x.acts[0][1] === r.acts[0][1])) bwRecs.set(r.id, r);
       }
@@ -968,6 +1001,7 @@ function ensureLoaded() {
       for (const r of cl) { r[1] = pooled(r[1]); r[2] = pooled(r[2]); }
       chatLog = cl.concat(chatLog).sort((a, b) => a[0] - b[0]); chatTrim();
       bwHitSeed();
+      sancFillDay(); bwRecSave();
       await sancBackfill().catch((e) => console.error('[watch] 오늘 제재 기록 채우기 실패:', e.message));
       if (cFromOld && cl.length) {
         try { await listAppend(CHAT_LIST, cl.slice(-CHAT_MAX), CHAT_MAX); await deleteState(CHAT_KEY); }
@@ -1602,21 +1636,21 @@ function mount(app) {
     await ensureLoaded();
     res.json(await bwView(String(req.query.word || '')));
   });
-  // 📋 강퇴·채금된 시청자 기록 (최신 제재순, 200개씩). q = 아이디·닉네임, kind = kick·mute·word(금지 단어를 친 사람만), word = 그 단어만. 채팅 전체는 하나씩 열 때만 받는다
+  // 📋 강퇴·채금된 시청자 기록 (최신 제재순, 30개씩, 그날 친 채팅과 함께). q = 아이디·닉네임, kind = kick·mute·word(금지 단어를 친 사람만), word = 그 단어만. 앞뒤 채팅은 하나씩 열 때만 받는다
   app.get('/api/banned-words/records', async (req, res) => {
     await ensureLoaded();
     if (req.query.rev === INST + bwRecRev) return res.json({ same: true }); // 화면이 가진 것과 같으면 목록을 다시 보내지 않는다
-    const q = bwNorm(req.query.q), kind = String(req.query.kind || ''), word = bwNorm(req.query.word), max = Math.min(BWS_MAX, Math.max(200, Number(req.query.limit) || 0));
+    const q = bwNorm(req.query.q), kind = String(req.query.kind || ''), word = bwNorm(req.query.word), max = Math.min(BWS_MAX, Math.max(30, Number(req.query.limit) || 0));
     const all = [...bwRecs.values()].filter((r) => (kind === 'word' ? r.words.length : !kind || r.acts.some((a) => a[1] === kind)) &&
       (!word || r.words.some((w) => bwNorm(w) === word)) &&
       (!q || [r.uid, r.nick, nickInfo(r.uid, r.nick).nick].some((x) => bwNorm(x).includes(q)))).sort((a, b) => lastAct(b) - lastAct(a));
-    res.json({ rev: INST + bwRecRev, total: bwRecs.size, found: all.length, max: BWS_MAX, list: all.slice(0, max).map((r) => ({ id: r.id, uid: r.uid, nick: r.nick, nickNow: nickInfo(r.uid, r.nick).nick, acts: r.acts, words: r.words, n: r.hits.length, hits: r.hits.slice(-3), own: r.hits.length ? [] : r.own.slice(-2) })) });
+    res.json({ rev: INST + bwRecRev, total: bwRecs.size, found: all.length, max: BWS_MAX, list: all.slice(0, max).map((r) => { const own = sancOwn(r); return { id: r.id, uid: r.uid, nick: r.nick, nickNow: nickInfo(r.uid, r.nick).nick, acts: r.acts, words: r.words, n: own.length, own: own.slice(-BWS_LIST) }; }) });
   });
   app.get('/api/banned-words/records/:id', async (req, res) => {
     await ensureLoaded();
     const r = bwRecs.get(req.params.id);
     if (!r) return res.status(404).json({ error: '다른 매니저가 지운 기록이에요' });
-    res.json({ ...r, nickNow: nickInfo(r.uid, r.nick).nick });
+    res.json({ ...r, own: sancOwn(r), nickNow: nickInfo(r.uid, r.nick).nick });
   });
   app.delete('/api/banned-words/records/:id', async (req, res) => {
     await ensureLoaded();
