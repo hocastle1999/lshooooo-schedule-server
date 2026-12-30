@@ -1153,7 +1153,7 @@
   // ---- 7페이지(탭 1): 제재 기록 ---- 15초마다 묻고, 바뀌었을 때만(rev) 목록을 받는다. 찾기 · 종류 · 단어 고르기는 서버가 한다
   var bwRec = null, recKind = '', recMax = 30, recSeq = 0, recKey = '', recTimer = null, recPoll = null;
   function recActs(r){
-    return r.acts.map(function(a){ return (a[1] === 'kick' ? '🚫 강퇴' : '🔇 채금' + (a[2] ? ' ' + (a[2] % 60 ? a[2] + '초' : a[2]/60 + '분') : '')) + ' ' + dayHm(a[0]) + (a[4] === '(자동)' ? ' · 자동 강퇴' : a[3] || a[4] ? ' · <span title="' + (a[1] === 'kick' ? '강퇴' : '채금') + '한 매니저' + (a[3] ? ': ' + esc(a[3]) : '') + '">👮 ' + esc(a[4] || a[3]) + '</span>' : ''); }).join(' → ');
+    return r.acts.map(function(a){ return (a[1] === 'kick' ? '🚫 강퇴' : '🔇 채금' + (a[2] ? ' ' + (a[2] % 60 ? a[2] + '초' : a[2]/60 + '분') : '')) + ' ' + dayHm(a[0]) + (a[4] === '(자동)' ? ' · 자동 강퇴' + ({ 3: ' (채금 횟수 초과)', 4: ' (도배)', 5: ' (블라인드 탈출)' }[a[2]] || '') : a[3] || a[4] ? ' · <span title="' + (a[1] === 'kick' ? '강퇴' : '채금') + '한 매니저' + (a[3] ? ': ' + esc(a[3]) : '') + '">👮 ' + esc(a[4] || a[3]) + '</span>' : ''); }).join(' → ');
   }
   // 그날 친 채팅 모두 (제재된 때를 사이에 끼워 보여준다)
   function recChat(r, cls){

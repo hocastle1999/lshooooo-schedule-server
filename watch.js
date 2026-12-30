@@ -12,7 +12,7 @@
 // 서버가 켜져 있는 동안 항상 채팅방에 붙어 있는다. 방송이 꺼져 있으면 1분마다 다시
 // 확인하다가 방송이 켜지면 자동으로 들어간다. 그래서 서버가 잠들지 않게 한다 (keepawake.js).
 
-const { SoopChat } = require('./soop-chat');
+const { isKickReason, SoopChat } = require('./soop-chat');
 const { getState, setState, deleteState, mustGetState, listAppend, listAll, listAllBig, hashAllBig, listReplace, hashSet, hashDel, hashAll } = require('./store');
 const keepAwake = require('./keepawake');
 const push = require('./push');
@@ -355,6 +355,7 @@ async function departedSave() {
 }
 
 function onPacket({ code, parts }) {
+  probeSeen(code, parts);
   // 강퇴(11, 76)·블라인드 강퇴(25)·채금(8): 패킷 안에 주의 시청자 아이디가 있으면 기록 (필드 위치가 확실하지 않아 아이디가 들어 있는지로 찾는다)
   if (code === 11 || code === 76 || code === 25 || code === 8) {
     const now = Date.now();
@@ -405,11 +406,11 @@ function onPacket({ code, parts }) {
     if (isManager(parts[3])) managerIds.add(nid); // 표시가 없이 들어와도 매니저 목록에서 빼지는 않는다
   } else if (parts[0] === '-1' && parts[1]) {
     // 퇴장 (일반 퇴장·강퇴 모두): -1 | 아이디 | 닉네임 | 퇴장 사유 | - | flag
-    // 퇴장 사유 1 = 그냥 나감, 2 = 강퇴, 6 = 운영자 강퇴.
+    // 퇴장 사유 1 = 그냥 나감, 2 = 강퇴, 3 = 채금 횟수 초과, 4 = 도배, 5 = 블라인드 탈출, 6 = 운영자 강퇴.
     // 강퇴 알림(11·76)은 일반 시청자 연결에는 안 올 때가 있어서, 퇴장 사유로도 강퇴를 알아본다.
-    const byKick = parts[3] === '2' || parts[3] === '6';
+    const byKick = isKickReason(parts[3]);
     const lid = normId(parts[1]);
-    if (byKick) console.log(`[watch] 강퇴 퇴장: ${lid} (사유 ${parts[3]})`);
+    if (byKick) console.log(`[watch] 강퇴 퇴장: ${lid} (사유 ${parts[3]}, 강퇴한 쪽 ${parts[4]})`);
     const v = viewers.get(parts[1]);
     if (!viewers.delete(parts[1])) return;
     if (connRemove(lid) > 0) return; // 다른 접속이 남아 있음
@@ -619,7 +620,7 @@ const bwNorm = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
 
 // 📋 제재 기록: 강퇴·채금된 시청자 모두의 채팅과 앞뒤 채팅을 따로 남긴다. 채팅 기록은 30만 줄이 넘으면 지워져서, 여기 것은 거기와 상관없이 남는다.
 // (2026-12-30 전에는 금지 단어를 친 사람만 남겼다. 키 이름은 그때 것 그대로)
-// 한 줄 = { id, uid, nick, at(처음 제재), acts:[[시각, 'kick'|'mute', 초, 제재한 매니저 아이디, 닉네임]] (강퇴 알림에는 누가 했는지 없어서 아래 '강퇴한 매니저'에서 나중에 채운다), words, hits:[[ts,글]], own:[[ts,글]] 그 사람이 그날 친 채팅 모두(제재 뒤에 친 것도),
+// 한 줄 = { id, uid, nick, at(처음 제재), acts:[[시각, 'kick'|'mute', 채금 초·강퇴 사유, 제재한 매니저 아이디, 닉네임]] (강퇴 알림에는 누가 했는지 없어서 아래 '강퇴한 매니저'에서 나중에 채운다), words, hits:[[ts,글]], own:[[ts,글]] 그 사람이 그날 친 채팅 모두(제재 뒤에 친 것도),
 //          near:[[ts,id,닉,글]] 앞뒤 채팅, nb: 앞뒤의 기준 'word'(금지 단어) | 'last'(마지막 채팅) | 'time'(제재 시각, 채팅이 없던 사람) }
 const BWS_KEY = 'bwSanctions'; // 해시: id → 위 내용
 const BWS_MAX = 3000;
@@ -675,7 +676,10 @@ async function onSanction(s) {
   if (s.type === 'mute') console.log(`[watch] 채금: ${uid} (${s.duration || 0}초)`);
   await ensureLoaded().catch(() => {});
   const by = s.type === 'mute' && s.by ? normId(s.by) : '';
-  const rec = sancRecord(uid, s.nickname, [now, s.type, s.duration || 0].concat(by ? [by, nickNow.get(by) || ''] : []));
+  // 강퇴는 셋째 칸(채금 시간)에 사유를 넣는다. 3~5 는 SOOP 이 자동으로 내보낸 것이라 바로 '자동'으로 적는다
+  const act = s.type === 'kick' ? [now, 'kick', s.reason || 0].concat(s.reason >= 3 && s.reason <= 5 ? ['', KICK_AUTO] : []) : [now, s.type, s.duration || 0].concat(by ? [by, nickNow.get(by) || ''] : []);
+  const rec = sancRecord(uid, s.nickname, act);
+  if (s.type === 'kick') probeKick(act, s);
   // 제재 바로 뒤의 채팅은 아직 안 왔으니 1분 뒤에 앞뒤 채팅을 한 번 더 채운다
   if (!sancLate.has(rec.id)) sancLate.set(rec.id, setTimeout(() => { sancLate.delete(rec.id); sancNear(rec); bwRecTouch(rec); bwRecSave(); }, 60 * 1000));
   await bwRecSave();
@@ -707,6 +711,51 @@ function kickAsk() {
   for (const [, a] of open) kickTries.set(a, (kickTries.get(a) || 0) + 1);
   return true;
 }
+// 🔬 강퇴 신호 분석: 매니저 스크립트 없이도 강퇴한 사람을 알 수 있는지 계속 확인한다.
+// 강퇴 앞 10초 ~ 뒤 5초에 온 신호(채팅·입장 빼고)에 매니저 아이디·닉네임이 있었는지 적어 두었다가, 목록에서 진짜 이름을 알게 되면 맞춰 본다.
+// 합계는 저장해 두고(kickProbe) 로그 '[강퇴 분석]' 줄로 본다. 화면에는 쓰지 않는다.
+const PROBE_SKIP = new Set([4, 5, 109, 127]); // 입장·퇴장 · 채팅 · 이모티콘 · 입장 덧붙임
+const kickProbes = new WeakMap(); // 강퇴 하나 → { side, reason, at, seen:[[칸, 매니저 아이디]] }
+let probeRing = [], probeSum = null, probeOpen = [];
+function probeSeen(code, parts) {
+  if (code === 11 || code === 76) console.log(`[강퇴 분석] ${code}번 신호가 옴: ${JSON.stringify(parts).slice(0, 200)}`); // 11 은 강퇴한 사람 닉네임 칸이 있다는데 아직 한 번도 못 봤다
+  if (PROBE_SKIP.has(code)) return;
+  const now = Date.now(), row = [now, code, parts.slice(0, 40)];
+  probeRing.push(row);
+  while (probeRing.length > 300 || (probeRing.length && probeRing[0][0] < now - 10000)) probeRing.shift();
+  for (const p of probeOpen) if (now - p.at < 5000) probeMatch(p, row);
+}
+function probeMatch(p, [, code, parts]) {
+  parts.forEach((v, i) => {
+    if (!v || v.length < 2) return;
+    const id = managerIds.has(normId(v)) ? normId(v) : [...managerIds].find((m) => nickNow.get(m) === v);
+    if (id && id !== STREAMER && p.seen.length < 50) p.seen.push([code + '번 ' + i + '칸', id]);
+  });
+}
+function probeKick(act, s) {
+  const p = { side: s.side || '', reason: s.reason || 0, at: Date.now(), seen: [] };
+  probeRing.forEach((r) => probeMatch(p, r));
+  probeOpen = probeOpen.filter((x) => p.at - x.at < 5000).concat([p]);
+  kickProbes.set(act, p);
+}
+async function probeCheck(done) {
+  if (!done.length) return;
+  if (!probeSum) probeSum = await getState('kickProbe', null).catch(() => null) || { n: 0, side: {}, trace: {} };
+  for (const [act, role] of done) {
+    const p = kickProbes.get(act);
+    if (!p) continue; // 서버가 다시 켜지기 전의 강퇴
+    kickProbes.delete(act);
+    probeSum.n++;
+    const k = `사유 ${p.reason}·쪽 ${p.side || '없음'} → ${act[4] === KICK_AUTO ? '자동' : role}`;
+    probeSum.side[k] = (probeSum.side[k] || 0) + 1;
+    for (const f of new Set(p.seen.map((x) => x[0]))) { // 그 칸에 강퇴한 사람이 있었나 [맞음, 다른 매니저]
+      const t = probeSum.trace[f] = probeSum.trace[f] || [0, 0];
+      t[act[3] && p.seen.some((x) => x[0] === f && x[1] === act[3]) ? 0 : 1]++;
+    }
+  }
+  console.log(`[강퇴 분석] 맞춰 본 강퇴 ${probeSum.n}건 · ${JSON.stringify(probeSum.side)} · 매니저가 보인 칸 [강퇴한 사람, 다른 매니저] ${JSON.stringify(probeSum.trace)}`);
+  await setState('kickProbe', probeSum).catch(() => {});
+}
 // 목록의 시각("… 23:30" 꼴, 한국 시간)과 강퇴 시각이 몇 분 차이인지. 시각을 못 읽으면 null
 function kickGap(time, ts) {
   const m = /(\d{1,2}):(\d{2})/.exec(time);
@@ -717,6 +766,7 @@ function kickGap(time, ts) {
 function kickFill(list) {
   const open = kickOpen(Date.now());
   let n = 0;
+  const done = [];
   for (const x of Array.isArray(list) ? list.slice(0, 500) : []) {
     if (!x || typeof x !== 'object') continue;
     const uid = normId(String(x.id || '')), time = String(x.time || '').slice(0, 30), by = String(x.by || '').trim().slice(0, 40);
@@ -727,12 +777,13 @@ function kickFill(list) {
     const ids = by ? [...managerIds].filter((id) => nickNow.get(id) === by) : []; // 목록에는 닉네임만 나와서 매니저 중에서 아이디를 찾는다
     act[3] = !by ? '' : x.role === '스트리머' ? STREAMER : ids.length === 1 ? ids[0] : '';
     act[4] = by || KICK_AUTO;
+    done.push([act, String(x.role || '').slice(0, 10)]);
     bwRecTouch(rec); n++;
   }
   // 시각 모양이 예상과 다르면 하나도 안 맞을 수 있어서, 처음 보는 모양이면 로그에 남긴다 (숫자는 0 으로)
   const sample = list && list[0] ? String(list[0].time || '').slice(0, 30).replace(/\d/g, '0') : '';
   if (sample !== kickSample) { kickSample = sample; console.log(`[watch] 강퇴 목록 시각 모양: "${sample}"`); }
-  if (n) { console.log(`[watch] 강퇴한 매니저 ${n}건 채움`); bwRecSave(); }
+  if (n) { console.log(`[watch] 강퇴한 매니저 ${n}건 채움`); bwRecSave(); probeCheck(done).catch((e) => console.error('[강퇴 분석] 실패:', e.message)); }
   return n;
 }
 const sancOwn = (r) => sancRows(r.hits, r.own || [], (x) => x[0] + '|' + x[1], BWS_OWN); // 예전 기록은 금지 단어 채팅이 own 에 없을 수 있어서 합친다
