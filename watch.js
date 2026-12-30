@@ -619,7 +619,7 @@ const bwNorm = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
 
 // 📋 제재 기록: 강퇴·채금된 시청자 모두의 채팅과 앞뒤 채팅을 따로 남긴다. 채팅 기록은 30만 줄이 넘으면 지워져서, 여기 것은 거기와 상관없이 남는다.
 // (2026-12-30 전에는 금지 단어를 친 사람만 남겼다. 키 이름은 그때 것 그대로)
-// 한 줄 = { id, uid, nick, at(처음 제재), acts:[[시각, 'kick'|'mute', 초, 채금한 매니저 아이디, 닉네임]] (강퇴는 누가 했는지 SOOP 이 알려주지 않는다), words, hits:[[ts,글]], own:[[ts,글]] 그 사람이 그날 친 채팅 모두(제재 뒤에 친 것도),
+// 한 줄 = { id, uid, nick, at(처음 제재), acts:[[시각, 'kick'|'mute', 초, 제재한 매니저 아이디, 닉네임]] (강퇴 알림에는 누가 했는지 없어서 아래 '강퇴한 매니저'에서 나중에 채운다), words, hits:[[ts,글]], own:[[ts,글]] 그 사람이 그날 친 채팅 모두(제재 뒤에 친 것도),
 //          near:[[ts,id,닉,글]] 앞뒤 채팅, nb: 앞뒤의 기준 'word'(금지 단어) | 'last'(마지막 채팅) | 'time'(제재 시각, 채팅이 없던 사람) }
 const BWS_KEY = 'bwSanctions'; // 해시: id → 위 내용
 const BWS_MAX = 3000;
@@ -687,6 +687,54 @@ const lastAct = (r) => r.acts[r.acts.length - 1][0];
 function bwRecTouch(rec) { if (bwRecs.has(rec.id)) { bwRecRev++; bwRecWait.add(rec.id); } }
 const sancRows = (a, b, key, max) => [...new Map(a.concat(b).map((r) => [key(r), r])).values()].sort((x, y) => x[0] - y[0]).slice(-max);
 const sancActs = (r) => r.acts.map((a) => (a[3] ? [a[0], a[1], a[2], a[3], nickInfo(a[3], a[4]).nick] : a)); // 매니저 닉네임은 최신으로
+
+// 👮 강퇴한 매니저: 강퇴 알림에는 누가 했는지 없고, SOOP '강제퇴장 목록'(매니저에게만 보임)에만 있다.
+// 매니저 크롬의 soop-kick.user.js 가 20초마다 물으면, 모르는 강퇴가 있을 때 한 사람에게만(1분에 한 번) 목록을 새로 받아 달라고 맡긴다.
+const KICK_ASK_MS = 60 * 1000, KICK_TRIES = 3, KICK_AGE_MS = 12 * 3600 * 1000, KICK_AUTO = '(자동)';
+const kickTries = new WeakMap(); // 강퇴 하나 → 맡긴 횟수. 취소됐거나 지난 방송 강퇴라 목록에 없으면 3번 만에 그만둔다
+let kickAskAt = 0, kickSample = '';
+function kickOpen(now) {
+  const out = [];
+  for (const r of bwRecs.values()) for (const a of r.acts) if (a[1] === 'kick' && !a[3] && !a[4] && now - a[0] < KICK_AGE_MS) out.push([r, a]);
+  return out;
+}
+function kickAsk() {
+  const now = Date.now();
+  if (now - kickAskAt < KICK_ASK_MS) return false;
+  const open = kickOpen(now).filter(([, a]) => now - a[0] > 3000 && (kickTries.get(a) || 0) < KICK_TRIES);
+  if (!open.length) return false;
+  kickAskAt = now;
+  for (const [, a] of open) kickTries.set(a, (kickTries.get(a) || 0) + 1);
+  return true;
+}
+// 목록의 시각("… 23:30" 꼴, 한국 시간)과 강퇴 시각이 몇 분 차이인지. 시각을 못 읽으면 null
+function kickGap(time, ts) {
+  const m = /(\d{1,2}):(\d{2})/.exec(time);
+  if (!m) return null;
+  const d = Math.abs(Number(m[1]) * 60 + Number(m[2]) - Math.floor((ts + 9 * 3600 * 1000) / 60000) % 1440);
+  return Math.min(d, 1440 - d);
+}
+function kickFill(list) {
+  const open = kickOpen(Date.now());
+  let n = 0;
+  for (const x of Array.isArray(list) ? list.slice(0, 500) : []) {
+    if (!x || typeof x !== 'object') continue;
+    const uid = normId(String(x.id || '')), time = String(x.time || '').slice(0, 30), by = String(x.by || '').trim().slice(0, 40);
+    // 같은 사람이 여러 번 강퇴됐으면 시각이 맞는 것 (앞뒤 3분). 맞는 게 없으면 다른 때의 강퇴라 적지 않는다
+    const hit = open.filter(([r, a]) => r.uid === uid && !a[4]).map((o) => [kickGap(time, o[1][0]), o]).filter(([g]) => g !== null && g <= 3).sort((p, q) => p[0] - q[0])[0];
+    if (!hit) continue;
+    const [rec, act] = hit[1];
+    const ids = by ? [...managerIds].filter((id) => nickNow.get(id) === by) : []; // 목록에는 닉네임만 나와서 매니저 중에서 아이디를 찾는다
+    act[3] = !by ? '' : x.role === '스트리머' ? STREAMER : ids.length === 1 ? ids[0] : '';
+    act[4] = by || KICK_AUTO;
+    bwRecTouch(rec); n++;
+  }
+  // 시각 모양이 예상과 다르면 하나도 안 맞을 수 있어서, 처음 보는 모양이면 로그에 남긴다 (숫자는 0 으로)
+  const sample = list && list[0] ? String(list[0].time || '').slice(0, 30).replace(/\d/g, '0') : '';
+  if (sample !== kickSample) { kickSample = sample; console.log(`[watch] 강퇴 목록 시각 모양: "${sample}"`); }
+  if (n) { console.log(`[watch] 강퇴한 매니저 ${n}건 채움`); bwRecSave(); }
+  return n;
+}
 const sancOwn = (r) => sancRows(r.hits, r.own || [], (x) => x[0] + '|' + x[1], BWS_OWN); // 예전 기록은 금지 단어 채팅이 own 에 없을 수 있어서 합친다
 // 제재 하나를 기록에 적는다. 10분 안에 이어졌거나 그 사이 채팅을 안 친 사람(24시간 안)이면 앞 기록에 제재만 덧붙인다
 function sancRecord(uid, nick, act) {
@@ -1520,6 +1568,16 @@ function mount(app) {
   app.get('/api/soop/watchlist', async (req, res) => {
     await ensureLoaded();
     res.json({ list: watchlist.map((w) => ({ id: w.id, nick: nickInfo(w.id, w.nick).nick || w.nick || w.id, memo: w.memo || '' })) });
+  });
+
+  // 강퇴한 매니저 자동 확인 스크립트(soop-kick.user.js): 물어보기 · 읽은 목록 보내기
+  app.get('/api/soop/kicks', async (req, res) => {
+    await ensureLoaded();
+    res.json({ ask: kickAsk() });
+  });
+  app.post('/api/soop/kicks', async (req, res) => {
+    await ensureLoaded();
+    res.json({ filled: kickFill((req.body || {}).list) });
   });
 
   // 채팅 기록 안내 (참여자 검색 페이지의 ! 버튼): 저장 기간·최대 줄 수·지금 모인 양

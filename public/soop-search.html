@@ -40,6 +40,7 @@
 <main>
   <div class="back only-search"><a href="/watch.html#search">← 시청자 검색으로</a></div>
   <div class="back only-watch"><a href="/watch.html#watch">← 주의 시청자로</a></div>
+  <div class="back only-kick"><a href="/watch.html#records">← 제재 기록으로</a></div>
   <section class="card only-search">
     <h1>🔎 SOOP 채팅 참여 인원 검색칸</h1>
     <p class="dim">SOOP 방송 화면에서 <b>채팅 참여 인원</b> 창을 열면 맨 위에 검색칸이 생겨요. 닉네임이나 아이디를 치면 작업실이 아는 참여자 목록에서 바로 찾아 주고, 결과를 누르면 SOOP 원래 메뉴(강퇴·채팅 금지 등)가 떠요. 줄 오른쪽 <b>닉</b>·<b>ID</b> 버튼은 닉네임·아이디를 복사해요.</p>
@@ -49,6 +50,12 @@
     <h1>⭐ SOOP 채팅창 주의 시청자 표시</h1>
     <p class="dim">작업실 <b>주의 시청자</b>가 SOOP 방송 채팅창에 채팅하면, 그 줄에 <b>노란 띠</b>와 닉네임 앞 <b>⭐</b>, 작업실 <b>메모</b>가 붙어요. 주의 시청자 목록은 매니저 모두가 같이 쓰고, 추가·삭제하면 1분 안에 반영돼요.</p>
     <p class="dim">표시만 해요. 강퇴·채금 같은 건 아무것도 대신 하지 않아요. PC 크롬에서만 써요. (검색칸과 따로 설치해요)</p>
+  </section>
+  <section class="card only-kick">
+    <h1>👮 강퇴한 매니저 확인</h1>
+    <p class="dim">이상호 방송에서 강퇴가 생기면, SOOP <b>강제퇴장 목록</b>을 화면에 안 띄우고 새로 받아서 <b>누가 강퇴했는지</b> 작업실 제재 기록에 적어요. 매니저 중 <b>한 명만</b> 설치하고 방송을 보고 있어도 모두에게 보여요. 여러 명이 설치해도 한 번에 한 명 화면에서만 확인해요.</p>
+    <p class="dim">목록을 <b>읽기만</b> 해요. 강퇴·강퇴 취소는 누르지 않아요. PC 크롬에서, 매니저 계정으로 로그인한 방송 화면에서만 동작해요.</p>
+    <p class="dim">⚠️ SOOP 이용약관에는 허가 없이 서비스에 관여하는 프로그램을 쓰지 말라는 내용이 있어요. 이 스크립트도 해당한다고 볼 수 있고, 그러면 <b>계정 이용이 제한될 수 있어요.</b> 확인하고 설치해 주세요.</p>
   </section>
 
   <section class="card">
@@ -80,6 +87,7 @@
         </div></li>
       <li class="only-search">SOOP 방송 화면을 새로고침하고, 채팅 창 위의 <b>채팅 참여 인원</b>을 눌러요. 맨 위에 <b>🔎 닉네임·아이디 검색</b> 칸이 보이면 끝이에요.</li>
       <li class="only-watch">SOOP 방송 화면을 새로고침해요. 주의 시청자가 채팅하면 그 줄에 <b>⭐</b>와 노란 띠가 보여요.</li>
+      <li class="only-kick">매니저 계정으로 로그인한 SOOP 방송 화면을 새로고침하고 그대로 켜 두면 끝이에요. 강퇴가 생기고 1~2분 뒤 <a href="/watch.html#records">제재 기록</a>의 강퇴 옆에 <b>👮 닉네임</b>이 나와요.</li>
     </ol>
   </section>
 
@@ -93,17 +101,22 @@
       · SOOP이 화면 구조를 바꾸면 검색칸이 안 보이거나 메뉴가 안 뜰 수 있어요. 그때 알려 주세요.</span>
       <span class="only-watch">· 표시는 새로 올라오는 채팅과 화면에 남아 있는 최근 채팅에 붙어요.<br>
       · SOOP이 채팅창 구조를 바꾸면 표시가 안 붙을 수 있어요. 그때 알려 주세요.</span>
+      <span class="only-kick">· 설치하기 전에 있었던 강퇴도 그 방송의 강제퇴장 목록에 남아 있으면 채워져요. 강퇴가 취소됐거나 지난 방송 것이면 이름이 안 나올 수 있어요.<br>
+      · 강제퇴장 목록 창을 직접 열어 두면 새로 받지 않고, 열 때 나온 목록만 읽어요.<br>
+      · SOOP이 화면 구조를 바꾸면 이름이 안 나올 수 있어요. 그때 알려 주세요.</span>
     </div>
   </section>
 </main>
 <script>
-// 이 페이지는 두 스크립트의 설치 안내를 같이 한다: 기본 = 🔎 검색칸, ?t=watch = ⭐ 주의 시청자 채팅 표시
-var MODE = new URLSearchParams(location.search).get('t') === 'watch' ? 'watch' : 'search';
-var SCRIPT = MODE === 'watch' ? '/soop-watch.user.js' : '/soop-search.user.js';
-document.querySelectorAll(MODE === 'watch' ? '.only-search' : '.only-watch').forEach(function (e) { e.remove(); });
+// 이 페이지는 세 스크립트의 설치 안내를 같이 한다: 기본 = 🔎 검색칸, ?t=watch = ⭐ 주의 시청자 채팅 표시, ?t=kick = 👮 강퇴한 매니저 확인
+var MODES = { search: ['검색칸 설치하기'], watch: ['주의 시청자 표시 설치하기', 'SOOP 주의 시청자 표시'], kick: ['강퇴한 매니저 확인 설치하기', 'SOOP 강퇴한 매니저 확인'] };
+var MODE = new URLSearchParams(location.search).get('t');
+if (MODE !== 'watch' && MODE !== 'kick') MODE = 'search';
+var SCRIPT = '/soop-' + MODE + '.user.js';
+Object.keys(MODES).forEach(function (m) { if (m !== MODE) document.querySelectorAll('.only-' + m).forEach(function (e) { e.remove(); }); });
 document.getElementById('installBtn').href = SCRIPT;
-document.getElementById('installBtn').textContent = MODE === 'watch' ? '주의 시청자 표시 설치하기' : '검색칸 설치하기';
-if (MODE === 'watch') document.title = 'SOOP 주의 시청자 표시';
+document.getElementById('installBtn').textContent = MODES[MODE][0];
+if (MODES[MODE][1]) document.title = MODES[MODE][1];
 // 설치 화면이 안 뜰 때: 내 열쇠가 든 설치 코드를 받아 복사한다 (Tampermonkey '새 스크립트 만들기'에 붙여넣기)
 // ! 버튼: 설치가 안 되는 원인 펼치기/접기
 (function () {

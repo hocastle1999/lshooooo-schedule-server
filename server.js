@@ -46,12 +46,13 @@ audit.mount(app);
 backup.mount(app);
 app.use(express.static(path.join(__dirname, 'public')));
 
-// SOOP 방송 화면용 Tampermonkey 스크립트 두 가지. 로그인한 매니저가 열면 그 사람 전용 열쇠를 넣어 내려준다.
+// SOOP 방송 화면용 Tampermonkey 스크립트 세 가지. 로그인한 매니저가 열면 그 사람 전용 열쇠를 넣어 내려준다.
 //   /soop-search.user.js : 🔎 '채팅 참여 인원' 검색칸 (설치 안내 /soop-search.html)
 //   /soop-watch.user.js  : ⭐ 주의 시청자 채팅 표시 (설치 안내 /soop-search.html?t=watch)
+//   /soop-kick.user.js   : 👮 강퇴한 매니저 자동 확인 (설치 안내 /soop-search.html?t=kick)
 // 주소가 .user.js 로 끝나서 Tampermonkey 가 설치 화면을 띄운다.
-const SOOP_SCRIPT_LABEL = { 'soop-search.user.js': 'SOOP 검색칸 설치', 'soop-watch.user.js': 'SOOP 주의 시청자 표시 설치' };
-app.get(['/soop-search.user.js', '/soop-watch.user.js'], (req, res) => {
+const SOOP_SCRIPT_LABEL = { 'soop-search.user.js': 'SOOP 검색칸 설치', 'soop-watch.user.js': 'SOOP 주의 시청자 표시 설치', 'soop-kick.user.js': 'SOOP 강퇴한 매니저 확인 설치' };
+app.get(['/soop-search.user.js', '/soop-watch.user.js', '/soop-kick.user.js'], (req, res) => {
   const file = req.path.slice(1);
   const tpl = require('fs').readFileSync(path.join(__dirname, file), 'utf8');
   const host = req.get('host');
