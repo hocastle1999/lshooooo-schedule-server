@@ -1591,8 +1591,6 @@ function mount(app) {
       stored: chatLog.length,
       since: chatLog.length ? chatLog[0][0] : 0,
       word: only,
-      recRev: INST + bwRecRev,
-      recN: bwRecs.size,
       words: bannedWords.map((b) => ({ w: b.w, at: b.at, count: counts.get(bwNorm(b.w)) || 0 })),
       total,
       people: [...people.values()].sort((a, b) => b.count - a.count || b.last - a.last).slice(0, 200)
@@ -1607,6 +1605,7 @@ function mount(app) {
   // 📋 강퇴·채금된 시청자 기록 (최신 제재순, 200개씩). q = 아이디·닉네임, kind = kick·mute·word(금지 단어를 친 사람만), word = 그 단어만. 채팅 전체는 하나씩 열 때만 받는다
   app.get('/api/banned-words/records', async (req, res) => {
     await ensureLoaded();
+    if (req.query.rev === INST + bwRecRev) return res.json({ same: true }); // 화면이 가진 것과 같으면 목록을 다시 보내지 않는다
     const q = bwNorm(req.query.q), kind = String(req.query.kind || ''), word = bwNorm(req.query.word), max = Math.min(BWS_MAX, Math.max(200, Number(req.query.limit) || 0));
     const all = [...bwRecs.values()].filter((r) => (kind === 'word' ? r.words.length : !kind || r.acts.some((a) => a[1] === kind)) &&
       (!word || r.words.some((w) => bwNorm(w) === word)) &&
