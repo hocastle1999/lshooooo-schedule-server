@@ -173,7 +173,7 @@ auth.js          매니저 로그인 (서명한 쿠키, 30일)
 audit.js         변경 기록
 backup.js        매일 자동 백업 · 되돌리기
 store.js         저장소 (Upstash Redis, 없으면 data/*.json)
-crawler.js       방송국 게시판 공지 크롤링 + 게시판 API 로 전체 본문·올린 시각·게시물 주소
+crawler.js       방송국 게시판 공개 API 에서 공지 받기 (크롬을 띄우지 않음: 예전엔 그때마다 서버 메모리가 한도 가까이 올라갔음)
 push.js          🔔 방송 알림 (웹 푸시, VAPID)
 roulette.js      후원 룰렛 명단 · 전자비서 수집
 donations.js     후원 장부 (방송 중 후원 항상 기록)
