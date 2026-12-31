@@ -256,7 +256,7 @@ class SoopChat extends EventEmitter {
           subMonth: parts[7],
         });
       case CODE.CHAT_USER:
-        // 퇴장: -1 | userId | nickname | 퇴장사유 | 강퇴한 쪽(1 스트리머 · 2 매니저로 보임, 아이디는 없음) | flag
+        // 퇴장: -1 | userId | nickname | 퇴장사유 | 강퇴한 쪽(1 스트리머 · 2 매니저 · 3~5 SOOP 관리자, 아이디는 없음) | flag
         // 퇴장사유 1=일반 퇴장, 2=강제퇴장(KCIK), 6=운영자 강제퇴장(ADMKICK),
         // 3=채팅금지 횟수 초과, 4=도배, 5=블라인드에서 탈출 시도 (3~5 는 SOOP 이 자동으로 내보낸 것. SOOP 화면 코드의 안내 문구로 확인)
         if (parts[0] === '-1' && isKickReason(parts[3])) {

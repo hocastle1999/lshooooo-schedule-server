@@ -677,7 +677,9 @@ async function onSanction(s) {
   await ensureLoaded().catch(() => {});
   const by = s.type === 'mute' && s.by ? normId(s.by) : '';
   // 강퇴는 셋째 칸(채금 시간)에 사유를 넣는다. 3~5 는 SOOP 이 자동으로 내보낸 것이라 바로 '자동'으로 적는다
-  const act = s.type === 'kick' ? [now, 'kick', s.reason || 0].concat(s.reason >= 3 && s.reason <= 5 ? ['', KICK_AUTO] : []) : [now, s.type, s.duration || 0].concat(by ? [by, nickNow.get(by) || ''] : []);
+  // 매니저(쪽 2)가 아닌 강퇴는 신호만으로 누가 했는지 알 수 있어서 바로 적는다
+  const mark = s.type === 'kick' ? kickMark(s) : '';
+  const act = s.type === 'kick' ? [now, 'kick', s.reason || 0].concat(mark ? ['', mark] : []) : [now, s.type, s.duration || 0].concat(by ? [by, nickNow.get(by) || ''] : []);
   const rec = sancRecord(uid, s.nickname, act);
   if (s.type === 'kick') probeKick(act, s);
   // 제재 바로 뒤의 채팅은 아직 안 왔으니 1분 뒤에 앞뒤 채팅을 한 번 더 채운다
@@ -694,12 +696,29 @@ const sancActs = (r) => r.acts.map((a) => (a[3] ? [a[0], a[1], a[2], a[3], nickI
 
 // 👮 강퇴한 매니저: 강퇴 알림에는 누가 했는지 없고, SOOP '강제퇴장 목록'(매니저에게만 보임)에만 있다.
 // 매니저 크롬의 soop-kick.user.js 가 20초마다 물으면, 모르는 강퇴가 있을 때 한 사람에게만(1분에 한 번) 목록을 새로 받아 달라고 맡긴다.
-const KICK_ASK_MS = 60 * 1000, KICK_TRIES = 3, KICK_AGE_MS = 12 * 3600 * 1000, KICK_AUTO = '(자동)';
+const KICK_ASK_MS = 60 * 1000, KICK_TRIES = 3, KICK_AGE_MS = 12 * 3600 * 1000, KICK_AUTO = '(자동)', KICK_BJ = '(스트리머)', KICK_SOOP = '(SOOP)';
+// 강퇴 신호의 사유·강퇴한 쪽 → 표시. 사유 3~5 = SOOP 이 자동으로, 6 = 운영자. 쪽 1 = 스트리머, 2 = 매니저, 3~5 = SOOP 관리자(숲지기·채팅지킴이)
+// (쪽의 뜻은 SOOP 화면 코드의 강퇴 안내 문구에서 봤다. SOOP 관리자가 한 강퇴는 매니저 목록에 안 나와서 스크립트로는 못 채운다)
+function kickMark(s) {
+  if (s.reason >= 3 && s.reason <= 5) return KICK_AUTO;
+  if (s.reason === 6 || /^[345]$/.test(s.side || '')) return KICK_SOOP;
+  return s.side === '1' ? KICK_BJ : '';
+}
+const kickGuess = (a) => a[4] === KICK_BJ || a[4] === KICK_SOOP; // 신호로만 적은 것. 목록에 이름이 나오면 그 이름으로 바꾼다
+// 2026-12-31, 이 표시를 넣기 전의 강퇴 4건: 서버 로그에 남은 강퇴한 쪽으로 채운다 (시각으로 찾는다)
+const KICK_PAST = [['2026-12-30T18:08:04.520Z', KICK_SOOP], ['2026-12-30T19:32:53.309Z', KICK_SOOP], ['2026-12-30T19:40:05.470Z', KICK_SOOP], ['2026-12-30T22:36:14.568Z', KICK_BJ]];
+function kickPast() {
+  let n = 0;
+  for (const [t, mark] of KICK_PAST) for (const r of bwRecs.values()) for (const a of r.acts) {
+    if (a[1] === 'kick' && !a[3] && !a[4] && Math.abs(a[0] - Date.parse(t)) < 1500) { a[3] = ''; a[4] = mark; bwRecTouch(r); n++; }
+  }
+  if (n) { console.log(`[watch] 지난 강퇴 ${n}건에 강퇴한 쪽 채움`); bwRecSave(); }
+}
 const kickTries = new WeakMap(); // 강퇴 하나 → 맡긴 횟수. 취소됐거나 지난 방송 강퇴라 목록에 없으면 3번 만에 그만둔다
 let kickAskAt = 0, kickSample = '';
-function kickOpen(now) {
+function kickOpen(now, guess) {
   const out = [];
-  for (const r of bwRecs.values()) for (const a of r.acts) if (a[1] === 'kick' && !a[3] && !a[4] && now - a[0] < KICK_AGE_MS) out.push([r, a]);
+  for (const r of bwRecs.values()) for (const a of r.acts) if (a[1] === 'kick' && !a[3] && (!a[4] || (guess && kickGuess(a))) && now - a[0] < KICK_AGE_MS) out.push([r, a]);
   return out;
 }
 function kickAsk() {
@@ -764,14 +783,14 @@ function kickGap(time, ts) {
   return Math.min(d, 1440 - d);
 }
 function kickFill(list) {
-  const open = kickOpen(Date.now());
+  const open = kickOpen(Date.now(), true);
   let n = 0;
   const done = [];
   for (const x of Array.isArray(list) ? list.slice(0, 500) : []) {
     if (!x || typeof x !== 'object') continue;
     const uid = normId(String(x.id || '')), time = String(x.time || '').slice(0, 30), by = String(x.by || '').trim().slice(0, 40);
     // 같은 사람이 여러 번 강퇴됐으면 시각이 맞는 것 (앞뒤 3분). 맞는 게 없으면 다른 때의 강퇴라 적지 않는다
-    const hit = open.filter(([r, a]) => r.uid === uid && !a[4]).map((o) => [kickGap(time, o[1][0]), o]).filter(([g]) => g !== null && g <= 3).sort((p, q) => p[0] - q[0])[0];
+    const hit = open.filter(([r, a]) => r.uid === uid && (!a[4] || kickGuess(a))).map((o) => [kickGap(time, o[1][0]), o]).filter(([g]) => g !== null && g <= 3).sort((p, q) => p[0] - q[0])[0];
     if (!hit) continue;
     const [rec, act] = hit[1];
     const ids = by ? [...managerIds].filter((id) => nickNow.get(id) === by) : []; // 목록에는 닉네임만 나와서 매니저 중에서 아이디를 찾는다
@@ -1083,6 +1102,7 @@ function ensureLoaded() {
         // 배포로 두 서버가 잠깐 겹쳐 같은 제재를 둘 다 적은 것은 하나만
         if (!bwRecs.has(r.id) && ![...bwRecs.values()].some((x) => x.uid === r.uid && Math.abs(x.at - r.at) < 60 * 1000 && x.acts[0][1] === r.acts[0][1])) bwRecs.set(r.id, r);
       }
+      kickPast();
       bwRecRev++;
       // 나간 시청자: 새 형식(해시)이 있으면 그것, 없으면 예전 형식을 읽어 새 형식으로 한 번 옮긴다
       const dhH = await hashAll(DEPARTED_HASH);
