@@ -12,7 +12,7 @@ const { getState, setState } = require('./store');
 const auth = require('./auth');
 const { fromRiot } = require('./lol-tier');
 
-const KEY = 'lolBoard'; // { names: [{ q: 딥롤 이름, st: 'streamer'|'pro', label: 방송에 보일 이름 }], opt, key }
+const KEY = 'lolBoard'; // { names: [{ q: 딥롤에서 찾는 이름, st: 'streamer'|'pro', label: 방송에 보일 이름 }], opt, key }
 const API = 'https://b2c-api-cdn.deeplol.gg/summoner/';
 const MAX = 20;
 const EVERY_MS = 2 * 60 * 1000;
@@ -94,25 +94,28 @@ async function read(j) {
   }
   return d;
 }
-// 이름 하나 찾기 → { entry, d } 또는 { cands: [{ q, st }] }
+// 이름 하나 찾기 → { entry, d } 또는 { cands: [{ q, st, name }] }
+// 프로는 화면 이름과 찾는 이름(url_name)이 다를 수 있다 (서도일 → Doil, Cpt Jack → Cpt_Jack). 점수는 찾는 이름으로만 열리니 q 에는 그것을 둔다.
 async function find(text) {
   for (const t of new Set([text, text.replace(/\s+/g, '')])) { // '괴물 쥐' 처럼 띄어 써도 찾게
     for (const st of ['streamer', 'pro']) {
       const j = await info(t, st);
-      if (j.name) return { entry: { q: j.name, st, label: j.name }, d: await read(j) };
+      if (j.name) return { entry: { q: st === 'pro' ? t : j.name, st, label: j.name }, d: await read(j) };
     }
   }
   if (norm(text).length < 2) return { cands: [] };
   const r = await ask('pro-search-auto-complete', { search_string: text, riot_id_tag_line: '' });
-  const cands = ['streamer', 'pro'].flatMap((st) => (r[st] || []).map((x) => ({ q: x.player_name, st }))).filter((c) => c.q);
-  const same = cands.find((c) => norm(c.q) === norm(text)); // 띄어쓰기 · 대소문자만 다르면 바로 넣는다
-  if (same) return byId(same, same.q);
+  const cands = ['streamer', 'pro'].flatMap((st) => (r[st] || []).map((x) => ({ q: st === 'pro' && x.url_name && x.url_name !== '-' ? x.url_name : x.player_name, st, name: x.player_name }))).filter((c) => c.q && c.name);
+  const same = cands.find((c) => norm(c.name) === norm(text)); // 띄어쓰기 · 대소문자만 다르면 바로 넣는다
+  if (same) return byId(same, same.name);
+  // 한글 이름으로 프로 한 명만 나오면 그 사람 (클리드 → Clid). 방송에는 친 이름을 그대로 보여 준다
+  if (cands.length === 1 && cands[0].st === 'pro' && /[가-힣]/.test(text) && !/[가-힣]/.test(cands[0].name)) return byId(cands[0], line(text, 20));
   return { cands: cands.slice(0, 6) };
 }
 async function byId(c, label) {
   const j = await info(c.q, c.st);
   if (!j.name) return { cands: [] };
-  return { entry: { q: j.name, st: c.st, label: label || j.name }, d: await read(j) };
+  return { entry: { q: c.q, st: c.st, label: label || j.name }, d: await read(j) };
 }
 
 // ---- 점수 새로 받기 (두 명씩) ----
@@ -194,7 +197,7 @@ function mount(app) {
 
   app.get('/api/lol-board', run(async () => { touch(); return adminView(); }));
 
-  // 이름 넣기: { text: '이상호, 괴물쥐' } 또는 비슷한 이름에서 고른 것 { q, st, label }
+  // 이름 넣기: { text: '클리드, 이상호' } 또는 비슷한 이름에서 고른 것 { q, st, label }
   app.post('/api/lol-board/names', change(async (req, b) => {
     const picked = b.q ? { q: line(b.q, 40), st: b.st === 'pro' ? 'pro' : 'streamer' } : null;
     const texts = picked ? [picked.q] : [...new Set(String(b.text || '').split(/[,，\n\r/]+/).map((x) => line(x, 40)).filter(Boolean))];
@@ -206,7 +209,9 @@ function mount(app) {
         const r = picked ? await byId(picked, line(b.label, 20)) : await find(t);
         if (!r.entry) { missing.push({ text: t, cands: r.cands }); continue; }
         const id = idOf(r.entry);
-        if (names.some((n) => idOf(n) === id)) { dup.push(r.entry.label); continue; }
+        // 같은 사람을 다른 이름으로 넣은 것도 거른다 (서도일 · Doil)
+        const sameOne = (n) => (n.st === r.entry.st && norm(n.q) === norm(r.entry.q)) || (r.d.acc && ((got.get(idOf(n)) || data.get(idOf(n)) || {}).acc === r.d.acc));
+        if (names.some(sameOne)) { dup.push(r.entry.label); continue; }
         names.push(r.entry); got.set(id, r.d); added.push(r.entry.label);
       } catch (e) { failed.push(t); console.error('[lol-board] 이름 찾기 실패:', e.message); }
     }
