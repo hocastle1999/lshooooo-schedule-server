@@ -80,6 +80,7 @@
   .layout[hidden],.btn[hidden],.addrow[hidden],.note[hidden]{display:none;}
   .sel{width:100%;max-width:220px;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);color:var(--text);font:inherit;font-size:13.5px;}
   /* 솔랭 내기 */
+  .num{display:flex;align-items:center;gap:8px;font-size:13.5px;}
   .team h2 input{flex:1 1 120px;max-width:220px;font-weight:800;}
   .team[data-team="0"]{border-left:4px solid #3B82F6;}
   .team[data-team="1"]{border-left:4px solid #EF4444;}
@@ -165,9 +166,16 @@
         <div class="actions" style="margin-top:0;" id="bMode">
           <button type="button" class="btn" data-mode="lp">오른 점수 합계</button>
           <button type="button" class="btn" data-mode="win">이긴 판수</button>
+          <button type="button" class="btn" data-mode="race">먼저 몇 승</button>
         </div>
-        <label class="field" for="bGames">한 사람이 할 판수</label>
-        <select id="bGames" class="sel"></select>
+        <div id="bGoalBox">
+          <label class="field" for="bGoal">먼저 이기는 승수 (팀 합계)</label>
+          <div class="num"><input type="number" id="bGoal" class="sel" min="1" max="999" inputmode="numeric"> 승</div>
+        </div>
+        <div id="bGamesBox">
+          <label class="field" for="bGames">한 사람이 할 판수</label>
+          <div class="num"><input type="number" id="bGames" class="sel" min="0" max="999" inputmode="numeric" placeholder="비우면 제한 없음"> 판</div>
+        </div>
         <div class="actions" id="bBtns" style="margin-top:14px;">
           <button type="button" class="btn main" id="bStart">내기 시작</button>
           <button type="button" class="btn main" id="bEnd">내기 끝내기</button>
@@ -186,6 +194,11 @@
         <div class="actions" style="margin-top:0;" id="bShapes">
           <button type="button" class="btn" data-bshape="side">두 팀 나란히</button>
           <button type="button" class="btn" data-bshape="stack">위아래로</button>
+        </div>
+        <label class="field">방송에 점수 보이기</label>
+        <div class="actions" style="margin-top:0;" id="bShow">
+          <button type="button" class="btn" data-show="now">현재 점수 <span></span></button>
+          <button type="button" class="btn" data-show="gain">오른 점수 <span></span></button>
         </div>
         <label class="field" for="bSize">글씨 크기 <span id="bSizeV"></span></label>
         <input type="range" id="bSize" min="60" max="250" step="5">

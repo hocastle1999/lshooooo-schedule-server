@@ -14,8 +14,10 @@ const KEY = 'lolBet';
 const MAX = 10; // 두 팀 합쳐서
 const EVERY_MS = 60 * 1000;
 const STOP_MS = 24 * 3600 * 1000; // 끝내기를 잊어도 하루가 지나면 멈춘다
-const EMPTY = { teams: ['1팀', '2팀'], mode: 'lp', games: 0, status: 'ready', startedAt: 0, endedAt: 0, members: [], opt: { shape: 'side', bg: 65, size: 100 } };
+const EMPTY = { teams: ['1팀', '2팀'], mode: 'lp', games: 0, goal: 10, status: 'ready', startedAt: 0, endedAt: 0, members: [], opt: { shape: 'side', bg: 65, size: 100, now: true, gain: true } }; // now · gain: 표에 현재 점수 · 오른 점수를 보일지
 
+// mode: 'lp' 오른 점수 합계 · 'win' 이긴 판수 · 'race' 팀이 goal 승에 먼저 도달하면 승리(그 자리에서 끝)
+// games: 한 사람이 할 판수 (0 = 제한 없음, 'race' 에서는 쓰지 않는다)
 // members: { id, team: 0|1, label, q, st, pid, acc, accounts, now, base, adj: { w, l, lp }, done }
 //   now · base: { tier, div, lp, w, l, src, at } — 지금 값과 시작할 때 값
 let B = null;
@@ -66,11 +68,14 @@ function accept(now, d) {
 const slim = (d) => ({ tier: d.tier, div: d.div, lp: d.lp, w: d.w || 0, l: d.l || 0, src: d.src, at: d.at });
 // 정한 판수를 다 채운 사람은 거기서 멈춘다 (그 뒤에 더 한 판은 세지 않는다)
 const filled = (m, games) => { const r = result(m); return games > 0 && r.w + r.l >= games; };
-function settle(list, games) {
-  const members = list.map((m) => ({ ...m, done: filled(m, games) }));
-  return B.status === 'on' && members.every((m) => m.done) ? { members, status: 'done', endedAt: Date.now() } : { members };
+// rule: { mode, games, goal }
+function settle(list, rule) {
+  const race = rule.mode === 'race';
+  const members = list.map((m) => ({ ...m, done: !race && filled(m, rule.games) }));
+  const over = race ? [0, 1].some((t) => total(t, members, 'race') >= rule.goal) : members.every((m) => m.done);
+  return B.status === 'on' && over ? { members, status: 'done', endedAt: Date.now() } : { members };
 }
-const total = (t) => B.members.filter((m) => m.team === t).reduce((n, m) => { const r = result(m); return n + (B.mode === 'win' ? r.w : r.lp); }, 0);
+const total = (t, list = B.members, mode = B.mode) => list.filter((m) => m.team === t).reduce((n, m) => { const r = result(m); return n + (mode === 'lp' ? r.lp : r.w); }, 0);
 
 // ---- 점수 받기 ----
 async function readAll(list) {
@@ -99,7 +104,7 @@ async function poll() {
       return { ...m, now: d };
     });
     const old = Date.now() - at > STOP_MS;
-    if (changed || old) await save({ ...settle(members, B.games), ...(old ? { status: 'done', endedAt: Date.now() } : {}) });
+    if (changed || old) await save({ ...settle(members, B), ...(old ? { status: 'done', endedAt: Date.now() } : {}) });
     else B = { ...B, members }; // 안 바뀌었으면 확인한 시각만 메모리에 (저장은 아끼기)
   });
 }
@@ -114,7 +119,7 @@ function arm() {
 function view() {
   const sum = [total(0), total(1)];
   return board.stamp({
-    opt: B.opt, status: B.status, mode: B.mode, games: B.games,
+    opt: B.opt, status: B.status, mode: B.mode, games: B.mode === 'race' ? 0 : B.games, goal: B.goal,
     teams: [0, 1].map((t) => ({
       name: B.teams[t], total: sum[t],
       end: B.status !== 'done' ? '' : sum[0] === sum[1] ? 'draw' : sum[t] > sum[1 - t] ? 'win' : 'lose',
@@ -126,7 +131,7 @@ async function adminView(extra) {
   const v = view();
   return {
     now: Date.now(), key: await board.key(), max: MAX, lastAt, startedAt: B.startedAt, endedAt: B.endedAt,
-    opt: B.opt, status: B.status, mode: B.mode, games: B.games,
+    opt: B.opt, status: B.status, mode: B.mode, games: B.games, goal: B.goal,
     teams: v.teams.map(({ name, total: n, end }) => ({ name, total: n, end })),
     members: B.members.map(({ id, team, label, q, st, pid, acc, accounts, now, done, ...m }) => ({ id, team, label, q, st, pid, acc, accounts, now, done: Boolean(done), r: result({ now, ...m }) })),
     ...extra,
@@ -202,12 +207,20 @@ function mount(app) {
   }));
   // 팀 이름 · 승부 기준 · 한 사람 판수 · 모양
   app.post('/api/lol-bet/opt', change(async (req, b) => {
-    const games = int(b.games, 0, 50, B.games);
+    const games = int(b.games, 0, 999, B.games);
+    const mode = ['lp', 'win', 'race'].includes(b.mode) ? b.mode : B.mode;
+    let goal = int(b.goal, 1, 999, B.goal);
+    // 내기 중에 목표를 바꾸다가 그 자리에서 끝나 버리지 않게
+    if (mode === 'race' && B.status === 'on' && (mode !== B.mode || goal !== B.goal)) {
+      const top = Math.max(total(0, B.members, 'race'), total(1, B.members, 'race'));
+      if (goal <= top && mode === B.mode) throw bad(`이미 ${top}승을 한 팀이 있어요. ${top + 1}승부터 정할 수 있어요`);
+      goal = Math.max(goal, top + 1);
+    }
     await save({
       teams: [0, 1].map((t) => (Array.isArray(b.teams) && line(b.teams[t], 16)) || B.teams[t]),
-      mode: b.mode === undefined ? B.mode : b.mode === 'win' ? 'win' : 'lp',
-      opt: { shape: b.shape === undefined ? B.opt.shape : b.shape === 'stack' ? 'stack' : 'side', bg: int(b.bg, 0, 100, B.opt.bg), size: int(b.size, 60, 250, B.opt.size) },
-      ...(games !== B.games ? { games, ...(B.status === 'on' ? settle(B.members, games) : {}) } : {}),
+      mode, games, goal,
+      opt: { shape: b.shape === undefined ? B.opt.shape : b.shape === 'stack' ? 'stack' : 'side', bg: int(b.bg, 0, 100, B.opt.bg), size: int(b.size, 60, 250, B.opt.size), now: typeof b.now === 'boolean' ? b.now : B.opt.now, gain: typeof b.gain === 'boolean' ? b.gain : B.opt.gain },
+      ...(B.status === 'on' && (games !== B.games || mode !== B.mode || goal !== B.goal) ? settle(B.members, { mode, games, goal }) : {}),
     });
     return adminView();
   }));
@@ -227,7 +240,7 @@ function mount(app) {
     const got = await readAll(B.members.filter((m) => !m.done)); // 마지막 점수까지 받고 끝낸다 (못 받으면 지금 값으로)
     lastAt = Date.now();
     const list = B.members.map((m) => { const d = got.get(m.id); return d && accept(m.now, d) ? { ...m, now: d } : m; });
-    await save({ ...settle(list, B.games), status: 'done', endedAt: Date.now() });
+    await save({ ...settle(list, B), status: 'done', endedAt: Date.now() });
     arm();
     return adminView();
   }));
@@ -241,7 +254,7 @@ function mount(app) {
     if (B.status === 'ready') throw bad('내기를 시작한 뒤에 고칠 수 있어요', 409);
     const m = one(b.id), r = raw(m), cur = result(m);
     const adj = { w: int(b.w, 0, 99, cur.w) - r.w, l: int(b.l, 0, 99, cur.l) - r.l, lp: int(b.lp, -9999, 9999, cur.lp) - r.lp };
-    await save(settle(put(m.id, { adj }), B.games));
+    await save(settle(put(m.id, { adj }), B));
     arm();
     return adminView();
   }));

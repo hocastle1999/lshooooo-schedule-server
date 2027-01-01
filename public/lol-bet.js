@@ -49,15 +49,18 @@
     D = d;
     $('bState').textContent = STATE[d.status];
     document.querySelectorAll('[data-mode]').forEach(function(b){ var on = b.dataset.mode === d.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-    if (a !== $('bGames')) $('bGames').value = String(d.games);
+    $('bGoalBox').hidden = d.mode !== 'race'; $('bGamesBox').hidden = d.mode === 'race';
+    if (a !== $('bGames')) $('bGames').value = d.games || '';
+    if (a !== $('bGoal')) $('bGoal').value = d.goal;
     $('bStart').hidden = d.status !== 'ready'; $('bEnd').hidden = d.status !== 'on'; $('bReset').hidden = d.status === 'ready';
-    $('bHint').textContent = d.status === 'ready' ? '시작을 누르면 지금 점수를 적어 두고, 그 뒤에 한 솔랭만 세요. 시작한 뒤에는 명단을 바꿀 수 없어요.' :
+    var race = d.mode === 'race' ? '팀 승수를 더해 ' + d.goal + '승에 먼저 도달한 팀이 이기고, 내기가 저절로 끝나요. ' : '';
+    $('bHint').textContent = (d.status === 'done' ? '' : race) + (d.status === 'ready' ? '시작을 누르면 지금 점수를 적어 두고, 그 뒤에 한 솔랭만 세요. 시작한 뒤에는 명단을 바꿀 수 없어요.' :
       d.status === 'on' ? time(d.startedAt) + '에 시작했어요. 1분마다 자동으로 새로 받고, 이 화면을 닫아도 계속돼요.' + (d.lastAt ? ' 마지막 확인 ' + time(d.lastAt) + '.' : '') :
-      time(d.startedAt) + ' ~ ' + time(d.endedAt) + ' 내기가 끝났어요. 결과는 새 내기를 준비할 때까지 방송에 남아 있어요.';
+      time(d.startedAt) + ' ~ ' + time(d.endedAt) + ' 내기가 끝났어요. 결과는 새 내기를 준비할 때까지 방송에 남아 있어요.');
     document.querySelectorAll('.team').forEach(function(el){
       var t = Number(el.dataset.team), nm = el.querySelector('[data-tname]'), list = el.querySelector('.list');
       if (a !== nm) nm.value = d.teams[t].name;
-      el.querySelector('.tot').textContent = d.status === 'ready' ? '' : (d.mode === 'win' ? d.teams[t].total + '승' : plus(d.teams[t].total) + '점') + (d.teams[t].end === 'win' ? ' 🏆' : '');
+      el.querySelector('.tot').textContent = d.status === 'ready' ? '' : (d.mode === 'lp' ? plus(d.teams[t].total) + '점' : d.teams[t].total + (d.mode === 'race' ? ' / ' + d.goal : '') + '승') + (d.teams[t].end === 'win' ? ' 🏆' : '');
       el.querySelector('.addrow').hidden = el.querySelector('.note').hidden = d.status !== 'ready';
       if (list.contains(a) && a.matches('input,select')) return; // 고치는 중이면 그대로 둔다
       var ms = d.members.filter(function(m){ return m.team === t; });
@@ -72,6 +75,7 @@
   function paint(){
     $('bSizeV').textContent = $('bSize').value + '%'; $('bBgV').textContent = $('bBg').value + '%';
     document.querySelectorAll('[data-bshape]').forEach(function(b){ var on = D && b.dataset.bshape === D.opt.shape; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    document.querySelectorAll('[data-show]').forEach(function(b){ var on = Boolean(D && D.opt[b.dataset.show]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('span').textContent = on ? '켬' : '끔'; });
     fit();
   }
   // 미리보기: 방송에 넣을 크기(나란히 1200 × 400 · 위아래 620 × 700)로 그린 뒤 칸에 맞게 줄인다
@@ -102,8 +106,17 @@
   }
 
   // ---- 누르기 ----
-  $('bGames').innerHTML = '<option value="0">제한 없음</option>' + [1,2,3,4,5,6,7,8,9,10,15,20].map(function(n){ return '<option value="' + n + '">' + n + '판</option>'; }).join('');
-  $('bGames').addEventListener('change', function(){ this.blur(); send('POST', '/opt', { games: this.value }); });
+  // 숫자 칸: 다 쓰고 칸을 벗어나거나 Enter 를 누르면 저장한다 (판수를 비우면 제한 없음)
+  function number(id, key, empty){
+    var el = $(id);
+    el.addEventListener('change', async function(){
+      var b = {}; b[key] = el.value === '' ? empty : el.value;
+      el.blur();
+      if (b[key] === undefined || !(await send('POST', '/opt', b, '저장했어요'))) load();
+    });
+    el.addEventListener('keydown', function(e){ if (e.key === 'Enter') el.blur(); });
+  }
+  number('bGames', 'games', 0); number('bGoal', 'goal');
   $('bMode').addEventListener('click', function(e){ var b = e.target.closest('[data-mode]'); if (b) send('POST', '/opt', { mode: b.dataset.mode }); });
   $('bStart').addEventListener('click', function(){ press(this, '점수 받는 중…', '/start', '내기를 시작했어요'); });
   $('bEnd').addEventListener('click', function(){ if (confirm('내기를 끝낼까요? 마지막 점수를 받고 결과를 정해요.')) press(this, '점수 받는 중…', '/end', '내기를 끝냈어요'); });
@@ -114,6 +127,10 @@
   }
   ['bSize','bBg'].forEach(function(id){ $(id).addEventListener('input', function(){ paint(); opt({}, 400); }); });
   $('bShapes').addEventListener('click', function(e){ var b = e.target.closest('[data-bshape]'); if (b && D) { D.opt.shape = b.dataset.bshape; paint(); opt({ shape: b.dataset.bshape }, 0); } });
+  $('bShow').addEventListener('click', function(e){
+    var b = e.target.closest('[data-show]'), c = {};
+    if (b && D) { c[b.dataset.show] = !D.opt[b.dataset.show]; send('POST', '/opt', c); }
+  });
   $('bCopy').addEventListener('click', function(){ if (D) LOL.copy(url()); });
 
   $('tab-bet').addEventListener('change', function(e){
