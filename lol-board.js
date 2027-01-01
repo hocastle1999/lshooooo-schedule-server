@@ -17,7 +17,7 @@ const API = 'https://b2c-api-cdn.deeplol.gg/summoner/';
 const MAX = 20;
 const EVERY_MS = 55 * 1000; // 1분에 한 번 (화면이 20초마다 물으니 55초로 두어야 세 번째 물음에 맞는다)
 const BTN_GAP_MS = 20 * 1000;
-const OPT = { shape: 'list', bg: 65, size: 100 };
+const OPT = { shape: 'list', bg: 65, size: 100, top: 0 }; // top: 방송에 몇 등까지 보일지 (0 = 모두)
 const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
 const DIV = { I: 1, II: 2, III: 3, IV: 4 };
 
@@ -253,7 +253,8 @@ function overlayView() {
   const v = {
     ready: S.names.every((n) => data.has(idOf(n))),
     opt: S.opt,
-    rows: rows().filter((x) => x.p > -2).map(({ n, d, rank }) => ({ id: crypto.createHash('md5').update(idOf(n)).digest('hex').slice(0, 10), name: n.label, rank, tier: d.tier, div: d.div, lp: d.lp })),
+    // 같은 점수로 마지막 등수가 여러 명이면 모두 보인다. 배치 전(순위 없음)은 등수를 정하면 빠진다
+    rows: rows().filter((x) => x.p > -2 && (!S.opt.top || (x.rank && x.rank <= S.opt.top))).map(({ n, d, rank }) => ({ id: crypto.createHash('md5').update(idOf(n)).digest('hex').slice(0, 10), name: n.label, rank, tier: d.tier, div: d.div, lp: d.lp })),
   };
   return stamp(v);
 }
@@ -343,7 +344,7 @@ function mount(app) {
     const num = (v, lo, hi, def) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : def);
     await save({ opt: {
       shape: b.shape === undefined ? S.opt.shape : b.shape === 'bar' ? 'bar' : 'list',
-      bg: num(b.bg, 0, 100, S.opt.bg), size: num(b.size, 60, 250, S.opt.size),
+      bg: num(b.bg, 0, 100, S.opt.bg), size: num(b.size, 60, 250, S.opt.size), top: num(b.top, 0, MAX, S.opt.top),
     } });
     return adminView();
   }));

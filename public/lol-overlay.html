@@ -118,6 +118,13 @@
   // ⚔️ 솔랭 내기 표
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
   function plus(n){ return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n); }
+  // 팀 이름 옆: 총 승리 수 + (오른 점수 내기면) 오른 점수 합계
+  function sumHTML(d, t){
+    var h = [];
+    if (d.opt.wins) h.push(d.mode === 'race' ? t.wins + '<small> / ' + d.goal + '승</small>' : d.mode === 'lp' ? '<small>' + t.wins + '승</small>' : t.wins + '승');
+    if (d.mode === 'lp' && d.opt.gain) h.push(plus(t.total) + '점');
+    return h.length ? '<span class="sum">' + h.join(' ') + '</span>' : '';
+  }
   function drawBet(d){
     document.body.className = d.opt.shape === 'stack' ? 'stack' : '';
     document.documentElement.style.setProperty('--bg', d.opt.bg / 100);
@@ -127,12 +134,12 @@
       var tag = d.status === 'ready' ? '시작 전' : t.end === 'win' ? '승리' : t.end === 'draw' ? '무승부' : '';
       return '<section class="tm" style="--c:' + (i ? '200,45,55' : '35,95,210') + '">' +
         '<div class="hd"><b>' + esc(t.name) + '</b>' + (tag ? '<span class="tag' + (t.end === 'win' ? ' win' : '') + '">' + tag + '</span>' : '') +
-        '<span class="sum">' + (d.mode === 'lp' ? plus(t.total) + '점' : t.total + (d.mode === 'race' ? '<small> / ' + d.goal + '승</small>' : '승')) + '</span></div>' +
-        '<table><colgroup><col>' + (d.opt.now ? '<col style="width:27%">' : '') + '<col style="width:22%">' + (d.opt.gain ? '<col style="width:17%">' : '') + '</colgroup>' +
-        '<thead><tr><th>스트리머</th>' + (d.opt.now ? '<th>현재</th>' : '') + '<th>승패' + (d.games ? ' (' + d.games + '판)' : '') + '</th>' + (d.opt.gain ? '<th>점수</th>' : '') + '</tr></thead><tbody>' +
+        sumHTML(d, t) + '</div>' +
+        '<table><colgroup><col>' + (d.opt.now ? '<col style="width:27%">' : '') + (d.opt.rec ? '<col style="width:22%">' : '') + (d.opt.gain ? '<col style="width:17%">' : '') + '</colgroup>' +
+        (d.opt.now || d.opt.rec || d.opt.gain ? '<thead>' : '<thead hidden>') + '<tr><th>스트리머</th>' + (d.opt.now ? '<th>현재</th>' : '') + (d.opt.rec ? '<th>승패' + (d.games ? ' (' + d.games + '판)' : '') + '</th>' : '') + (d.opt.gain ? '<th>점수</th>' : '') + '</tr></thead><tbody>' +
         t.rows.map(function(r){
           return '<tr><td>' + esc(r.name) + '</td>' + (d.opt.now ? '<td class="now">' + (r.tier ? esc(TIERS[r.tier] || r.tier) + (r.div ? ' ' + r.div : '') + ' ' + r.lp + '점' : '배치 전') + '</td>' : '') +
-            '<td>' + r.r.w + '승 ' + r.r.l + '패</td>' + (d.opt.gain ? '<td class="' + (r.r.lp > 0 ? 'up' : r.r.lp < 0 ? 'down' : '') + '">' + plus(r.r.lp) + '</td>' : '') + '</tr>';
+            (d.opt.rec ? '<td>' + r.r.w + '승 ' + r.r.l + '패</td>' : '') + (d.opt.gain ? '<td class="' + (r.r.lp > 0 ? 'up' : r.r.lp < 0 ? 'down' : '') + '">' + plus(r.r.lp) + '</td>' : '') + '</tr>';
         }).join('') + '</tbody></table></section>';
     }).join('');
     els = { shown: 1 }; // 한 번 그렸다는 표시

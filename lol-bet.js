@@ -14,7 +14,9 @@ const KEY = 'lolBet';
 const MAX = 10; // 두 팀 합쳐서
 const EVERY_MS = 60 * 1000;
 const STOP_MS = 24 * 3600 * 1000; // 끝내기를 잊어도 하루가 지나면 멈춘다
-const EMPTY = { teams: ['1팀', '2팀'], mode: 'lp', games: 0, goal: 10, status: 'ready', startedAt: 0, endedAt: 0, members: [], opt: { shape: 'side', bg: 65, size: 100, now: true, gain: true } }; // now · gain: 표에 현재 점수 · 오른 점수를 보일지
+const EMPTY = { teams: ['1팀', '2팀'], mode: 'lp', games: 0, goal: 10, status: 'ready', startedAt: 0, endedAt: 0, members: [], opt: { shape: 'side', bg: 65, size: 100, now: true, rec: true, gain: true, wins: true } };
+// opt 의 now · rec · gain · wins: 방송에 현재 점수 · 승패 · 오른 점수 · 팀 총 승리 수를 보일지
+const SHOW = ['now', 'rec', 'gain', 'wins'];
 
 // mode: 'lp' 오른 점수 합계 · 'win' 이긴 판수 · 'race' 팀이 goal 승에 먼저 도달하면 승리(그 자리에서 끝)
 // games: 한 사람이 할 판수 (0 = 제한 없음, 'race' 에서는 쓰지 않는다)
@@ -121,7 +123,7 @@ function view() {
   return board.stamp({
     opt: B.opt, status: B.status, mode: B.mode, games: B.mode === 'race' ? 0 : B.games, goal: B.goal,
     teams: [0, 1].map((t) => ({
-      name: B.teams[t], total: sum[t],
+      name: B.teams[t], total: sum[t], wins: total(t, B.members, 'win'),
       end: B.status !== 'done' ? '' : sum[0] === sum[1] ? 'draw' : sum[t] > sum[1 - t] ? 'win' : 'lose',
       rows: B.members.filter((m) => m.team === t).map((m) => ({ name: m.label, tier: m.now.tier, div: m.now.div, lp: m.now.lp, done: Boolean(m.done), r: result(m) })),
     })),
@@ -219,7 +221,7 @@ function mount(app) {
     await save({
       teams: [0, 1].map((t) => (Array.isArray(b.teams) && line(b.teams[t], 16)) || B.teams[t]),
       mode, games, goal,
-      opt: { shape: b.shape === undefined ? B.opt.shape : b.shape === 'stack' ? 'stack' : 'side', bg: int(b.bg, 0, 100, B.opt.bg), size: int(b.size, 60, 250, B.opt.size), now: typeof b.now === 'boolean' ? b.now : B.opt.now, gain: typeof b.gain === 'boolean' ? b.gain : B.opt.gain },
+      opt: { shape: b.shape === undefined ? B.opt.shape : b.shape === 'stack' ? 'stack' : 'side', bg: int(b.bg, 0, 100, B.opt.bg), size: int(b.size, 60, 250, B.opt.size), ...Object.fromEntries(SHOW.map((k) => [k, typeof b[k] === 'boolean' ? b[k] : B.opt[k]])) },
       ...(B.status === 'on' && (games !== B.games || mode !== B.mode || goal !== B.goal) ? settle(B.members, { mode, games, goal }) : {}),
     });
     return adminView();

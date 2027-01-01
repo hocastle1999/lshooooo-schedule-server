@@ -136,6 +136,8 @@
           <button type="button" class="btn" data-shape="list">세로 목록</button>
           <button type="button" class="btn" data-shape="bar">가로 한 줄</button>
         </div>
+        <label class="field" for="top">방송에 몇 등까지 보일지</label>
+        <div class="num"><input type="number" id="top" class="sel" min="0" max="20" inputmode="numeric" placeholder="비우면 모두"> 등까지</div>
         <label class="field" for="size">글씨 크기 <span id="sizeV"></span></label>
         <input type="range" id="size" min="60" max="250" step="5">
         <label class="field" for="bgr">배경 진하기 <span id="bgrV"></span></label>
@@ -195,10 +197,12 @@
           <button type="button" class="btn" data-bshape="side">두 팀 나란히</button>
           <button type="button" class="btn" data-bshape="stack">위아래로</button>
         </div>
-        <label class="field">방송에 점수 보이기</label>
+        <label class="field">방송에 보일 것</label>
         <div class="actions" style="margin-top:0;" id="bShow">
           <button type="button" class="btn" data-show="now">현재 점수 <span></span></button>
+          <button type="button" class="btn" data-show="rec">승패 <span></span></button>
           <button type="button" class="btn" data-show="gain">오른 점수 <span></span></button>
+          <button type="button" class="btn" data-show="wins">총 승리 수 <span></span></button>
         </div>
         <label class="field" for="bSize">글씨 크기 <span id="bSizeV"></span></label>
         <input type="range" id="bSize" min="60" max="250" step="5">
@@ -261,6 +265,7 @@
     if (!(document.activeElement && document.activeElement.matches('[data-label],[data-pick]'))) {
       $('list').innerHTML = d.rows.length ? d.rows.map(rowHTML).join('') : '<div class="empty">아직 아무도 없어요. 위에 이름을 넣어 주세요.</div>';
     }
+    if (document.activeElement !== $('top')) $('top').value = d.opt.top || '';
     if (!optTimer) {
       $('size').value = d.opt.size; $('bgr').value = d.opt.bg;
       paintOpt(d.opt.shape);
@@ -312,6 +317,13 @@
   }
   ['size','bgr'].forEach(function(id){ $(id).addEventListener('input', function(){ paintOpt(D && D.opt.shape); saveOpt({}, 400); }); });
   $('shapes').addEventListener('click', function(e){ var b = e.target.closest('[data-shape]'); if (b && D) { D.opt.shape = b.dataset.shape; paintOpt(b.dataset.shape); saveOpt({ shape: b.dataset.shape }, 0); } });
+
+  // 몇 등까지: 다 쓰고 칸을 벗어나거나 Enter 를 누르면 저장 (비우면 모두)
+  $('top').addEventListener('change', async function(){
+    var v = this.value === '' ? 0 : this.value; this.blur();
+    try { draw(await api('POST', '/opt', { top: v })); toast('저장했어요'); } catch(e) { toast(e.message); load(); }
+  });
+  $('top').addEventListener('keydown', function(e){ if (e.key === 'Enter') this.blur(); });
 
   $('refresh').addEventListener('click', async function(){
     this.disabled = true;
