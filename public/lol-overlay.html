@@ -34,7 +34,7 @@
   #bet{display:flex;gap:.45em;align-items:flex-start;}
   #bet[hidden]{display:none;}
   body.stack #bet{flex-direction:column;}
-  .tm{flex:1 1 0;min-width:0;max-width:30em;border-radius:.5em;overflow:hidden;background:rgba(var(--panel),var(--bg));}
+  .tm{flex:1 1 0;min-width:0;max-width:var(--w,30em);border-radius:.5em;overflow:hidden;background:rgba(var(--panel),var(--bg));}
   body.stack .tm{flex:none;width:100%;}
   .tm .hd{display:flex;align-items:center;gap:.5em;padding:0 .73em;height:2.5em;background:rgba(var(--c),.78);font-size:1.1em;}
   .tm .hd b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -130,12 +130,17 @@
     document.documentElement.style.setProperty('--bg', d.opt.bg / 100);
     document.documentElement.style.setProperty('--k', d.opt.size / 100);
     $('bet').hidden = !d.teams.some(function(t){ return t.rows.length; });
+    // 표 너비(em): 켜 둔 칸만큼만. 다 켜면 30em, 팀 이름 줄(표시 · 승리 수 · 점수)이 들어갈 자리는 남긴다
+    var o = d.opt, W = { name: 10.2, now: o.now ? 8.1 : 0, rec: o.rec ? 6.6 : 0, gain: o.gain ? 5.1 : 0 };
+    var all = Math.max(W.name + W.now + W.rec + W.gain, 9.5 + (o.wins ? 5 : 0) + (o.gain && d.mode === 'lp' ? 4.5 : 0));
+    function col(k){ return W[k] ? '<col style="width:' + (W[k] / all * 100).toFixed(1) + '%">' : ''; }
+    $('bet').style.setProperty('--w', all + 'em');
     $('bet').innerHTML = d.teams.map(function(t, i){
       var tag = d.status === 'ready' ? '시작 전' : t.end === 'win' ? '승리' : t.end === 'draw' ? '무승부' : '';
       return '<section class="tm" style="--c:' + (i ? '200,45,55' : '35,95,210') + '">' +
         '<div class="hd"><b>' + esc(t.name) + '</b>' + (tag ? '<span class="tag' + (t.end === 'win' ? ' win' : '') + '">' + tag + '</span>' : '') +
         sumHTML(d, t) + '</div>' +
-        '<table><colgroup><col>' + (d.opt.now ? '<col style="width:27%">' : '') + (d.opt.rec ? '<col style="width:22%">' : '') + (d.opt.gain ? '<col style="width:17%">' : '') + '</colgroup>' +
+        '<table><colgroup><col>' + col('now') + col('rec') + col('gain') + '</colgroup>' +
         (d.opt.now || d.opt.rec || d.opt.gain ? '<thead>' : '<thead hidden>') + '<tr><th>스트리머</th>' + (d.opt.now ? '<th>현재</th>' : '') + (d.opt.rec ? '<th>승패' + (d.games ? ' (' + d.games + '판)' : '') + '</th>' : '') + (d.opt.gain ? '<th>점수</th>' : '') + '</tr></thead><tbody>' +
         t.rows.map(function(r){
           return '<tr><td>' + esc(r.name) + '</td>' + (d.opt.now ? '<td class="now">' + (r.tier ? esc(TIERS[r.tier] || r.tier) + (r.div ? ' ' + r.div : '') + ' ' + r.lp + '점' : '배치 전') + '</td>' : '') +
