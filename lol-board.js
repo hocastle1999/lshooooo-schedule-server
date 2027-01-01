@@ -4,7 +4,7 @@
 //   송출 화면  /lol-overlay.html?k=열쇠   (OBS 는 로그인을 못 하니 이 열쇠로만 열린다. 이름·점수만 준다)
 //
 // 점수는 딥롤의 스트리머 · 프로 정보에서 받는다 (한 사람에 한 번만 물으면 계정 · 마지막 플레이 시각 · 티어가 다 온다).
-// 계정이 여러 개면 가장 최근에 플레이한 한국 서버 계정을 쓴다. RIOT_API_KEY 가 있으면 그 계정의 점수만 라이엇에서 한 번 더 받아 더 빨리 맞춘다.
+// 계정이 여러 개면 점수가 가장 높은 한국 서버 계정을 쓰고, 설정 화면에서 고른 계정이 있으면 그것을 쓴다. RIOT_API_KEY 가 있으면 그 계정의 점수만 라이엇에서 한 번 더 받아 더 빨리 맞춘다.
 // 송출 화면이나 설정 화면이 열려 있을 때만 1분에 한 번 받는다. 점수는 메모리에만 두고, 명단 · 모양 · 열쇠만 저장한다.
 
 const crypto = require('crypto');
@@ -12,7 +12,7 @@ const { getState, setState } = require('./store');
 const auth = require('./auth');
 const { fromRiot } = require('./lol-tier');
 
-const KEY = 'lolBoard'; // { names: [{ q: 딥롤에서 찾는 이름, st: 'streamer'|'pro'|'riot', label: 방송에 보일 이름, pid }], opt, key }
+const KEY = 'lolBoard'; // { names: [{ q: 딥롤에서 찾는 이름, st: 'streamer'|'pro'|'riot', label: 방송에 보일 이름, pid: 고른 계정(없으면 가장 높은 계정) }], opt, key }
 const API = 'https://b2c-api-cdn.deeplol.gg/summoner/';
 const MAX = 20;
 const EVERY_MS = 55 * 1000; // 1분에 한 번 (화면이 20초마다 물으니 55초로 두어야 세 번째 물음에 맞는다)
@@ -23,7 +23,7 @@ const DIV = { I: 1, II: 2, III: 3, IV: 4 };
 
 let S = null;
 let loading = null;
-const data = new Map(); // id → { acc, tier, div, lp, playedAt, accounts, src, at } 또는 { err }
+const data = new Map(); // id → { acc, tier, div, lp, playedAt, accounts: [계정들], src, at } 또는 { err }
 const riot = new Map(); // 롤 아이디 → { name, tag, riotPuuid }
 let riotErrAt = 0;
 let nextAt = 0;
@@ -68,22 +68,28 @@ async function ask(path, params) {
 }
 const info = (q, st) => ask('strm_pro_info', { name: q, status: st });
 
-// 딥롤이 준 계정들 → 가장 최근에 플레이한 계정 (한국 서버 먼저, 없으면 다른 서버)
-function pick(list) {
+// 딥롤이 준 계정들: 한국 서버 것만 (없으면 다른 서버). 점수가 높은 순, 같으면 최근에 플레이한 순
+function sorted(list) {
   const all = Array.isArray(list) ? list : [];
   const kr = all.filter((a) => a.platform_id === 'KR');
-  return (kr.length ? kr : all).slice().sort((a, b) => (Number(b.last_game_date) || 0) - (Number(a.last_game_date) || 0))[0] || null;
+  return (kr.length ? kr : all).slice().sort((a, b) => points(parseTier(b)) - points(parseTier(a)) || (Number(b.last_game_date) || 0) - (Number(a.last_game_date) || 0));
 }
+// 보여 줄 계정: 고른 계정(pid), 없거나 딥롤에서 사라졌으면 가장 높은 계정
+const pick = (list, pid) => { const l = sorted(list); return l.find((a) => pid && a.puu_id === pid) || l[0] || null; };
+const accName = (a) => a.riot_id + '#' + String(a.riot_tag || '').toUpperCase();
+const playedAt = (a) => (Number(a.last_game_date) || 0) * 1000;
 function parseTier(a) {
   const [t, d] = String(a.tier || '').toUpperCase().split(' ');
   if (!TIERS.includes(t)) return { tier: '', div: 0, lp: 0 }; // 배치 전
   return { tier: t, div: TIERS.indexOf(t) >= 7 ? 0 : DIV[d] || 0, lp: Number(a.lp) || 0 };
 }
-async function read(j) {
-  const a = pick(j.account_list);
+async function read(j, pid) {
+  const a = pick(j.account_list, pid);
   if (!a) return { err: '딥롤에 등록된 롤 계정이 없어요', at: Date.now() };
-  const acc = a.riot_id + '#' + String(a.riot_tag || '').toUpperCase();
-  const d = { acc, ...parseTier(a), playedAt: (Number(a.last_game_date) || 0) * 1000, accounts: j.account_list.length, src: '딥롤', at: Date.now() };
+  const d = {
+    acc: accName(a), ...parseTier(a), playedAt: playedAt(a), src: '딥롤', at: Date.now(),
+    accounts: sorted(j.account_list).map((x) => ({ pid: x.puu_id, acc: accName(x), ...parseTier(x), playedAt: playedAt(x) })),
+  };
   return a.platform_id === 'KR' ? withRiot(d, a.riot_id, a.riot_tag) : d;
 }
 // RIOT_API_KEY 가 있으면 점수만 라이엇 것으로 바꾼다
@@ -103,7 +109,7 @@ async function readOne(n) {
   if (n.st === 'riot') return readAccount(n);
   const j = await info(n.q, n.st);
   if (!j.name) throw new Error('딥롤에서 이름이 안 나옴');
-  return read(j);
+  return read(j, n.pid);
 }
 
 // ---- 롤 닉네임으로 직접 넣기 (딥롤에 스트리머로 등록돼 있지 않은 사람) ----
@@ -211,7 +217,7 @@ function overlayView() {
 function adminView(extra) {
   return {
     now: Date.now(), busy: Boolean(pending), max: MAX, opt: S.opt, key: S.key,
-    rows: rows().map(({ n, d, rank }) => ({ id: idOf(n), label: n.label, q: n.q, pro: n.st === 'pro', rank, d })),
+    rows: rows().map(({ n, d, rank }) => ({ id: idOf(n), label: n.label, q: n.q, pro: n.st === 'pro', pid: n.st === 'riot' ? '' : n.pid || '', rank, d })),
     ...extra,
   };
 }
@@ -279,7 +285,7 @@ function mount(app) {
       console.error('[lol-board] 계정 찾기 실패:', e.message);
       throw bad('딥롤이 대답하지 않아요. 잠시 뒤 다시 눌러 주세요', 502);
     }
-    const dup = S.names.find((n) => n.pid === pid || norm((data.get(idOf(n)) || {}).acc) === norm(d.acc));
+    const dup = S.names.find((n) => norm((data.get(idOf(n)) || {}).acc) === norm(d.acc));
     if (dup) throw bad(`이미 명단에 있는 계정이에요 (${dup.label})`, 409);
     const entry = { q: d.acc, st: 'riot', label, pid };
     await save({ names: S.names.concat(entry) });
@@ -291,6 +297,19 @@ function mount(app) {
     if (!label) throw bad('방송에 보일 이름을 넣어 주세요');
     if (!S.names.some((n) => idOf(n) === b.id)) throw bad('명단에 없는 이름이에요', 404);
     await save({ names: S.names.map((n) => (idOf(n) === b.id ? { ...n, label } : n)) });
+    return adminView();
+  }));
+  // 계정 고르기: { id, pid }. pid 가 비면 다시 '가장 높은 계정'
+  app.post('/api/lol-board/pick', change(async (req, b) => {
+    const n = S.names.find((x) => idOf(x) === b.id);
+    if (!n || n.st === 'riot') throw bad('명단에 없는 이름이에요', 404);
+    const entry = { q: n.q, st: n.st, label: n.label }, pid = line(b.pid, 100);
+    if (pid) entry.pid = pid;
+    let d;
+    try { d = await readOne(entry); } catch (e) { throw bad('딥롤이 대답하지 않아요. 잠시 뒤 다시 골라 주세요', 502); }
+    if (pid && !(d.accounts || []).some((a) => a.pid === pid)) throw bad('이 스트리머의 계정이 아니에요');
+    await save({ names: S.names.map((x) => (idOf(x) === b.id ? entry : x)) });
+    data.set(b.id, d);
     return adminView();
   }));
   app.delete('/api/lol-board/names', change(async (req) => {

@@ -68,6 +68,7 @@
   .p .no{font-weight:800;text-align:center;color:var(--accent);font-variant-numeric:tabular-nums;}
   .p .who{min-width:0;}
   .p .who input{padding:5px 8px;font-weight:800;max-width:220px;}
+  .p select{display:block;width:100%;max-width:330px;margin-top:5px;padding:5px 6px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font:inherit;font-size:12.5px;}
   .p small{display:block;color:var(--text-dim);font-size:12px;line-height:1.5;margin-top:3px;overflow-wrap:anywhere;}
   .p .bad{color:var(--danger);}
   .p .sc{text-align:right;font-weight:800;font-size:14px;white-space:nowrap;}
@@ -99,7 +100,7 @@
         </form>
         <div class="note" id="note" role="status"></div>
         <div id="list" style="margin-top:12px;"></div>
-        <div class="hint">딥롤에서 찾아요. 없으면 스트리머 이름과 롤 닉네임을 직접 넣는 칸이 떠요. 롤 계정이 여러 개면 가장 최근에 플레이한 계정의 점수를 보여 줘요. 점수는 1분마다 자동으로 새로 받아요. 이름 칸을 고치면 방송에 보이는 이름만 바뀌어요.</div>
+        <div class="hint">딥롤에서 찾아요. 없으면 스트리머 이름과 롤 닉네임을 직접 넣는 칸이 떠요. 롤 계정이 여러 개면 점수가 가장 높은 계정을 보여 주고, 다른 계정으로 고를 수도 있어요. 점수는 1분마다 자동으로 새로 받아요. 이름 칸을 고치면 방송에 보이는 이름만 바뀌어요.</div>
       </section>
     </div>
     <div class="col">
@@ -120,7 +121,7 @@
         <h2>방송에 띄우기</h2>
         <ol>
           <li>아래 <b>송출 주소 복사</b>를 눌러요.</li>
-          <li>OBS에서 <b>소스 추가 → 브라우저</b>를 고르고 URL 칸에 붙여 넣어요.</li>
+          <li><b>프릭샷</b>은 아래쪽 소스 칸의 <b>➕ → 웹 URL</b>, <b>OBS</b>는 <b>소스 추가 → 브라우저</b>를 고르고 URL 칸에 붙여 넣어요.</li>
           <li>너비 · 높이는 <b>세로 목록 600 × 900</b>, <b>가로 한 줄 1900 × 200</b> 정도로 맞춰요.</li>
         </ol>
         <div class="actions">
@@ -128,7 +129,7 @@
           <a class="btn" id="open" target="_blank" rel="noopener">새 창으로 보기</a>
           <button type="button" class="btn" id="newKey">새 주소로 바꾸기</button>
         </div>
-        <div class="hint">송출 주소는 로그인 없이 열리고 점수판만 보여요. 주소가 알려졌다면 <b>새 주소로 바꾸기</b>를 눌러 주세요. 예전 주소는 바로 막히니 OBS에도 새 주소를 넣어야 해요.</div>
+        <div class="hint">송출 주소는 로그인 없이 열리고 점수판만 보여요. 주소가 알려졌다면 <b>새 주소로 바꾸기</b>를 눌러 주세요. 예전 주소는 바로 막히니 프릭샷이나 OBS에도 새 주소를 넣어야 해요.</div>
       </section>
     </div>
   </div>
@@ -158,22 +159,32 @@
     return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.floor(m / 60) + '시간 전' : Math.floor(m / 1440) + '일 전';
   }
   function url(){ return location.origin + '/lol-overlay.html?k=' + encodeURIComponent(D.key); }
+  function tierText(a){ return a.tier ? (TIERS[a.tier] || a.tier) + (a.div ? ' ' + a.div : '') + ' ' + a.lp + '점' : '배치 전'; }
+  // 계정이 여러 개면 고르는 칸 (맨 위 = 자동)
+  function accHTML(r){
+    var l = r.d && r.d.accounts;
+    if (!l || l.length < 2) return '';
+    return '<select data-pick="' + esc(r.id) + '" aria-label="' + esc(r.label) + ' 롤 계정 고르기">' +
+      '<option value="">자동 · 가장 높은 계정</option>' + l.map(function(a){
+        return '<option value="' + esc(a.pid) + '"' + (a.pid === r.pid ? ' selected' : '') + '>' + esc(a.acc + ' · ' + tierText(a) + (a.playedAt ? ' · ' + ago(a.playedAt) : '')) + '</option>';
+      }).join('') + '</select>';
+  }
   function rowHTML(r){
     var d = r.d, ok = d && !d.err;
     var sub = !d ? '점수를 받는 중이에요' : d.err ? '<span class="bad">' + esc(d.err) + '</span>' :
-      esc(d.acc) + ' · ' + (d.manual ? '직접 넣은 계정' : d.playedAt ? ago(d.playedAt) + ' 플레이' : '플레이 기록 없음') + (d.accounts > 1 ? ' · 계정 ' + d.accounts + '개 중 최근' : '') + ' · ' + ago(d.at) + ' 확인';
+      esc(d.acc) + ' · ' + (d.manual ? '직접 넣은 계정' : d.playedAt ? ago(d.playedAt) + ' 플레이' : '플레이 기록 없음') + ' · ' + ago(d.at) + ' 확인';
     return '<div class="p"><div class="no">' + (r.rank ? r.rank + '위' : '-') + '</div>' +
       '<div class="who"><input type="text" maxlength="20" data-label="' + esc(r.id) + '" value="' + esc(r.label) + '" aria-label="방송에 보일 이름">' +
-      '<small>' + (r.label !== r.q && !(d && d.manual) && !/^riot:/.test(r.id) ? '딥롤 이름 ' + esc(r.q) + ' · ' : '') + sub + '</small></div>' +
-      '<div class="sc">' + (ok ? (d.tier ? esc(TIERS[d.tier] || d.tier) + (d.div ? ' ' + d.div : '') + ' ' + esc(d.lp) + '점' : '배치 전') : '') +
+      '<small>' + (r.label !== r.q && !(d && d.manual) && !/^riot:/.test(r.id) ? '딥롤 이름 ' + esc(r.q) + ' · ' : '') + sub + '</small>' + accHTML(r) + '</div>' +
+      '<div class="sc">' + (ok ? esc(tierText(d)) : '') +
       '<button type="button" class="btn" data-del="' + esc(r.id) + '" data-name="' + esc(r.label) + '">빼기</button></div></div>';
   }
   function draw(d){
     var first = !D, keyWas = D && D.key;
     D = d;
     $('count').textContent = d.rows.length + '명 / ' + d.max + '명';
-    // 이름을 고치는 중이면 목록을 다시 그리지 않는다
-    if (!(document.activeElement && document.activeElement.hasAttribute('data-label'))) {
+    // 이름을 고치거나 계정을 고르는 중이면 목록을 다시 그리지 않는다
+    if (!(document.activeElement && document.activeElement.matches('[data-label],[data-pick]'))) {
       $('list').innerHTML = d.rows.length ? d.rows.map(rowHTML).join('') : '<div class="empty">아직 아무도 없어요. 위에 이름을 넣어 주세요.</div>';
     }
     if (!optTimer) {
@@ -236,7 +247,7 @@
       var d = await api('POST', '/account', { label: label, riot: riot });
       if (d.accounts) {
         msg.innerHTML = '같은 닉네임이 여러 개예요. 맞는 계정을 눌러 주세요.<div class="actions">' + d.accounts.map(function(a){
-          return '<button type="button" class="btn" data-acc="' + esc(a.riot) + '">' + esc(a.riot) + ' · ' + (a.tier ? esc(TIERS[a.tier]) + (a.div ? ' ' + a.div : '') + ' ' + esc(a.lp) + '점' : '배치 전') + (a.who ? ' · ' + esc(a.who) : '') + '</button>';
+          return '<button type="button" class="btn" data-acc="' + esc(a.riot) + '">' + esc(a.riot) + ' · ' + esc(tierText(a)) + (a.who ? ' · ' + esc(a.who) : '') + '</button>';
         }).join('') + '</div>';
       } else { missDone(box, label); draw(d); return; }
     } catch(e) { msg.textContent = e.message; }
@@ -265,6 +276,12 @@
     catch(err) { b.disabled = false; toast(err.message); }
   });
   $('list').addEventListener('change', async function(e){
+    var who = e.target.getAttribute('data-pick'), sel = e.target;
+    if (who) {
+      sel.blur(); sel.disabled = true; // 고르고 나면 목록이 바로 새로 그려지게
+      try { draw(await api('POST', '/pick', { id: who, pid: sel.value })); toast('계정을 바꿨어요'); } catch(err) { toast(err.message); load(); }
+      return;
+    }
     var id = e.target.getAttribute('data-label'); if (!id) return;
     try { var d = await api('POST', '/label', { id: id, label: e.target.value }); draw(d); toast('이름을 바꿨어요'); }
     catch(err) { toast(err.message); e.target.value = (D.rows.find(function(r){ return r.id === id; }) || {}).label || ''; }
@@ -291,8 +308,8 @@
     try { await navigator.clipboard.writeText(url()); toast('송출 주소를 복사했어요'); } catch(e) { toast('복사하지 못했어요. 새 창으로 열어서 주소를 복사해 주세요'); }
   });
   $('newKey').addEventListener('click', async function(){
-    if (!confirm('새 주소로 바꾸면 지금 OBS에 넣은 주소는 바로 안 나와요. 바꿀까요?')) return;
-    try { draw(await api('POST', '/key')); toast('새 주소로 바꿨어요. OBS에 다시 넣어 주세요'); } catch(e) { toast(e.message); }
+    if (!confirm('새 주소로 바꾸면 지금 방송 프로그램에 넣은 주소는 바로 안 나와요. 바꿀까요?')) return;
+    try { draw(await api('POST', '/key')); toast('새 주소로 바꿨어요. 방송 프로그램에 다시 넣어 주세요'); } catch(e) { toast(e.message); }
   });
   load();
 })();

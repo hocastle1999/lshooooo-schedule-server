@@ -63,6 +63,7 @@ async function describe(req) {
   if (m === 'POST' && p === '/api/lol-board/account') return ['롤 점수판 직접 넣기', `${short(b.label, 20)} (${short(b.riot, 30)})`];
   if (m === 'DELETE' && p === '/api/lol-board/names') return ['롤 점수판 이름 빼기', short(String(req.query.id || '').replace(/^[a-z]+:/, ''))];
   if (m === 'POST' && p === '/api/lol-board/label') return ['롤 점수판 보이는 이름 변경', short(b.label)];
+  if (m === 'POST' && p === '/api/lol-board/pick') return ['롤 점수판 계정 고르기', short(String(b.id || '').replace(/^[a-z]+:/, ''))];
   if (m === 'POST' && p === '/api/lol-board/opt') return ['롤 점수판 모양 변경', '', true];
   if (m === 'POST' && p === '/api/lol-board/key') return ['롤 점수판 송출 주소 바꿈', ''];
   if (m === 'POST' && p === '/api/unscheduled') return [b.id ? '날짜 미정 일정 수정' : '날짜 미정 일정 추가', short(b.title)];
