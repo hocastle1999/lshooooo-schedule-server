@@ -219,4 +219,4 @@ function mount(app) {
   });
 }
 
-module.exports = { mount, get, refresh };
+module.exports = { mount, get, refresh, fromRiot };

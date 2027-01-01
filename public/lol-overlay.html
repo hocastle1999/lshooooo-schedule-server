@@ -1,0 +1,128 @@
+<!doctype html>
+<!-- 🏆 롤 점수판 송출 화면 (OBS 브라우저 소스). 배경은 투명하고, 주소의 ?k=열쇠 로만 열린다. 설정은 /lol-board.html -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>롤 점수판 송출 화면</title>
+<style>
+  :root{--panel:14,18,28;--bg:.65;--k:1;}
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:transparent;overflow:hidden;}
+  body{font-family:"Gothic A1","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:calc(20px * var(--k));font-weight:800;color:#fff;
+    text-shadow:0 0 .2em rgba(0,0,0,.85), 0 .06em .1em rgba(0,0,0,.9);-webkit-font-smoothing:antialiased;padding:.4em;}
+  #board[hidden]{display:none;}
+  #title{font-size:1em;padding:.35em .7em;margin-bottom:.35em;border-radius:.45em;background:rgba(var(--panel),var(--bg));width:max-content;max-width:100%;}
+  #title:empty{display:none;}
+  #rows{display:flex;flex-direction:column;gap:.28em;width:max-content;min-width:22em;max-width:100%;}
+  .row{display:flex;align-items:center;gap:.55em;height:2.5em;padding:0 .8em 0 .4em;border-radius:.45em;background:rgba(var(--panel),var(--bg));white-space:nowrap;}
+  .rank{flex:none;min-width:1.75em;height:1.75em;padding:0 .35em;border-radius:.35em;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.16);font-variant-numeric:tabular-nums;}
+  .r1 .rank{background:#F4C542;color:#3A2A00;text-shadow:none;}
+  .r2 .rank{background:#CBD5E1;color:#1E293B;text-shadow:none;}
+  .r3 .rank{background:#D08B54;color:#2E1600;text-shadow:none;}
+  .name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:1.12em;line-height:1.5;}
+  .mark{--e:2.3em;flex:none;width:var(--e);height:calc(var(--e) * .765);overflow:hidden;}
+  .mark img{display:block;width:calc(var(--e) * 4);max-width:none;margin:calc(var(--e) * -.687) 0 0 calc(var(--e) * -1.5);}
+  .tier{flex:none;min-width:6.1em;font-size:.86em;color:#DCE5F2;}
+  .lp{flex:none;min-width:3.6em;text-align:right;font-size:1.12em;font-variant-numeric:tabular-nums;}
+  .none .lp{display:none;}
+  /* 가로 한 줄 */
+  body.bar #rows{flex-direction:row;flex-wrap:wrap;min-width:0;width:auto;}
+  body.bar .row{padding-right:.7em;}
+  body.bar .name{flex:none;max-width:9em;}
+  body.bar .tier,body.bar .lp{min-width:0;}
+  #msg{font-size:16px;padding:.6em .9em;border-radius:.5em;background:rgba(14,18,28,.85);width:max-content;max-width:100%;}
+  #msg[hidden]{display:none;}
+</style>
+</head>
+<body>
+<div id="board" hidden><div id="title"></div><div id="rows"></div></div>
+<div id="msg" hidden></div>
+<script>
+(function(){
+  "use strict";
+  var TIERS = { IRON:'아이언', BRONZE:'브론즈', SILVER:'실버', GOLD:'골드', PLATINUM:'플래티넘', EMERALD:'에메랄드', DIAMOND:'다이아몬드', MASTER:'마스터', GRANDMASTER:'그랜드마스터', CHALLENGER:'챌린저' };
+  var MARK = 'https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-'; // 작업실 티어 칸과 같은 그림
+  var EVERY = 20 * 1000;
+  var $ = function(id){ return document.getElementById(id); };
+  var k = new URLSearchParams(location.search).get('k') || '';
+  var ver = '', app = null, timer = null, els = {}; // els: 사람 → 그 사람 줄
+
+  function make(r){
+    var el = document.createElement('div');
+    el.innerHTML = '<span class="rank"></span><span class="name"></span><span class="mark"><img alt="" referrerpolicy="no-referrer"></span><span class="tier"></span><span class="lp"></span>';
+    var o = { el: el, q: function(c){ return el.querySelector('.'+c); }, lp: null };
+    var img = el.querySelector('img');
+    img.onerror = function(){ img.parentNode.style.display = 'none'; }; // 그림을 못 받으면 글자만
+    img.onload = function(){ img.parentNode.style.display = ''; };
+    return o;
+  }
+  function paint(o, r){
+    o.el.className = 'row' + (r.rank && r.rank < 4 ? ' r' + r.rank : '') + (r.tier ? '' : ' none');
+    o.q('rank').textContent = r.rank || '-';
+    o.q('name').textContent = r.name;
+    o.q('tier').textContent = r.tier ? (TIERS[r.tier] || r.tier) + (r.div ? ' ' + r.div : '') : '배치 전';
+    var t = r.tier + r.div + '/' + r.lp;
+    if (o.lp !== null && o.lp !== t && o.q('lp').animate) o.q('lp').animate([{ color:'#FFE27A', transform:'scale(1.25)' }, { color:'#fff', transform:'none' }], { duration: 1600, easing:'ease-out' });
+    o.lp = t;
+    o.q('lp').textContent = r.lp + '점';
+    var img = o.el.querySelector('img');
+    if (!r.tier) o.q('mark').style.display = 'none';
+    else if (o.tier !== r.tier) img.src = MARK + r.tier.toLowerCase() + '.png';
+    o.tier = r.tier;
+  }
+  function draw(d){
+    document.body.className = d.opt.shape === 'bar' ? 'bar' : '';
+    document.documentElement.style.setProperty('--bg', d.opt.bg / 100);
+    document.documentElement.style.setProperty('--k', d.opt.size / 100);
+    $('title').textContent = d.opt.title;
+    $('board').hidden = !d.rows.length;
+    var box = $('rows'), before = {}, next = {};
+    Object.keys(els).forEach(function(id){ before[id] = els[id].el.getBoundingClientRect(); });
+    d.rows.forEach(function(r){
+      var o = els[r.id] || make(r);
+      paint(o, r); next[r.id] = o; box.appendChild(o.el);
+    });
+    Object.keys(els).forEach(function(id){ if (!next[id]) els[id].el.remove(); });
+    els = next;
+    // 순위가 바뀐 줄은 예전 자리에서 새 자리로 미끄러진다
+    d.rows.forEach(function(r){
+      var el = els[r.id].el, b = before[r.id];
+      if (!b || !el.animate) return;
+      var n = el.getBoundingClientRect(), x = b.left - n.left, y = b.top - n.top;
+      if (x || y) el.animate([{ transform:'translate('+x+'px,'+y+'px)' }, { transform:'none' }], { duration: 700, easing:'cubic-bezier(.2,.8,.2,1)' });
+    });
+  }
+  function say(t){ $('msg').textContent = t; $('msg').hidden = !t; }
+
+  async function poll(){
+    clearTimeout(timer);
+    var wait = EVERY;
+    try {
+      var res = await fetch('/api/lol-board/view?k=' + encodeURIComponent(k) + '&v=' + ver, { cache:'no-store' });
+      if (res.status === 403 || res.status === 401) {
+        $('board').hidden = true; ver = '';
+        say('점수판 주소가 바뀌었어요. 작업실에서 새 주소를 복사해 주세요.');
+      } else if (res.ok) {
+        var d = await res.json();
+        // 사이트가 새로 배포되면 이 화면도 새로 연다 (OBS 에서 따로 새로고침하지 않아도 되게)
+        if (app !== null && d.app && d.app !== app) { location.reload(); return; }
+        app = d.app;
+        say('');
+        if (!d.same) {
+          // 서버가 막 켜져 점수를 받는 중이면 지금 떠 있는 점수를 그대로 둔다
+          if (d.ready || !Object.keys(els).length) { draw(d); ver = d.v; }
+          if (!d.ready) { ver = ''; wait = 3000; }
+        }
+      }
+    } catch(e) { /* 인터넷이 끊기면 마지막 점수를 그대로 두고 다시 묻는다 */ }
+    clearTimeout(timer);
+    timer = setTimeout(poll, wait);
+  }
+  window.__poll = poll; // 설정 화면 미리보기가 바로 새로 그릴 때
+  poll();
+})();
+</script>
+</body>
+</html>

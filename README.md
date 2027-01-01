@@ -19,6 +19,7 @@ SOOP 스트리머 **이상호(lshooooo)** 방송 매니저들이 같이 쓰는 �
 | 📒 방송 일지 · 타임라인 | 달력 아래. 방송마다 시작 · 종료, 제목 변경, 최고 시청자, 🔥 채팅 폭발(1분에 40개 이상 + 앞 30분 평소의 2.5배)을 자동으로 적음. **📌 지금 표시**를 누르면 방송이 켜진 뒤 지난 시간(`3:24:10`)이 적히고 내용은 이어서 적음. ✎ 로 시각 · 내용 고치기, ＋ 시각 적어 넣기, 📋 보이는 줄 복사, 채팅 · 시청자 그래프, 후원 합계. 최근 방송 60개 |
 | 🏆 티어 · 최근 전적 | 날짜 미정 일정 아래. 탭 **롤 / FC온라인**. **FC온라인**: 이상호 등급 · 선발 11명(목록 · 바둑알) · 최근 공식경기 · 스트리머 맞대결 (숲뿌리그 선수 창과 같은 `lgPfHTML`, `GET /api/asdfc/lshooooo`). **롤**: 이상호 계정 두 개의 티어 마크 · 솔랭 티어 · 점수 · 이번 시즌 승패와 최근 10판(챔피언 · 승패 · KDA · CS · 시각, 처음엔 5판만 보이고 더 보기). 아이디 앞 그림으로 구별: 롤 = 소환사의 협곡 지도(`icons/game-lol.png`, 라이엇 미니맵), 롤체 = 펭귄(`icons/game-tft.png`, 롤체지지 아이콘). 이상호93#KR1 전적 아래에 **롤체 티어**(티어 마크 · 점수 · 지금 세트 판수 · 평균 등수 · 지난 랭크 티어 · **최근 10경기 등수와 점수 변화**, 롤체 글자를 누르면 롤체지지). 10분에 한 번 받고 ⟳ 새로고침으로 바로 다시 (1분에 한 번). 아이디를 누르면 딥롤 전적. PC에서는 **⧉ 띄워 보기**로 메모장처럼 따로 띄워 위쪽 띠로 옮기고 ◢ 모서리로 크기 조절 (자리 · 크기는 브라우저마다 기억, 메모장과 같이 띄울 수 있음) |
 | 🧰 편의 도구 | 롤 티어 · 최근 전적 아래 (예전 SLL 자리). 탭 세 개, 카드 접기, PC에서는 **⧉ 띄워 보기**. **🧮 계산기**: 식 입력 · 버튼 · 계산 기록 (`200+10%` 는 220). **🗳️ 투표**: 채팅에 번호만 친 것(1 · 1번 · 111)을 한 아이디당 한 표로 셈, 다시 치면 나중 것으로 바뀜, 항목 2~9개(번호 칸마다 하나씩, 엔터로 다음 칸, 여러 줄 붙여넣기는 칸별로 나눔) · 제한 시간, 안내 문구 · 결과 복사(채팅은 직접 붙여넣기), 매니저 모두 같이 봄, **⛶ 전체 화면**(투표 만들기부터 됨, 질문 · 남은 시간 · 막대를 크게, 끝내기 · 지우기는 버튼을 두 번 누름: 확인 창을 띄우면 전체 화면이 풀려서). **🪜 사다리**: 네이버 사다리 타기처럼 인원(2~20명) → 위에 이름 · 아래에 결과 → 시작 → 캐릭터를 누르면 길을 따라 내려감, 전체 결과 보기 · 다시 하기 · 결과 복사 · **⛶ 전체 화면**(Esc 로 나가기, 안 되는 기기는 창 가득). 도착 자리를 먼저 고르게 섞어 정하고 가로줄을 그에 맞춰 그려서 모두 같은 확률, 이름 · 결과는 브라우저마다 기억. 전체 화면 중에는 작업실 자동 다시 그리기를 미룸(다시 그리면 전체 화면이 풀림). (타이머 · 자주 쓰는 문구 · 별풍선 환산 · 나누기 · 팀 나누기 · D-day 는 2026-12-27 에 넣었다가 바로 뺌, 코드는 커밋 `f41842c`) |
+| 🏆 롤 점수판 (`/lol-board.html`) | 스트리머 이름을 넣으면(쉼표 · 줄바꿈으로 여러 명, 20명까지) 롤 솔랭 점수와 **순위**를 방송 화면에 띄움. 딥롤의 스트리머 · 프로 정보에서 찾고, 계정이 여러 개면 **가장 최근에 플레이한 한국 서버 계정**을 씀. 똑같은 이름이 없으면 비슷한 이름을 골라 넣기. 방송에 보일 이름 고치기, 제목 · 세로 목록/가로 한 줄 · 글씨 크기 · 배경 진하기, 미리보기. **송출 주소**(`/lol-overlay.html?k=열쇠`)를 OBS 브라우저 소스에 넣으면 로그인 없이 점수판만 나오고(배경 투명), 순위가 바뀌면 줄이 움직임. 주소가 알려지면 **새 주소로 바꾸기**. 마스터 이상은 티어 이름과 상관없이 점수 순 |
 | 🎮 SLL (SOOP 롤 리그) | **지금은 화면에서 뺌** (2026-12-27 대회 끝, `index.html` 의 `SLL_ON = false`. 다음 대회 때 `true` 로 바꾸면 다시 나옴). 제목 줄 **📈 스크림 지표**(https://sll-2026-winter.26sll.workers.dev/, 새 창) · 롤 티어 · 최근 전적 아래. SOOP e스포츠(GGGL) 대회 페이지의 **대진 · 점수 · 참가 선수**를 자동으로 받아 옴(3분마다). 이상호 팀은 초록, 맨 위에 **이상호 팀 · 다음 경기**. **탭 없이 대진표만** (예전 일정 · 대진, 참가팀 탭은 대진표 · 대진 상세 창에 다 있어서 뺌): SOOP e스포츠 대회 페이지 "대진/일정" 모양 그대로 — 단계(8강 / 4강/결승) 글자 탭 · 진행방식(DUAL = 더블 엘리미네이션, SINGLE = 싱글 엘리미네이션) · 조(A조/B조) 알약 버튼 · 위 승자조 / 아래 패자조 라운드(날짜 · 1R Bo3 머리글), 경기 칸(승자 결승전 등 · 날짜 · BoN) · 팀 칸(로고 = 참가 신청 팀 이미지 `img`, 없으면 대회 페이지처럼 팀 이름 끝 두 글자 색 칸 · 색은 이름 글자 코드 합 % 12) · 점수 · 미정은 TBD, 경기 칸 사이 연결선, **팀 칸 · 팀 이름을 누르면** 대회 페이지 "대진 상세"와 같은 창("8강 : A조 : 1R" · 두 팀 로고 VS · 포지션별 선수 사진 · 닉네임 · 팀장 🏅 · 롤 아이디(누르면 딥롤 전적) `openSllVs`). **선수 이름 · 사진을 누르면 SOOP 방송국**(`sooplive.com/station/아이디`), 사진은 `profile.img.sooplive.com/LOGO/앞두글자/아이디/아이디.jpg` (없으면 기본 얼굴) (`sllBracketHTML`, 색은 `--gb-*` 대회 페이지 색 그대로라 밝은/어두운 모드 같음). 대진 상세 창을 띄운 채로 **메모장을 같이 쓸 수 있음**(메모장이 어두운 배경 위로 올라오고 창은 메모장 반대쪽 빈 곳으로 비킴, 옆 공간이 560px 안 되면 그대로, 메모 탭을 바꾸거나 화면을 다시 그려도 창은 안 닫힘, `placeGvModal`). 대진 상세 창의 롤 아이디는 누르면 딥롤 전적 (롤 아이디가 여러 개면 모두, 태그 없는 것은 글자만). 딥롤에서 솔랭 티어 · 프로/스트리머 이름을 받아 오던 것은 2026-12-13에 뺌 (코드는 커밋 `ac35497` 의 `sll.js` '---- 딥롤 ----' · `sllLolHTML` · `sllProHTML`). 신청서에 잘못 적힌 아이디는 `sll.js` 의 `LOL_FIX` 에 바로잡아 넣음(예: 서도일 도니언#7777 → 도니언#kkkk). '🔗 대회 페이지' 링크, 카드 접기. **출처 표시**: 위 줄에 SOOP e스포츠(GGGL, 대회 페이지 링크), 대진표 아래 출처 줄에 선수 · 롤 아이디는 SOOP e스포츠 참가 신청서. 다음 대회는 `sll.js` 의 `SLL_IDX` 만 바꾸면 됨 |
 | 메모장 | 페이지(탭)별 메모, 탭 순서 변경. **여러 명이 동시에 같이 쓰기**: 치다가 0.7초 쉬면(계속 쳐도 2.5초마다) 저장, 보고 있는 화면은 2초마다 `GET /api/memo/:id?rev=` 로 바뀐 글만 받아 글칸에 합쳐 넣음(커서 유지). 저장할 때 고치기 시작한 원래 글(base)을 같이 보내 서버가 그 사이 다른 사람이 고친 것과 합침(`mergeText`, 고친 곳이 겹치면 둘 다 남김). 서버는 메모를 메모리에 들고 저장을 한 줄로 차례 처리(`memoLock`). 지금 쓰는 다른 매니저는 아래에 ✏️ 이름. **한글 조합 중에는** 화면을 다시 그리거나 글칸 값을 바꾸지 않고 조합이 끝난 뒤로 미룸 (예전 "마지막 글자가 지워지는" 문제: 5분 자동 저장 동안 남의 화면에 있던 옛 글이 통째로 덮어써서 방금 쓴 글이 사라졌음). PC 는 오른쪽 칸(원래 자리) 또는 **⧉ 띄워 보기**로 오른쪽에 겹쳐 보기 창 (↙ 원래 자리로). 겹쳐 보기 창은 글자 변환 창처럼 **위쪽 띠를 끌어 옮기고 ◢ 모서리로 크기 조절**(따로 켜고 끌 필요 없음), 띠에 '기본 위치로' · '↙ 원래 자리로'(위치·크기는 브라우저마다 기억). 20초 동기화 때도 스크롤·커서 위치를 유지하고, 입력 중이면 다시 그리지 않음. 폰은 화면 안에서 접기/펼치기 |
 | 🔤 글자 변환 | 메모장 제목 옆. 꾸민 글자 30가지로 바꿔 복사, ☆ 즐겨찾기. 창 제목 옆에 '🔗 유니코드 변환' 외부 사이트 링크. **떠 있는 창**이라 띄운 채로 메모장·작업실을 같이 쓸 수 있고, 제목 줄을 끌어서 옮기고 ◢ 모서리로 크기 조절(자리·크기는 브라우저에 기억) |
@@ -194,6 +195,7 @@ soop-ws.js       최소 WebSocket 클라이언트
 keepawake.js     Render 잠들기 방지
 tools.js         🧰 편의 도구 중 같이 보는 채팅 투표 (채팅은 watch.js 의 onChatLine 으로 받음)
 lol-tier.js      🏆 이상호 롤 솔랭 티어 · 최근 전적 (라이엇 API · 딥롤, 계정은 맨 위 ACCOUNTS) · 롤체 티어 (tactics.tools, TFT)
+lol-board.js     🏆 롤 점수판 (딥롤 스트리머 정보, RIOT_API_KEY 가 있으면 점수만 라이엇. 화면이 열려 있을 때만 2분마다)
 soop-search.user.js  SOOP 채팅 참여 인원 검색칸 스크립트 틀 (/soop-search.user.js 가 열쇠를 넣어 내려줌)
 soop-watch.user.js   SOOP 채팅창 주의 시청자 표시 스크립트 틀 (/soop-watch.user.js)
 soop-kick.user.js    강퇴한 매니저 확인 스크립트 틀 (/soop-kick.user.js)
@@ -212,6 +214,8 @@ public/
   tools.js · tools.css 🧰 편의 도구 화면 (계산기 · 사다리는 여기서만 돎)
   roulette.html        후원 룰렛 명단
   marble.js            🔮 구슬 레이스 (맵 3가지 · 물리 · 그리기)
+  lol-board.html       롤 점수판 설정
+  lol-overlay.html     롤 점수판 송출 화면 (OBS)
   watch.html           채팅 관리: 제재 기록 · 시청자 검색 · 주의 시청자 · 금지 단어
   soop-search.html     SOOP 스크립트 설치 안내 (기본 = 검색칸, ?t=watch = 주의 시청자 표시)
   viewers.html         예전 주소 → watch.html 로 이동
@@ -246,6 +250,8 @@ public/
 | `GET /api/push/key` · `POST /api/push/subscribe·unsubscribe·me·test` | 🔔 방송 알림 구독 |
 | `POST /api/league-score` | 숲뿌리그 스코어 저장·지우기 (`{key, a, b}`, key 는 경기 날짜·왼쪽·오른쪽 선수, a·b 가 null 이면 지움) |
 | `GET /api/lol` · `POST /api/lol/refresh` | 이상호 롤 티어 · 최근 전적 · 지금 다시 받기 (1분에 한 번) |
+| `GET /api/lol-board` · `POST·DELETE /api/lol-board/names` · `POST /api/lol-board/label·opt·key·refresh` | 롤 점수판 명단 · 이름 넣기/빼기 · 보이는 이름 · 모양 · 송출 주소 바꾸기 · 점수 새로 받기 (20초에 한 번) |
+| `GET /api/lol-board/view?k=&v=` | 송출 화면용 점수 · 순위 (로그인 대신 열쇠, 20초마다. 안 바뀌었으면 `{same:true}`) |
 | `GET /api/tools` · `GET /api/tools/poll` | 채팅 투표 (두 번째는 투표 탭을 보고 있을 때 2초마다). 첫 번째는 `/api/managers` 의 `toolsRev` 가 바뀌었을 때만 다시 받음 |
 | `POST·DELETE /api/tools/poll` · `POST /api/tools/poll/stop` | 투표 시작 · 결과 지우기 · 끝내기. 표는 따로 저장하지 않고, 도중에 서버가 다시 켜지면 채팅 기록으로 다시 셈 |
 | `GET /api/asdfc/:slug` | 숲뿌리그 선수 정보 · 티어 칸 FC온라인 탭 (asdfc.kr + 넥슨 Open API, 30분 캐시, `?force=1` 은 1분에 한 번) |
@@ -259,7 +265,7 @@ public/
 - **못 읽은 값은 덮어쓰지 않음**: 읽기에 실패하면 화면엔 기본값을 보여 주지만, 그 키는 다시 읽힐 때까지 저장을 막음 (기본값으로 진짜 메모·일정이 지워지지 않게).
 - 처리 안 된 오류(`unhandledRejection`)는 기록만 하고 서버는 계속 돎. 최근 10분 안에 저장소 오류가 있으면 작업실 맨 위에 빨간 경고 띠 (`/api/state` 의 `storeError`).
 
-`events`, `unscheduled`, `memos`, `files`·`file_<id>`, `notices`, `meta`, `sanctionRules`, `patchNotes`·`patchNotesAdded`·`patchNotesAddedLines`, `rouletteSet`(설정) · `rouletteEntries`(명단, 해시) · `rouletteSecLines`(전자비서, 목록) · `rouletteLogLines`(후원 기록, 목록), `donationLines`(후원 장부, 목록) · `donationCasts`, `bwSanctions`(제재된 금지 단어 채팅, 한 명에 한 칸), `diaryCasts`(방송 일지, 방송마다 한 칸) · `diaryMarks`(📌 표시, 하나에 한 칸), `watchlist`, `watchAlertLines`(목록) · `watchAlertSeq`, `watchChatIds` · `watchChat_<id>`(목록), `bannedWords`, `chatLines`(목록) · `viewerHistoryH`(해시), `auditLog`, `backups`·`backup:<id>`, `pushSubs`, `pushLast`, `vapidKeys`, `leagueScores`, `toolPoll`
+`events`, `unscheduled`, `memos`, `files`·`file_<id>`, `notices`, `meta`, `sanctionRules`, `patchNotes`·`patchNotesAdded`·`patchNotesAddedLines`, `lolBoard`(롤 점수판 명단 · 모양 · 열쇠), `rouletteSet`(설정) · `rouletteEntries`(명단, 해시) · `rouletteSecLines`(전자비서, 목록) · `rouletteLogLines`(후원 기록, 목록), `donationLines`(후원 장부, 목록) · `donationCasts`, `bwSanctions`(제재된 금지 단어 채팅, 한 명에 한 칸), `diaryCasts`(방송 일지, 방송마다 한 칸) · `diaryMarks`(📌 표시, 하나에 한 칸), `watchlist`, `watchAlertLines`(목록) · `watchAlertSeq`, `watchChatIds` · `watchChat_<id>`(목록), `bannedWords`, `chatLines`(목록) · `viewerHistoryH`(해시), `auditLog`, `backups`·`backup:<id>`, `pushSubs`, `pushLast`, `vapidKeys`, `leagueScores`, `toolPoll`
 
 ---
 

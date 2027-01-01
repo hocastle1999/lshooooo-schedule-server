@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ko" data-season="winter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>롤 점수판</title>
+<link rel="icon" type="image/png" href="/icons/game-lol.png">
+<style>
+  :root{
+    --bg:#F4F5F3; --surface:#FFFFFF; --surface-2:#EBEDEA; --border:#DADDD8; --text:#161A17; --text-dim:#5B655E;
+    --accent:#0E9C8A; --accent-ink:#04352F; --accent-soft:#D9F2EC; --on-accent:#FFFFFF; --warm-soft:#FBE7CE; --danger:#C24545; --ok:#1F9D55;
+    --shadow:0 1px 2px rgba(20,24,22,.06), 0 8px 24px -12px rgba(20,24,22,.18);
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#12151A; --surface:#191E24; --surface-2:#20262E; --border:#2B333C; --text:#EDF1F4; --text-dim:#8D99A6;
+      --accent:#33D9C2; --accent-ink:#C9FBF3; --accent-soft:#173A36; --on-accent:#04211D; --warm-soft:#3A2A14; --danger:#E17777; --ok:#4ADE80;
+      --shadow:0 1px 2px rgba(0,0,0,.3), 0 12px 28px -14px rgba(0,0,0,.6);
+      color-scheme:dark;
+    }
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);}
+  body{font-family:"Gothic A1","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;}
+  #app{max-width:1180px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:18px;}
+  .brand{display:flex;flex-direction:column;gap:4px;}
+  .brand .eyebrow{font-size:11px;letter-spacing:.14em;color:var(--accent);font-weight:700;text-decoration:none;}
+  .brand .eyebrow:hover{text-decoration:underline;}
+  .brand h1{font-weight:800;font-size:clamp(22px,4vw,30px);margin:0;letter-spacing:-.01em;}
+  .brand p{margin:0;color:var(--text-dim);font-size:13px;}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start;}
+  @media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr);}}
+  .col{display:flex;flex-direction:column;gap:18px;min-width:0;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:16px;min-width:0;}
+  .card h2{font-weight:800;font-size:16px;margin:0 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .badge{font-size:11.5px;font-weight:600;color:var(--text-dim);background:var(--surface-2);padding:2px 8px;border-radius:6px;}
+  label.field{display:block;font-size:12.5px;color:var(--text-dim);margin:14px 0 5px;font-weight:600;}
+  input[type=text],textarea{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:10px;font:inherit;font-size:14px;background:var(--surface-2);color:var(--text);}
+  textarea{min-height:64px;resize:vertical;line-height:1.5;}
+  input[type=text]:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;}
+  input[type=range]{width:100%;accent-color:var(--accent);margin:4px 0;}
+  button{font:inherit;cursor:pointer;}
+  .btn{border:1px solid var(--border);background:var(--surface-2);color:var(--text);border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:6px;}
+  .btn:hover{border-color:var(--accent);color:var(--accent);}
+  .btn:disabled{opacity:.55;cursor:default;}
+  .btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);font-weight:800;}
+  .btn.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent);}
+  .btn.main:hover{color:var(--on-accent);filter:brightness(1.08);}
+  .right{margin-left:auto;}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;}
+  .hint{font-size:12px;color:var(--text-dim);margin-top:10px;line-height:1.6;}
+  .note{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--warm-soft);font-size:13px;line-height:1.6;}
+  .note:empty{display:none;}
+  .note .actions{margin-top:4px;}
+  .note .btn{padding:5px 10px;}
+  .p{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--border);}
+  .p:first-child{border-top:0;}
+  .p .no{font-weight:800;text-align:center;color:var(--accent);font-variant-numeric:tabular-nums;}
+  .p .who{min-width:0;}
+  .p .who input{padding:5px 8px;font-weight:800;max-width:220px;}
+  .p small{display:block;color:var(--text-dim);font-size:12px;line-height:1.5;margin-top:3px;overflow-wrap:anywhere;}
+  .p .bad{color:var(--danger);}
+  .p .sc{text-align:right;font-weight:800;font-size:14px;white-space:nowrap;}
+  .p .sc button{display:block;margin:4px 0 0 auto;padding:2px 8px;font-size:12px;border-radius:7px;}
+  .p .sc button:hover{border-color:var(--danger);color:var(--danger);}
+  .empty{color:var(--text-dim);font-size:13px;text-align:center;padding:24px 8px;}
+  .view{position:relative;height:420px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:linear-gradient(135deg,#35506B,#6B8F71 55%,#C9B27A);}
+  .view iframe{width:100%;height:100%;border:0;display:block;color-scheme:light;}
+  ol{margin:0;padding-left:20px;font-size:13.5px;line-height:1.8;}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:13px;font-weight:600;padding:9px 16px;border-radius:999px;box-shadow:var(--shadow);z-index:30;pointer-events:none;}
+</style>
+<link rel="stylesheet" href="/winter.css">
+</head>
+<body>
+<script src="/winter.js"></script>
+<div id="app">
+  <div class="brand">
+    <a class="eyebrow" href="/">← 이상호 매니저 작업실</a>
+    <h1>🏆 롤 점수판</h1>
+    <p>스트리머 이름을 넣으면 롤 솔랭 점수와 순위를 방송 화면에 띄워요.</p>
+  </div>
+  <div class="layout">
+    <div class="col">
+      <section class="card">
+        <h2>스트리머 <span class="badge" id="count">0명</span><button type="button" class="btn right" id="refresh">⟳ 점수 새로 받기</button></h2>
+        <form id="addForm">
+          <textarea id="names" aria-label="스트리머 이름" placeholder="이상호, 괴물쥐, 한동숙"></textarea>
+          <div class="actions"><button class="btn main" id="addBtn">명단에 넣기</button><span class="hint" style="margin:0;">여러 명은 쉼표나 줄바꿈으로 나눠 주세요.</span></div>
+        </form>
+        <div class="note" id="note" role="status"></div>
+        <div id="list" style="margin-top:12px;"></div>
+        <div class="hint">딥롤에 등록된 스트리머 · 프로만 찾을 수 있어요. 롤 계정이 여러 개면 가장 최근에 플레이한 계정의 점수를 보여 줘요. 이름 칸을 고치면 방송에 보이는 이름만 바뀌어요.</div>
+      </section>
+    </div>
+    <div class="col">
+      <section class="card">
+        <h2>미리보기 <span class="badge">방송에서는 뒤가 투명해요</span></h2>
+        <div class="view"><iframe id="frame" title="송출 화면 미리보기"></iframe></div>
+        <label class="field" for="title">제목 (비우면 안 보여요)</label>
+        <input type="text" id="title" maxlength="30">
+        <label class="field">모양</label>
+        <div class="actions" style="margin-top:0;" id="shapes">
+          <button type="button" class="btn" data-shape="list">세로 목록</button>
+          <button type="button" class="btn" data-shape="bar">가로 한 줄</button>
+        </div>
+        <label class="field" for="size">글씨 크기 <span id="sizeV"></span></label>
+        <input type="range" id="size" min="60" max="250" step="5">
+        <label class="field" for="bgr">배경 진하기 <span id="bgrV"></span></label>
+        <input type="range" id="bgr" min="0" max="100" step="5">
+      </section>
+      <section class="card">
+        <h2>방송에 띄우기</h2>
+        <ol>
+          <li>아래 <b>송출 주소 복사</b>를 눌러요.</li>
+          <li>OBS에서 <b>소스 추가 → 브라우저</b>를 고르고 URL 칸에 붙여 넣어요.</li>
+          <li>너비 · 높이는 <b>세로 목록 600 × 900</b>, <b>가로 한 줄 1900 × 200</b> 정도로 맞춰요.</li>
+        </ol>
+        <div class="actions">
+          <button type="button" class="btn main" id="copy">송출 주소 복사</button>
+          <a class="btn" id="open" target="_blank" rel="noopener">새 창으로 보기</a>
+          <button type="button" class="btn" id="newKey">새 주소로 바꾸기</button>
+        </div>
+        <div class="hint">송출 주소는 로그인 없이 열리고 점수판만 보여요. 주소가 알려졌다면 <b>새 주소로 바꾸기</b>를 눌러 주세요. 예전 주소는 바로 막히니 OBS에도 새 주소를 넣어야 해요.</div>
+      </section>
+    </div>
+  </div>
+</div>
+<script src="/auth.js"></script>
+<script src="/app-refresh.js"></script>
+<script>
+(function(){
+  "use strict";
+  var TIERS = { IRON:'아이언', BRONZE:'브론즈', SILVER:'실버', GOLD:'골드', PLATINUM:'플래티넘', EMERALD:'에메랄드', DIAMOND:'다이아몬드', MASTER:'마스터', GRANDMASTER:'그랜드마스터', CHALLENGER:'챌린저' };
+  var $ = function(id){ return document.getElementById(id); };
+  var D = null, optTimer = null, timer = null, CANDS = [];
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function toast(msg){
+    var old = document.querySelector('.toast'); if (old) old.remove();
+    var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 2600);
+  }
+  async function api(method, path, body){
+    var res = await fetch('/api/lol-board' + path, { method: method, headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined });
+    var d = await res.json().catch(function(){ return {}; });
+    if (!res.ok) throw new Error(d.error || '오류 ' + res.status);
+    return d;
+  }
+  function ago(t){
+    var m = Math.floor((D.now - t) / 60000);
+    return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.floor(m / 60) + '시간 전' : Math.floor(m / 1440) + '일 전';
+  }
+  function url(){ return location.origin + '/lol-overlay.html?k=' + encodeURIComponent(D.key); }
+  function rowHTML(r){
+    var d = r.d, ok = d && !d.err;
+    var sub = !d ? '점수를 받는 중이에요' : d.err ? '<span class="bad">' + esc(d.err) + '</span>' :
+      esc(d.acc) + ' · ' + (d.playedAt ? ago(d.playedAt) + ' 플레이' : '플레이 기록 없음') + (d.accounts > 1 ? ' · 계정 ' + d.accounts + '개 중 최근' : '') + ' · ' + ago(d.at) + ' 확인';
+    return '<div class="p"><div class="no">' + (r.rank ? r.rank + '위' : '-') + '</div>' +
+      '<div class="who"><input type="text" maxlength="20" data-label="' + esc(r.id) + '" value="' + esc(r.label) + '" aria-label="방송에 보일 이름">' +
+      '<small>' + (r.label !== r.q ? '딥롤 이름 ' + esc(r.q) + ' · ' : '') + sub + '</small></div>' +
+      '<div class="sc">' + (ok ? (d.tier ? esc(TIERS[d.tier] || d.tier) + (d.div ? ' ' + d.div : '') + ' ' + esc(d.lp) + '점' : '배치 전') : '') +
+      '<button type="button" class="btn" data-del="' + esc(r.id) + '" data-name="' + esc(r.label) + '">빼기</button></div></div>';
+  }
+  function draw(d){
+    var first = !D, keyWas = D && D.key;
+    D = d;
+    $('count').textContent = d.rows.length + '명 / ' + d.max + '명';
+    // 이름을 고치는 중이면 목록을 다시 그리지 않는다
+    if (!(document.activeElement && document.activeElement.hasAttribute('data-label'))) {
+      $('list').innerHTML = d.rows.length ? d.rows.map(rowHTML).join('') : '<div class="empty">아직 아무도 없어요. 위에 이름을 넣어 주세요.</div>';
+    }
+    if (!optTimer) {
+      if (document.activeElement !== $('title')) $('title').value = d.opt.title;
+      $('size').value = d.opt.size; $('bgr').value = d.opt.bg;
+      paintOpt(d.opt.shape);
+    }
+    $('open').href = url();
+    if (first || keyWas !== d.key) $('frame').src = url();
+    else if ($('frame').contentWindow && $('frame').contentWindow.__poll) $('frame').contentWindow.__poll();
+  }
+  function paintOpt(shape){
+    $('sizeV').textContent = $('size').value + '%'; $('bgrV').textContent = $('bgr').value + '%';
+    document.querySelectorAll('[data-shape]').forEach(function(b){ b.classList.toggle('on', b.dataset.shape === shape); b.setAttribute('aria-pressed', b.dataset.shape === shape); });
+  }
+  async function load(){
+    clearTimeout(timer);
+    var wait = 20000;
+    try { var d = await api('GET', ''); draw(d); if (d.busy) wait = 3000; }
+    catch(e) { if (!D) $('list').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
+    clearTimeout(timer); // 화면이 안 보일 때는 묻지 않는다
+    timer = setTimeout(function again(){ if (document.hidden) timer = setTimeout(again, 5000); else load(); }, wait);
+  }
+
+  function report(d, typed){
+    var h = [];
+    CANDS = [];
+    if (d.added.length) h.push('<div><b>' + esc(d.added.join(', ')) + '</b> 넣었어요.</div>');
+    if (d.dup.length) h.push('<div>' + esc(d.dup.join(', ')) + ' 이미 있어요.</div>');
+    d.missing.forEach(function(m){
+      if (!m.cands.length) { h.push('<div><b>' + esc(m.text) + '</b> 딥롤에 없어요. 방송국 이름과 똑같은지 확인해 주세요.</div>'); return; }
+      h.push('<div><b>' + esc(m.text) + '</b> 똑같은 이름이 없어요. 이 중에 있으면 눌러 주세요.</div><div class="actions">' + m.cands.map(function(c){
+        // 프로는 딥롤에 영어 이름으로 있어서, 방송에는 친 이름(룰러)을 그대로 보여 준다
+        CANDS.push({ q: c.q, st: c.st, label: c.st === 'pro' ? m.text : c.q });
+        return '<button type="button" class="btn" data-cand="' + (CANDS.length - 1) + '">' + esc(c.q) + (c.st === 'pro' ? ' (프로)' : '') + '</button>';
+      }).join('') + '</div>');
+    });
+    if (d.failed.length) h.push('<div><b>' + esc(d.failed.join(', ')) + '</b> 딥롤이 대답하지 않아 넣지 못했어요. 잠시 뒤 다시 넣어 주세요.</div>');
+    $('note').innerHTML = h.join('');
+  }
+  async function add(body){
+    $('addBtn').disabled = true; $('addBtn').textContent = '찾는 중…';
+    try {
+      var d = await api('POST', '/names', body);
+      if (body.text) $('names').value = d.failed.join(', ');
+      report(d); draw(d);
+    } catch(e) { $('note').textContent = e.message; }
+    $('addBtn').disabled = false; $('addBtn').textContent = '명단에 넣기';
+  }
+  $('addForm').addEventListener('submit', function(e){ e.preventDefault(); add({ text: $('names').value }); });
+  $('names').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('addForm').requestSubmit(); } });
+  $('note').addEventListener('click', function(e){ var b = e.target.closest('[data-cand]'); if (b) add(CANDS[b.dataset.cand]); });
+
+  $('list').addEventListener('click', async function(e){
+    var b = e.target.closest('[data-del]'); if (!b) return;
+    b.disabled = true;
+    try { draw(await api('DELETE', '/names?id=' + encodeURIComponent(b.dataset.del))); toast(b.dataset.name + ' 뺐어요'); }
+    catch(err) { b.disabled = false; toast(err.message); }
+  });
+  $('list').addEventListener('change', async function(e){
+    var id = e.target.getAttribute('data-label'); if (!id) return;
+    try { var d = await api('POST', '/label', { id: id, label: e.target.value }); draw(d); toast('이름을 바꿨어요'); }
+    catch(err) { toast(err.message); e.target.value = (D.rows.find(function(r){ return r.id === id; }) || {}).label || ''; }
+  });
+  $('list').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing && e.target.hasAttribute('data-label')) e.target.blur(); });
+
+  function saveOpt(change, wait){
+    clearTimeout(optTimer);
+    optTimer = setTimeout(async function(){
+      try { var d = await api('POST', '/opt', Object.assign({ title: $('title').value, size: $('size').value, bg: $('bgr').value }, change)); optTimer = null; draw(d); }
+      catch(e) { optTimer = null; toast(e.message); }
+    }, wait);
+  }
+  ['title','size','bgr'].forEach(function(id){ $(id).addEventListener('input', function(){ paintOpt(D && D.opt.shape); saveOpt({}, 400); }); });
+  $('shapes').addEventListener('click', function(e){ var b = e.target.closest('[data-shape]'); if (b && D) { D.opt.shape = b.dataset.shape; paintOpt(b.dataset.shape); saveOpt({ shape: b.dataset.shape }, 0); } });
+
+  $('refresh').addEventListener('click', async function(){
+    this.disabled = true;
+    try { draw(await api('POST', '/refresh')); toast('점수를 새로 받았어요'); } catch(e) { toast(e.message); }
+    this.disabled = false;
+  });
+  $('copy').addEventListener('click', async function(){
+    if (!D) return;
+    try { await navigator.clipboard.writeText(url()); toast('송출 주소를 복사했어요'); } catch(e) { toast('복사하지 못했어요. 새 창으로 열어서 주소를 복사해 주세요'); }
+  });
+  $('newKey').addEventListener('click', async function(){
+    if (!confirm('새 주소로 바꾸면 지금 OBS에 넣은 주소는 바로 안 나와요. 바꿀까요?')) return;
+    try { draw(await api('POST', '/key')); toast('새 주소로 바꿨어요. OBS에 다시 넣어 주세요'); } catch(e) { toast(e.message); }
+  });
+  load();
+})();
+</script>
+</body>
+</html>
