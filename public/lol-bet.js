@@ -23,7 +23,7 @@
   document.querySelectorAll('.team').forEach(function(el){
     var t = Number(el.dataset.team);
     el.innerHTML = '<h2><input type="text" maxlength="16" data-tname="' + t + '" aria-label="팀 이름"><span class="tot"></span></h2>' +
-      '<form class="addrow"><input type="text" aria-label="스트리머 이름" placeholder="' + (t ? '서도일, 앰비션, 룰러' : '클리드, 이상호, 괴물쥐') + '"><button class="btn main">넣기</button></form>' +
+      '<form class="addrow"><input type="text" aria-label="스트리머 이름" placeholder="클리드, 이상호, 서도일"><button class="btn main">넣기</button></form>' +
       '<div class="note" role="status"></div><div class="list" style="margin-top:8px;"></div>';
     var form = el.querySelector('form');
     LOL.finder({ form: form, input: form.querySelector('input'), btn: form.querySelector('button'), note: el.querySelector('.note'),
