@@ -13,6 +13,7 @@ const asdfc = require('./asdfc');
 const sll = require('./sll');
 const lolTier = require('./lol-tier');
 const lolBoard = require('./lol-board');
+const lolBet = require('./lol-bet');
 const tools = require('./tools');
 const donations = require('./donations');
 const diary = require('./diary');
@@ -81,6 +82,7 @@ asdfc.mount(app); // ⚽ 숲뿌리그 선수 정보 (asdfc.kr 스쿼드 · 공�
 sll.mount(app); // 🎮 SLL 대회 정보 (SOOP e스포츠 GGGL)
 lolTier.mount(app); // 🏆 이상호 롤 티어 · 최근 전적
 lolBoard.mount(app); // 🏆 롤 점수판 (스트리머 점수 · 순위를 방송 화면에)
+lolBet.mount(app); // ⚔️ 솔랭 내기 (팀 대 팀 결과표를 방송 화면에)
 tools.mount(app); // 🧰 편의 도구: 같이 보는 채팅 투표
 
 // 지금 돌고 있는 버전 (배포 확인용, /deploy-site 가 씀). Render 가 배포한 커밋을 RENDER_GIT_COMMIT 으로 넣어준다.
@@ -681,6 +683,7 @@ app.listen(PORT, () => {
   roulette.resume().catch((e) => console.error('[roulette] 복구 실패:', e.message));
   donations.resume();
   diary.resume();
+  lolBet.resume().catch((e) => console.error('[lol-bet] 복구 실패:', e.message)); // 내기 중이었으면 이어서
   watch.onExit(roulette.saveNow); // 서버가 꺼질 때 룰렛도 바로 저장
   // 투표는 채팅 기록으로 다시 세므로 채팅 기록을 읽은 다음에
   watch.resume().catch((e) => console.error('[watch] 복구 실패:', e.message)).then(() => tools.resume()).catch((e) => console.error('[tools] 복구 실패:', e.message));

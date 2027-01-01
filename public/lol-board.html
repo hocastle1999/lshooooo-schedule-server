@@ -74,6 +74,25 @@
   .p .sc{text-align:right;font-weight:800;font-size:14px;white-space:nowrap;}
   .p .sc button{display:block;margin:4px 0 0 auto;padding:2px 8px;font-size:12px;border-radius:7px;}
   .p .sc button:hover{border-color:var(--danger);color:var(--danger);}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;}
+  .tabs button{border:1px solid var(--border);background:var(--surface);color:var(--text-dim);border-radius:999px;padding:9px 18px;font-size:14px;font-weight:800;}
+  .tabs button[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);}
+  .layout[hidden],.btn[hidden],.addrow[hidden],.note[hidden]{display:none;}
+  .sel{width:100%;max-width:220px;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);color:var(--text);font:inherit;font-size:13.5px;}
+  /* 솔랭 내기 */
+  .team h2 input{flex:1 1 120px;max-width:220px;font-weight:800;}
+  .team[data-team="0"]{border-left:4px solid #3B82F6;}
+  .team[data-team="1"]{border-left:4px solid #EF4444;}
+  .team .tot{margin-left:auto;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;}
+  .addrow{display:flex;gap:8px;}
+  .addrow input{flex:1;min-width:0;}
+  .addrow .btn{flex:none;}
+  .team .p{grid-template-columns:minmax(0,1fr) auto;}
+  .fix{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;}
+  .fix label{font-size:12px;color:var(--text-dim);display:flex;align-items:center;gap:4px;}
+  .fix input{width:70px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font:inherit;font-size:13px;}
+  .p details summary{cursor:pointer;font-size:12px;color:var(--accent);margin-top:5px;}
+  #bView iframe{width:var(--w,1200px);height:calc(100% / var(--s,1));transform:scale(var(--s,1));transform-origin:0 0;}
   .empty{color:var(--text-dim);font-size:13px;text-align:center;padding:24px 8px;}
   .view{position:relative;height:420px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:linear-gradient(135deg,#35506B,#6B8F71 55%,#C9B27A);}
   .view iframe{width:100%;height:100%;border:0;display:block;color-scheme:light;}
@@ -88,9 +107,13 @@
   <div class="brand">
     <a class="eyebrow" href="/">← 이상호 매니저 작업실</a>
     <h1>🏆 롤 점수판</h1>
-    <p>스트리머 이름을 넣으면 롤 솔랭 점수와 순위를 방송 화면에 띄워요.</p>
+    <p>스트리머 이름을 넣으면 롤 솔랭 점수와 내기 결과를 방송 화면에 띄워요.</p>
   </div>
-  <div class="layout">
+  <div class="tabs" role="tablist" id="tabs">
+    <button type="button" role="tab" data-tab="rank" aria-selected="true">1 점수 순위</button>
+    <button type="button" role="tab" data-tab="bet" aria-selected="false">2 솔랭 내기</button>
+  </div>
+  <div class="layout" id="tab-rank">
     <div class="col">
       <section class="card">
         <h2>스트리머 <span class="badge" id="count">0명</span><button type="button" class="btn right" id="refresh">⟳ 점수 새로 받기</button></h2>
@@ -133,33 +156,71 @@
       </section>
     </div>
   </div>
+
+  <div class="layout" id="tab-bet" hidden>
+    <div class="col">
+      <section class="card">
+        <h2>내기 <span class="badge" id="bState">준비 중</span></h2>
+        <label class="field" style="margin-top:0;">승부 기준</label>
+        <div class="actions" style="margin-top:0;" id="bMode">
+          <button type="button" class="btn" data-mode="lp">오른 점수 합계</button>
+          <button type="button" class="btn" data-mode="win">이긴 판수</button>
+        </div>
+        <label class="field" for="bGames">한 사람이 할 판수</label>
+        <select id="bGames" class="sel"></select>
+        <div class="actions" id="bBtns" style="margin-top:14px;">
+          <button type="button" class="btn main" id="bStart">내기 시작</button>
+          <button type="button" class="btn main" id="bEnd">내기 끝내기</button>
+          <button type="button" class="btn" id="bReset">새 내기 준비</button>
+        </div>
+        <div class="hint" id="bHint"></div>
+      </section>
+      <section class="card team" data-team="0"></section>
+      <section class="card team" data-team="1"></section>
+    </div>
+    <div class="col">
+      <section class="card">
+        <h2>미리보기 <span class="badge">방송에서는 뒤가 투명해요</span></h2>
+        <div class="view" id="bView"><iframe id="bFrame" title="솔랭 내기 송출 화면 미리보기"></iframe></div>
+        <label class="field">모양</label>
+        <div class="actions" style="margin-top:0;" id="bShapes">
+          <button type="button" class="btn" data-bshape="side">두 팀 나란히</button>
+          <button type="button" class="btn" data-bshape="stack">위아래로</button>
+        </div>
+        <label class="field" for="bSize">글씨 크기 <span id="bSizeV"></span></label>
+        <input type="range" id="bSize" min="60" max="250" step="5">
+        <label class="field" for="bBg">배경 진하기 <span id="bBgV"></span></label>
+        <input type="range" id="bBg" min="0" max="100" step="5">
+      </section>
+      <section class="card">
+        <h2>방송에 띄우기</h2>
+        <ol>
+          <li>아래 <b>내기 송출 주소 복사</b>를 눌러요. 점수 순위와 주소가 달라요.</li>
+          <li><b>프릭샷</b>은 아래쪽 소스 칸의 <b>➕ → 웹 URL</b>, <b>OBS</b>는 <b>소스 추가 → 브라우저</b>를 고르고 URL 칸에 붙여 넣어요.</li>
+          <li>너비 · 높이는 <b>나란히 1200 × 400</b>, <b>위아래 620 × 700</b> 정도로 맞춰요.</li>
+        </ol>
+        <div class="actions">
+          <button type="button" class="btn main" id="bCopy">내기 송출 주소 복사</button>
+          <a class="btn" id="bOpen" target="_blank" rel="noopener">새 창으로 보기</a>
+        </div>
+      </section>
+    </div>
+  </div>
 </div>
 <script src="/auth.js"></script>
 <script src="/app-refresh.js"></script>
+<script src="/lol-find.js"></script>
 <script>
 (function(){
   "use strict";
-  var TIERS = { IRON:'아이언', BRONZE:'브론즈', SILVER:'실버', GOLD:'골드', PLATINUM:'플래티넘', EMERALD:'에메랄드', DIAMOND:'다이아몬드', MASTER:'마스터', GRANDMASTER:'그랜드마스터', CHALLENGER:'챌린저' };
   var $ = function(id){ return document.getElementById(id); };
-  var D = null, optTimer = null, timer = null, CANDS = [];
-  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
-  function toast(msg){
-    var old = document.querySelector('.toast'); if (old) old.remove();
-    var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
-    document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 2600);
-  }
-  async function api(method, path, body){
-    var res = await fetch('/api/lol-board' + path, { method: method, headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined });
-    var d = await res.json().catch(function(){ return {}; });
-    if (!res.ok) throw new Error(d.error || '오류 ' + res.status);
-    return d;
-  }
+  var D = null, optTimer = null, timer = null;
+  var esc = LOL.esc, toast = LOL.toast, tierText = LOL.tierText, api = LOL.caller('/api/lol-board');
   function ago(t){
     var m = Math.floor((D.now - t) / 60000);
     return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.floor(m / 60) + '시간 전' : Math.floor(m / 1440) + '일 전';
   }
   function url(){ return location.origin + '/lol-overlay.html?k=' + encodeURIComponent(D.key); }
-  function tierText(a){ return a.tier ? (TIERS[a.tier] || a.tier) + (a.div ? ' ' + a.div : '') + ' ' + a.lp + '점' : '배치 전'; }
   // 계정이 여러 개면 고르는 칸 (맨 위 = 자동)
   function accHTML(r){
     var l = r.d && r.d.accounts;
@@ -208,66 +269,7 @@
     timer = setTimeout(function again(){ if (document.hidden) timer = setTimeout(again, 5000); else load(); }, wait);
   }
 
-  function report(d, typed){
-    var h = [];
-    CANDS = [];
-    if (d.added.length) h.push('<div><b>' + esc(d.added.join(', ')) + '</b> 넣었어요.</div>');
-    if (d.dup.length) h.push('<div>' + esc(d.dup.join(', ')) + ' 이미 있어요.</div>');
-    d.missing.forEach(function(m){
-      h.push('<div class="miss"><div><b>' + esc(m.text) + '</b> ' + (m.cands.length ? '똑같은 이름이 없어요. 이 중에 있으면 눌러 주세요.' : '딥롤에 없는 이름이에요.') + '</div>' + (m.cands.length ? '<div class="actions">' + m.cands.map(function(c){
-        // 프로는 딥롤에 영어 이름으로 있어서, 방송에는 친 이름(룰러)을 그대로 보여 준다
-        CANDS.push({ q: c.q, st: c.st, label: c.st === 'pro' ? m.text : c.name });
-        return '<button type="button" class="btn" data-cand="' + (CANDS.length - 1) + '">' + esc(c.name) + (c.st === 'pro' ? ' (프로)' : '') + '</button>';
-      }).join('') + '</div>' : '') +
-        '<div style="margin-top:8px;">' + (m.cands.length ? '없으면 ' : '') + '롤 닉네임으로 직접 넣어 주세요.</div>' +
-        '<form><label>스트리머 이름<input type="text" name="label" maxlength="20" required value="' + esc(m.text) + '"></label>' +
-        '<label>롤 닉네임#태그<input type="text" name="riot" maxlength="40" required placeholder="이상호93#KR1" autocomplete="off"></label>' +
-        '<button class="btn main">찾아서 넣기</button></form><div class="msg" role="status"></div></div>');
-    });
-    if (d.failed.length) h.push('<div><b>' + esc(d.failed.join(', ')) + '</b> 딥롤이 대답하지 않아 넣지 못했어요. 잠시 뒤 다시 넣어 주세요.</div>');
-    $('note').innerHTML = h.join('');
-  }
-  async function add(body){
-    $('addBtn').disabled = true; $('addBtn').textContent = '찾는 중…';
-    try {
-      var d = await api('POST', '/names', body);
-      if (body.text) $('names').value = d.failed.join(', ');
-      report(d); draw(d);
-    } catch(e) { $('note').textContent = e.message; }
-    $('addBtn').disabled = false; $('addBtn').textContent = '명단에 넣기';
-  }
-  $('addForm').addEventListener('submit', function(e){ e.preventDefault(); add({ text: $('names').value }); });
-  $('names').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('addForm').requestSubmit(); } });
-  // 못 찾은 이름 칸: 하나를 넣어도 다른 이름의 칸은 그대로 남는다
-  function missDone(box, name){ box.innerHTML = '<div><b>' + esc(name) + '</b> 넣었어요.</div>'; }
-  async function addAccount(box, riot){
-    var f = box.querySelector('form'), msg = box.querySelector('.msg'), btn = f.querySelector('button'), label = f.label.value.trim();
-    btn.disabled = true; btn.textContent = '찾는 중…'; msg.textContent = '';
-    try {
-      var d = await api('POST', '/account', { label: label, riot: riot });
-      if (d.accounts) {
-        msg.innerHTML = '같은 닉네임이 여러 개예요. 맞는 계정을 눌러 주세요.<div class="actions">' + d.accounts.map(function(a){
-          return '<button type="button" class="btn" data-acc="' + esc(a.riot) + '">' + esc(a.riot) + ' · ' + esc(tierText(a)) + (a.who ? ' · ' + esc(a.who) : '') + '</button>';
-        }).join('') + '</div>';
-      } else { missDone(box, label); draw(d); return; }
-    } catch(e) { msg.textContent = e.message; }
-    btn.disabled = false; btn.textContent = '찾아서 넣기';
-  }
-  $('note').addEventListener('submit', function(e){ e.preventDefault(); var box = e.target.closest('.miss'); if (box) addAccount(box, e.target.riot.value); });
-  $('note').addEventListener('click', async function(e){
-    var a = e.target.closest('[data-acc]'), b = e.target.closest('[data-cand]');
-    if (a) { addAccount(a.closest('.miss'), a.dataset.acc); return; }
-    if (!b) return;
-    var box = b.closest('.miss'), c = CANDS[b.dataset.cand];
-    b.disabled = true;
-    try {
-      var d = await api('POST', '/names', c);
-      if (d.added.length) missDone(box, d.added[0]);
-      else box.querySelector('.msg').textContent = d.dup.length ? '이미 명단에 있어요.' : '딥롤이 대답하지 않아 넣지 못했어요. 잠시 뒤 다시 눌러 주세요.';
-      draw(d);
-    } catch(err) { box.querySelector('.msg').textContent = err.message; }
-    b.disabled = false;
-  });
+  LOL.finder({ form: $('addForm'), input: $('names'), btn: $('addBtn'), note: $('note'), post: function(p, b){ return api('POST', p, b); }, done: draw });
 
   $('list').addEventListener('click', async function(e){
     var b = e.target.closest('[data-del]'); if (!b) return;
@@ -303,10 +305,7 @@
     try { draw(await api('POST', '/refresh')); toast('점수를 새로 받았어요'); } catch(e) { toast(e.message); }
     this.disabled = false;
   });
-  $('copy').addEventListener('click', async function(){
-    if (!D) return;
-    try { await navigator.clipboard.writeText(url()); toast('송출 주소를 복사했어요'); } catch(e) { toast('복사하지 못했어요. 새 창으로 열어서 주소를 복사해 주세요'); }
-  });
+  $('copy').addEventListener('click', function(){ if (D) LOL.copy(url()); });
   $('newKey').addEventListener('click', async function(){
     if (!confirm('새 주소로 바꾸면 지금 방송 프로그램에 넣은 주소는 바로 안 나와요. 바꿀까요?')) return;
     try { draw(await api('POST', '/key')); toast('새 주소로 바꿨어요. 방송 프로그램에 다시 넣어 주세요'); } catch(e) { toast(e.message); }
@@ -314,5 +313,6 @@
   load();
 })();
 </script>
+<script src="/lol-bet.js"></script>
 </body>
 </html>

@@ -60,6 +60,11 @@ async function describe(req) {
   if (m === 'POST' && p === '/api/tools/poll/stop') return ['채팅 투표 끝냄', ''];
   if (m === 'DELETE' && p === '/api/tools/poll') return ['채팅 투표 결과 지움', ''];
   if (m === 'POST' && p === '/api/lol-board/names') return ['롤 점수판 이름 넣기', short(b.label || b.q || b.text)];
+  if (m === 'POST' && p === '/api/lol-bet/start') return ['솔랭 내기 시작', ''];
+  if (m === 'POST' && p === '/api/lol-bet/end') return ['솔랭 내기 끝냄', ''];
+  if (m === 'POST' && p === '/api/lol-bet/reset') return ['솔랭 내기 새로 준비', ''];
+  if (m === 'POST' && p === '/api/lol-bet/fix') return ['솔랭 내기 결과 고침', `${b.w}승 ${b.l}패 ${b.lp}점`];
+  if ((m === 'POST' || m === 'DELETE') && p.startsWith('/api/lol-bet/')) return ['솔랭 내기 명단 · 모양 변경', '', true];
   if (m === 'POST' && p === '/api/lol-board/account') return ['롤 점수판 직접 넣기', `${short(b.label, 20)} (${short(b.riot, 30)})`];
   if (m === 'DELETE' && p === '/api/lol-board/names') return ['롤 점수판 이름 빼기', short(String(req.query.id || '').replace(/^[a-z]+:/, ''))];
   if (m === 'POST' && p === '/api/lol-board/label') return ['롤 점수판 보이는 이름 변경', short(b.label)];
