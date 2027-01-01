@@ -13,9 +13,7 @@
   body{font-family:"Gothic A1","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:calc(20px * var(--k));font-weight:800;color:#fff;
     text-shadow:0 0 .2em rgba(0,0,0,.85), 0 .06em .1em rgba(0,0,0,.9);-webkit-font-smoothing:antialiased;padding:.4em;}
   #board[hidden]{display:none;}
-  #title{font-size:1em;padding:.35em .7em;margin-bottom:.35em;border-radius:.45em;background:rgba(var(--panel),var(--bg));width:max-content;max-width:100%;}
-  #title:empty{display:none;}
-  #rows{display:flex;flex-direction:column;gap:.28em;width:max-content;min-width:22em;max-width:100%;}
+  #rows{display:flex;flex-direction:column;gap:.28em;width:max-content;min-width:min(22em, 100%);max-width:100%;}
   .row{display:flex;align-items:center;gap:.55em;height:2.5em;padding:0 .8em 0 .4em;border-radius:.45em;background:rgba(var(--panel),var(--bg));white-space:nowrap;}
   .rank{flex:none;min-width:1.75em;height:1.75em;padding:0 .35em;border-radius:.35em;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.16);font-variant-numeric:tabular-nums;}
   .r1 .rank{background:#F4C542;color:#3A2A00;text-shadow:none;}
@@ -37,7 +35,7 @@
 </style>
 </head>
 <body>
-<div id="board" hidden><div id="title"></div><div id="rows"></div></div>
+<div id="board" hidden><div id="rows"></div></div>
 <div id="msg" hidden></div>
 <script>
 (function(){
@@ -76,7 +74,6 @@
     document.body.className = d.opt.shape === 'bar' ? 'bar' : '';
     document.documentElement.style.setProperty('--bg', d.opt.bg / 100);
     document.documentElement.style.setProperty('--k', d.opt.size / 100);
-    $('title').textContent = d.opt.title;
     $('board').hidden = !d.rows.length;
     var box = $('rows'), before = {}, next = {};
     Object.keys(els).forEach(function(id){ before[id] = els[id].el.getBoundingClientRect(); });

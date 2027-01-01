@@ -60,6 +60,7 @@ async function describe(req) {
   if (m === 'POST' && p === '/api/tools/poll/stop') return ['채팅 투표 끝냄', ''];
   if (m === 'DELETE' && p === '/api/tools/poll') return ['채팅 투표 결과 지움', ''];
   if (m === 'POST' && p === '/api/lol-board/names') return ['롤 점수판 이름 넣기', short(b.label || b.q || b.text)];
+  if (m === 'POST' && p === '/api/lol-board/account') return ['롤 점수판 직접 넣기', `${short(b.label, 20)} (${short(b.riot, 30)})`];
   if (m === 'DELETE' && p === '/api/lol-board/names') return ['롤 점수판 이름 빼기', short(String(req.query.id || '').replace(/^[a-z]+:/, ''))];
   if (m === 'POST' && p === '/api/lol-board/label') return ['롤 점수판 보이는 이름 변경', short(b.label)];
   if (m === 'POST' && p === '/api/lol-board/opt') return ['롤 점수판 모양 변경', '', true];

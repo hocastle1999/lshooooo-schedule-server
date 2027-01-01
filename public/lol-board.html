@@ -54,6 +54,15 @@
   .note:empty{display:none;}
   .note .actions{margin-top:4px;}
   .note .btn{padding:5px 10px;}
+  .miss{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);}
+  .miss:first-child{margin-top:0;padding-top:0;border-top:0;}
+  .miss form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px;align-items:end;margin-top:8px;}
+  .miss label{font-size:12px;font-weight:600;color:var(--text-dim);}
+  .miss input[type=text]{margin-top:3px;background:var(--surface);}
+  .miss form .btn{padding:9px 14px;}
+  .miss .msg{margin-top:6px;}
+  .miss .msg:empty{display:none;}
+  @media (max-width:520px){.miss form{grid-template-columns:minmax(0,1fr);} .miss form .btn{justify-content:center;}}
   .p{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--border);}
   .p:first-child{border-top:0;}
   .p .no{font-weight:800;text-align:center;color:var(--accent);font-variant-numeric:tabular-nums;}
@@ -90,15 +99,13 @@
         </form>
         <div class="note" id="note" role="status"></div>
         <div id="list" style="margin-top:12px;"></div>
-        <div class="hint">딥롤에 등록된 스트리머 · 프로만 찾을 수 있어요. 롤 계정이 여러 개면 가장 최근에 플레이한 계정의 점수를 보여 줘요. 이름 칸을 고치면 방송에 보이는 이름만 바뀌어요.</div>
+        <div class="hint">딥롤에서 찾아요. 없으면 스트리머 이름과 롤 닉네임을 직접 넣는 칸이 떠요. 롤 계정이 여러 개면 가장 최근에 플레이한 계정의 점수를 보여 줘요. 점수는 1분마다 자동으로 새로 받아요. 이름 칸을 고치면 방송에 보이는 이름만 바뀌어요.</div>
       </section>
     </div>
     <div class="col">
       <section class="card">
         <h2>미리보기 <span class="badge">방송에서는 뒤가 투명해요</span></h2>
         <div class="view"><iframe id="frame" title="송출 화면 미리보기"></iframe></div>
-        <label class="field" for="title">제목 (비우면 안 보여요)</label>
-        <input type="text" id="title" maxlength="30">
         <label class="field">모양</label>
         <div class="actions" style="margin-top:0;" id="shapes">
           <button type="button" class="btn" data-shape="list">세로 목록</button>
@@ -154,10 +161,10 @@
   function rowHTML(r){
     var d = r.d, ok = d && !d.err;
     var sub = !d ? '점수를 받는 중이에요' : d.err ? '<span class="bad">' + esc(d.err) + '</span>' :
-      esc(d.acc) + ' · ' + (d.playedAt ? ago(d.playedAt) + ' 플레이' : '플레이 기록 없음') + (d.accounts > 1 ? ' · 계정 ' + d.accounts + '개 중 최근' : '') + ' · ' + ago(d.at) + ' 확인';
+      esc(d.acc) + ' · ' + (d.manual ? '직접 넣은 계정' : d.playedAt ? ago(d.playedAt) + ' 플레이' : '플레이 기록 없음') + (d.accounts > 1 ? ' · 계정 ' + d.accounts + '개 중 최근' : '') + ' · ' + ago(d.at) + ' 확인';
     return '<div class="p"><div class="no">' + (r.rank ? r.rank + '위' : '-') + '</div>' +
       '<div class="who"><input type="text" maxlength="20" data-label="' + esc(r.id) + '" value="' + esc(r.label) + '" aria-label="방송에 보일 이름">' +
-      '<small>' + (r.label !== r.q ? '딥롤 이름 ' + esc(r.q) + ' · ' : '') + sub + '</small></div>' +
+      '<small>' + (r.label !== r.q && !(d && d.manual) && !/^riot:/.test(r.id) ? '딥롤 이름 ' + esc(r.q) + ' · ' : '') + sub + '</small></div>' +
       '<div class="sc">' + (ok ? (d.tier ? esc(TIERS[d.tier] || d.tier) + (d.div ? ' ' + d.div : '') + ' ' + esc(d.lp) + '점' : '배치 전') : '') +
       '<button type="button" class="btn" data-del="' + esc(r.id) + '" data-name="' + esc(r.label) + '">빼기</button></div></div>';
   }
@@ -170,7 +177,6 @@
       $('list').innerHTML = d.rows.length ? d.rows.map(rowHTML).join('') : '<div class="empty">아직 아무도 없어요. 위에 이름을 넣어 주세요.</div>';
     }
     if (!optTimer) {
-      if (document.activeElement !== $('title')) $('title').value = d.opt.title;
       $('size').value = d.opt.size; $('bgr').value = d.opt.bg;
       paintOpt(d.opt.shape);
     }
@@ -197,12 +203,15 @@
     if (d.added.length) h.push('<div><b>' + esc(d.added.join(', ')) + '</b> 넣었어요.</div>');
     if (d.dup.length) h.push('<div>' + esc(d.dup.join(', ')) + ' 이미 있어요.</div>');
     d.missing.forEach(function(m){
-      if (!m.cands.length) { h.push('<div><b>' + esc(m.text) + '</b> 딥롤에 없어요. 방송국 이름과 똑같은지 확인해 주세요.</div>'); return; }
-      h.push('<div><b>' + esc(m.text) + '</b> 똑같은 이름이 없어요. 이 중에 있으면 눌러 주세요.</div><div class="actions">' + m.cands.map(function(c){
+      h.push('<div class="miss"><div><b>' + esc(m.text) + '</b> ' + (m.cands.length ? '똑같은 이름이 없어요. 이 중에 있으면 눌러 주세요.' : '딥롤에 없는 이름이에요.') + '</div>' + (m.cands.length ? '<div class="actions">' + m.cands.map(function(c){
         // 프로는 딥롤에 영어 이름으로 있어서, 방송에는 친 이름(룰러)을 그대로 보여 준다
         CANDS.push({ q: c.q, st: c.st, label: c.st === 'pro' ? m.text : c.name });
         return '<button type="button" class="btn" data-cand="' + (CANDS.length - 1) + '">' + esc(c.name) + (c.st === 'pro' ? ' (프로)' : '') + '</button>';
-      }).join('') + '</div>');
+      }).join('') + '</div>' : '') +
+        '<div style="margin-top:8px;">' + (m.cands.length ? '없으면 ' : '') + '롤 닉네임으로 직접 넣어 주세요.</div>' +
+        '<form><label>스트리머 이름<input type="text" name="label" maxlength="20" required value="' + esc(m.text) + '"></label>' +
+        '<label>롤 닉네임#태그<input type="text" name="riot" maxlength="40" required placeholder="이상호93#KR1" autocomplete="off"></label>' +
+        '<button class="btn main">찾아서 넣기</button></form><div class="msg" role="status"></div></div>');
     });
     if (d.failed.length) h.push('<div><b>' + esc(d.failed.join(', ')) + '</b> 딥롤이 대답하지 않아 넣지 못했어요. 잠시 뒤 다시 넣어 주세요.</div>');
     $('note').innerHTML = h.join('');
@@ -218,7 +227,36 @@
   }
   $('addForm').addEventListener('submit', function(e){ e.preventDefault(); add({ text: $('names').value }); });
   $('names').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('addForm').requestSubmit(); } });
-  $('note').addEventListener('click', function(e){ var b = e.target.closest('[data-cand]'); if (b) add(CANDS[b.dataset.cand]); });
+  // 못 찾은 이름 칸: 하나를 넣어도 다른 이름의 칸은 그대로 남는다
+  function missDone(box, name){ box.innerHTML = '<div><b>' + esc(name) + '</b> 넣었어요.</div>'; }
+  async function addAccount(box, riot){
+    var f = box.querySelector('form'), msg = box.querySelector('.msg'), btn = f.querySelector('button'), label = f.label.value.trim();
+    btn.disabled = true; btn.textContent = '찾는 중…'; msg.textContent = '';
+    try {
+      var d = await api('POST', '/account', { label: label, riot: riot });
+      if (d.accounts) {
+        msg.innerHTML = '같은 닉네임이 여러 개예요. 맞는 계정을 눌러 주세요.<div class="actions">' + d.accounts.map(function(a){
+          return '<button type="button" class="btn" data-acc="' + esc(a.riot) + '">' + esc(a.riot) + ' · ' + (a.tier ? esc(TIERS[a.tier]) + (a.div ? ' ' + a.div : '') + ' ' + esc(a.lp) + '점' : '배치 전') + (a.who ? ' · ' + esc(a.who) : '') + '</button>';
+        }).join('') + '</div>';
+      } else { missDone(box, label); draw(d); return; }
+    } catch(e) { msg.textContent = e.message; }
+    btn.disabled = false; btn.textContent = '찾아서 넣기';
+  }
+  $('note').addEventListener('submit', function(e){ e.preventDefault(); var box = e.target.closest('.miss'); if (box) addAccount(box, e.target.riot.value); });
+  $('note').addEventListener('click', async function(e){
+    var a = e.target.closest('[data-acc]'), b = e.target.closest('[data-cand]');
+    if (a) { addAccount(a.closest('.miss'), a.dataset.acc); return; }
+    if (!b) return;
+    var box = b.closest('.miss'), c = CANDS[b.dataset.cand];
+    b.disabled = true;
+    try {
+      var d = await api('POST', '/names', c);
+      if (d.added.length) missDone(box, d.added[0]);
+      else box.querySelector('.msg').textContent = d.dup.length ? '이미 명단에 있어요.' : '딥롤이 대답하지 않아 넣지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+      draw(d);
+    } catch(err) { box.querySelector('.msg').textContent = err.message; }
+    b.disabled = false;
+  });
 
   $('list').addEventListener('click', async function(e){
     var b = e.target.closest('[data-del]'); if (!b) return;
@@ -236,11 +274,11 @@
   function saveOpt(change, wait){
     clearTimeout(optTimer);
     optTimer = setTimeout(async function(){
-      try { var d = await api('POST', '/opt', Object.assign({ title: $('title').value, size: $('size').value, bg: $('bgr').value }, change)); optTimer = null; draw(d); }
+      try { var d = await api('POST', '/opt', Object.assign({ size: $('size').value, bg: $('bgr').value }, change)); optTimer = null; draw(d); }
       catch(e) { optTimer = null; toast(e.message); }
     }, wait);
   }
-  ['title','size','bgr'].forEach(function(id){ $(id).addEventListener('input', function(){ paintOpt(D && D.opt.shape); saveOpt({}, 400); }); });
+  ['size','bgr'].forEach(function(id){ $(id).addEventListener('input', function(){ paintOpt(D && D.opt.shape); saveOpt({}, 400); }); });
   $('shapes').addEventListener('click', function(e){ var b = e.target.closest('[data-shape]'); if (b && D) { D.opt.shape = b.dataset.shape; paintOpt(b.dataset.shape); saveOpt({ shape: b.dataset.shape }, 0); } });
 
   $('refresh').addEventListener('click', async function(){
