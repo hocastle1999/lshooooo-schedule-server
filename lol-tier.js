@@ -77,6 +77,8 @@ async function loadChamps() {
     champs = { at: Date.now(), byId };
   } catch (e) { console.error('[lol-tier] 챔피언 목록 실패:', e.message); }
 }
+// 다른 모듈용: [{ name, img }] (못 받았으면 빈 목록)
+async function champList() { await loadChamps(); return champs ? Object.values(champs.byId) : []; }
 
 // ---- 최근 전적 ----
 // 한 판: { id, at(시작), sec, queue, champ(번호), k, d, a, cs, pos, win, remake }. 다른 참가자 정보는 남기지 않는다.
@@ -219,4 +221,4 @@ function mount(app) {
   });
 }
 
-module.exports = { mount, get, refresh, fromRiot };
+module.exports = { mount, get, refresh, fromRiot, champList };

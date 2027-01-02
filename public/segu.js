@@ -76,7 +76,7 @@
     return '<div class="sg-vp">'+avatar(p.id, 'sg-av')+'<div><div class="nm">'+person(p.name, p.id)+'</div>'+
       '<div class="in">'+esc([p.tier, p.games].filter(Boolean).join(' · '))+'</div>'+
       (p.rec ? '<div class="in"><a href="'+esc(p.rec.url)+'" target="_blank" rel="noopener" title="전적 보기">'+esc(p.rec.name || '전적 보기')+' ↗</a></div>' : '')+
-      (p.champs ? '<div class="in">'+esc(p.champs)+'</div>' : '')+'</div></div>';
+      ((p.picks || []).length ? '<div class="sg-pk" title="모스트 챔피언">'+p.picks.map(function(c){ return c.img ? '<img src="'+esc(c.img)+'" alt="'+esc(c.name)+'" title="'+esc(c.name)+'" width="30" height="30" loading="lazy">' : '<span>'+esc(c.name)+'</span>'; }).join('')+'</div>' : '')+'</div></div>';
   }
   function vsHTML(m){
     var ts = m.sides.map(function(s){ return s.seat && team(s.seat); }), end = m.sides.every(function(s){ return s.score !== null; });

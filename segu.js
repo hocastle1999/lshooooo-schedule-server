@@ -7,6 +7,7 @@
 // 사진과 신청 글(자유 어필 등)은 가져오지 않는다.
 
 const crypto = require('crypto');
+const { champList } = require('./lol-tier');
 
 const API = 'https://segucup.com/api/v1/';
 const ME = 'lshooooo';
@@ -56,7 +57,17 @@ function slimPeople(j) {
     teams: list(j.teams).map((t) => ({ seat: whole(t.seat), mgr: text((t.manager || {}).name, 40), mgrId: soopId((t.manager || {}).stationUrl), coaches: list(t.coaches).map((c) => text(c.name, 40)).filter(Boolean), slots: list(t.slots).filter(Number.isInteger) })),
   };
 }
-const SLIM = { schedule: slimSchedule, participants: slimPeople };
+// 모스트 챔피언 3개: 쇠구컵 홈페이지처럼 신청 때 적은 주 챔피언의 앞에서부터 셋 (모르는 이름은 건너뜀). 그림은 라이엇 Data Dragon
+const bare = (s) => s.replace(/[^가-힣A-Za-z0-9]/g, '');
+async function addPicks(d) {
+  const by = new Map((await champList()).map((c) => [bare(c.name), c]));
+  for (const p of d.players) {
+    const names = p.champs.split(/[,/·]/).map((s) => s.trim()).filter(Boolean);
+    p.picks = (by.size ? names.map((n) => by.get(bare(n))).filter(Boolean) : names.map((n) => ({ name: n, img: '' }))).slice(0, 3).map((c) => ({ name: c.name, img: c.img }));
+  }
+  return d;
+}
+const SLIM = { schedule: slimSchedule, participants: (j) => addPicks(slimPeople(j)) };
 
 // 기억해 둔 것이 오래됐으면 새로 받는다. 실패하면 예전 것 (한 번도 못 받았으면 오류)
 function load(what, force) {
@@ -68,7 +79,7 @@ function load(what, force) {
       try {
         const res = await fetch(API + what, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
         if (!res.ok) throw new Error('쇠구컵 홈페이지 응답 ' + res.status);
-        cache[what] = { at: Date.now(), data: SLIM[what](await res.json()) };
+        cache[what] = { at: Date.now(), data: await SLIM[what](await res.json()) };
         failAt[what] = 0;
         return cache[what];
       } catch (e) {
