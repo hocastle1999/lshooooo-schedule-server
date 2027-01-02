@@ -3,7 +3,7 @@
 (function(){
   'use strict';
   var EVERY = 60 * 1000, SITE = 'https://segucup.com/schedule/';
-  var api = null, D = null, ERR = '', HELP = false, LAST = 0, BUSY = false;
+  var api = null, modal = null, VS = 0, D = null, ERR = '', HELP = false, LAST = 0, BUSY = false;
   var OPEN = get('segu-open', '1') !== '0', TAB = get('segu-tab', 'br');
   var TABS = [['br','대진'], ['team','팀'], ['day','일정']];
   var LANES = [['top','탑'], ['jungle','정글'], ['mid','미드'], ['adc','원딜'], ['support','서폿']];
@@ -42,11 +42,12 @@
 
   // ---- 대진 ----
   function matchHTML(m, area){
+    var open = m.sides.some(function(s){ return s.seat && team(s.seat); }); // 한 팀이라도 정해진 경기는 눌러서 두 팀 멤버 보기
     return '<div class="sg-m" style="grid-area:'+area+'"><div class="sg-mt"><b>'+m.no+'경기 '+esc(m.round)+'</b><span>'+md(m.date)+(m.time ? ' '+m.time : '')+' · '+boText(m)+'</span></div>'+
       m.sides.map(function(s){
         var t = s.seat && team(s.seat), end = m.winner !== null, win = end && s.seat === m.winner;
-        return '<div class="sg-t'+(t ? '' : ' tbd')+(t && t.mine ? ' mine' : '')+(win ? ' win' : end ? ' lose' : '')+'"><span class="nm">'+esc(sideName(s))+'</span>'+
-          '<span class="sc">'+(s.score !== null ? s.score : win ? '승' : end ? '패' : '-')+'</span></div>';
+        return '<'+(open ? 'button type="button" data-sg="vs" data-no="'+m.no+'" title="눌러서 두 팀 멤버 보기"' : 'div')+' class="sg-t'+(t ? '' : ' tbd')+(t && t.mine ? ' mine' : '')+(win ? ' win' : end ? ' lose' : '')+'"><span class="nm">'+esc(sideName(s))+'</span>'+
+          '<span class="sc">'+(s.score !== null ? s.score : win ? '승' : end ? '패' : '-')+'</span></'+(open ? 'button' : 'div')+'>';
       }).join('')+
       (m.group === 'final' && m.winner !== null && team(m.winner) ? '<div class="sg-win">🏆 '+esc(team(m.winner).name)+' 우승</div>' : '')+'</div>';
   }
@@ -56,6 +57,45 @@
     if(D.matches.length !== 6) return '<div class="sg-list">'+D.matches.map(function(m){ return matchHTML(m, 'auto'); }).join('')+'</div>';
     return '<div class="sg-br"><div class="sg-z" style="grid-area:zw">승자조</div><div class="sg-z" style="grid-area:zf">결승</div><div class="sg-z" style="grid-area:zl">패자조</div>'+
       D.matches.map(function(m){ return matchHTML(m, 'm'+m.no); }).join('')+'</div>';
+  }
+
+  // ---- 대진 상세 창: 같은 경기의 두 팀 멤버를 라인끼리 마주 보게 ----
+  //   작업실은 창 안에 .gv-top 이 있으면 메모장을 창 위로 올리고 창을 메모장 옆으로 비킨다 (index.html 의 placeGvModal)
+  function avatar(id, cls){ return '<span class="'+cls+'">'+(/^[a-z0-9_]+$/i.test(id || '') ? '<img src="https://profile.img.sooplive.com/LOGO/'+id.slice(0,2)+'/'+id+'/'+id+'.jpg" alt="" loading="lazy" onerror="this.remove()">' : '')+'</span>'; }
+  function maybe(s){ // 아직 안 정해진 자리: 올 수 있는 두 팀
+    var m = s.from && D.matches.filter(function(x){ return x.no === s.from.no; })[0];
+    var n = m ? m.sides.map(function(x){ var t = x.seat && team(x.seat); return t ? t.name : ''; }).filter(Boolean) : [];
+    return n.length === 2 ? n.join(' 또는 ') : '아직 정해지지 않았어요';
+  }
+  function vsTop(s){
+    var t = s.seat && team(s.seat);
+    if(!t) return '<div class="sg-vt">'+avatar('', 'sg-av big')+'<b>'+esc(sideName(s))+'</b><small>'+esc(maybe(s))+'</small></div>';
+    return '<div class="sg-vt'+(t.mine ? ' mine' : '')+'">'+avatar(t.mgrId, 'sg-av big')+'<b>'+esc(t.name)+'</b><small>'+(t.mgr ? '감독 '+person(t.mgr, t.mgrId) : '')+(t.coaches.length ? ' · 코치 '+esc(t.coaches.join(', ')) : '')+'</small></div>';
+  }
+  function vsPlayer(p){
+    return '<div class="sg-vp">'+avatar(p.id, 'sg-av')+'<div><div class="nm">'+person(p.name, p.id)+'</div>'+
+      '<div class="in">'+esc([p.tier, p.games].filter(Boolean).join(' · '))+'</div>'+
+      (p.rec ? '<div class="in"><a href="'+esc(p.rec.url)+'" target="_blank" rel="noopener" title="전적 보기">'+esc(p.rec.name || '전적 보기')+' ↗</a></div>' : '')+
+      (p.champs ? '<div class="in">'+esc(p.champs)+'</div>' : '')+'</div></div>';
+  }
+  function vsHTML(m){
+    var ts = m.sides.map(function(s){ return s.seat && team(s.seat); }), end = m.sides.every(function(s){ return s.score !== null; });
+    var cell = function(t, lane){ return '<div class="sg-vc'+(t && t.mine ? ' mine' : '')+'">'+(t ? D.players.filter(function(p){ return p.lane === lane && t.slots.indexOf(p.slot) >= 0; }).map(vsPlayer).join('') : '')+'</div>'; };
+    var some = ts.some(function(t){ return t && t.slots.length; });
+    return '<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button>'+
+      '<div class="sg-vh"><h3>'+m.no+'경기 '+esc(m.round)+'</h3><small>'+md(m.date)+(m.time ? ' '+m.time : '')+' · '+boText(m)+'</small>'+
+        '<button type="button" class="btn sg-memo" data-action="memo-panel" title="메모장을 옆에 띄워 이 창과 같이 쓰기">📝 메모장 같이 보기</button></div>'+
+      '<div class="gv-top">'+vsTop(m.sides[0])+'<div class="sg-vv">'+(end ? m.sides[0].score+' : '+m.sides[1].score : 'VS')+'</div>'+vsTop(m.sides[1])+'</div>'+
+      (some ? '<div class="sg-vg">'+LANES.map(function(l){ return cell(ts[0], l[0])+'<span class="sg-vl">'+l[1]+'</span>'+cell(ts[1], l[0]); }).join('')+'</div>' : '<div class="empty">선수가 아직 정해지지 않았어요.</div>');
+  }
+  function openVs(no){
+    var m = D && D.matches.filter(function(x){ return x.no === no; })[0];
+    if(m && modal){ VS = no; modal('<div class="sg-vs">'+vsHTML(m)+'</div>'); }
+  }
+  // 창을 띄워 둔 사이 점수나 팀이 바뀌면 창 안도 새로
+  function freshVs(){
+    var box = document.querySelector('#modal-slot .sg-vs'), m = box && D.matches.filter(function(x){ return x.no === VS; })[0];
+    if(m) box.innerHTML = vsHTML(m);
   }
 
   // ---- 팀 ----
@@ -100,7 +140,7 @@
     var h = '<h2 class="sg-h"><button type="button" class="di-fold" data-sg="fold">'+(OPEN?'▾':'▸')+' 🏆 쇠구컵</button>'+
       '<button type="button" class="help-btn'+(HELP?' on':'')+'" data-sg="help" aria-label="설명 보기" title="설명 보기">?</button>'+
       '<span class="sg-hr">'+(OPEN ? '<a class="btn" href="'+SITE+'" target="_blank" rel="noopener">홈페이지 ↗</a>' : '<button type="button" class="btn" data-sg="fold">보기</button>')+'</span></h2>'+
-      (HELP ? '<p class="help-text">쇠구컵 홈페이지(segucup.com)의 대진 · 팀 · 일정을 1분마다 저절로 받아 와요. 이상호 팀은 색이 달라요. 선수 이름을 누르면 SOOP 방송국이 열려요. 티어와 주 챔피언은 선수가 신청할 때 적은 내용이에요.</p>' : '');
+      (HELP ? '<p class="help-text">쇠구컵 홈페이지(segucup.com)의 대진 · 팀 · 일정을 1분마다 저절로 받아 와요. 이상호 팀은 색이 달라요. 대진에서 팀을 누르면 그 경기 두 팀의 멤버가 나란히 떠요 (<b>📝 메모장 같이 보기</b>를 누르면 메모장이 옆에 떠서 같이 쓸 수 있어요). 선수 이름을 누르면 SOOP 방송국이 열려요. 티어 · 판수 · 주 챔피언은 선수가 신청할 때 적은 내용이에요.</p>' : '');
     if(OPEN){
       h += '<div class="tier-tabs" role="tablist">'+TABS.map(function(t){ return '<button type="button" role="tab" data-sg="tab" data-v="'+t[0]+'" aria-selected="'+(TAB===t[0])+'"'+(TAB===t[0]?' class="on"':'')+'>'+t[1]+'</button>'; }).join('')+'</div>';
       h += !D ? '<div class="empty">'+(ERR ? '쇠구컵 정보를 받지 못했어요 ('+esc(ERR)+')' : '받는 중…')+'</div>' :
@@ -115,7 +155,7 @@
     try {
       var d = await api('GET', '/api/segu'+(D ? '?v='+D.v : '')), was = (D ? D.v+D.stale : '')+ERR;
       ERR = '';
-      if(d.same){ D.at = d.at; D.stale = d.stale; } else D = d;
+      if(d.same){ D.at = d.at; D.stale = d.stale; } else { D = d; freshVs(); }
       if(was !== D.v+D.stale) draw();
     } catch(e){ var old = ERR; ERR = (e && e.message) || '실패'; if(old !== ERR) draw(); }
     BUSY = false;
@@ -125,6 +165,7 @@
   root.addEventListener('click', function(e){
     var b = e.target.closest('[data-sg]'); if(!b) return;
     var k = b.getAttribute('data-sg');
+    if(k === 'vs'){ openVs(+b.getAttribute('data-no')); return; }
     if(k === 'fold'){ OPEN = !OPEN; put('segu-open', OPEN ? '1' : '0'); }
     else if(k === 'help') HELP = !HELP;
     else if(k === 'tab'){ TAB = b.getAttribute('data-v'); put('segu-tab', TAB); }
@@ -132,7 +173,7 @@
   });
 
   window.SEGU = {
-    init: function(o){ api = o.api; draw(); setInterval(tick, 5000); document.addEventListener('visibilitychange', tick); tick(); },
+    init: function(o){ api = o.api; modal = o.modal; draw(); setInterval(tick, 5000); document.addEventListener('visibilitychange', tick); tick(); },
     place: function(slot){ if(slot){ slot.replaceWith(root); if(api) tick(); } }
   };
 })();

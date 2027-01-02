@@ -3075,7 +3075,7 @@
     openNotesModal(false);
   }
   DIARY.init({ api: api, toast: toast }); // 📒 방송 일지
-  SEGU.init({ api: api }); // 🏆 쇠구컵 (대회가 끝나면 이 줄과 segu-slot · CARDS 의 segu 를 빼면 된다)
+  SEGU.init({ api: api, modal: function(h){ showModal(h, ''); document.querySelector('#modal-slot .modal').classList.add('sg-modal'); placeGvModal(); } }); // 🏆 쇠구컵 (대회가 끝나면 이 줄과 segu-slot · CARDS 의 segu 를 빼면 된다)
   TOOLBOX.init({ api: api, toast: toast, unfull: function(){ if(renderLater) renderBg(); } }); // 🧰 편의 도구
   loadState().then(showNotesOncePerDay).catch(function(){});
   api('GET', '/api/me').then(function(r){ ME = r; renderBg(); }).catch(function(){});

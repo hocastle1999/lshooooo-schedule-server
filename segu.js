@@ -36,13 +36,22 @@ function slimSchedule(j) {
     })),
   };
 }
-// 답변 칸은 번호로 온다: fields 의 이름('티어' · '주챔')으로 번호를 찾는다
+// 전적 주소 → { url, name }. fow.lol/find/kr/이름-태그 면 롤 아이디(이름#태그)도 꺼낸다
+function record(v) {
+  const url = text(v, 400);
+  if (!/^https:\/\/[^\s"'<>]+$/.test(url)) return null;
+  const m = /^https:\/\/(?:www\.)?fow\.lol\/find\/kr\/([^/?#]+)/.exec(url);
+  let name = '';
+  try { if (m) name = text(decodeURIComponent(m[1].replace(/\+/g, ' ')).replace(/-([^-]+)$/, '#$1'), 40); } catch { /* 깨진 주소면 이름 없이 */ }
+  return { url, name };
+}
+// 답변 칸은 번호로 온다: fields 의 이름('티어' · '주챔' …)으로 번호를 찾는다
 function slimPeople(j) {
   if (!Array.isArray(j.participants)) throw new Error('쇠구컵 참가자 모양이 바뀌었어요');
   const key = (name) => (list(j.fields).find((f) => f.name === name) || {}).id;
-  const tier = key('티어'), champ = key('주챔');
+  const tier = key('티어'), champ = key('주챔'), games = key('랭겜 판수'), rec = key('전적 사이트');
   return {
-    players: j.participants.map((p) => ({ slot: whole(p.slot), lane: text(p.lane, 10), name: text(p.name, 40), id: soopId(p.stationUrl), tier: text((p.answers || {})[tier], 20), champs: text((p.answers || {})[champ], 200) })),
+    players: j.participants.map((p) => ({ slot: whole(p.slot), lane: text(p.lane, 10), name: text(p.name, 40), id: soopId(p.stationUrl), tier: text((p.answers || {})[tier], 20), champs: text((p.answers || {})[champ], 200), games: text((p.answers || {})[games], 40), rec: record((p.answers || {})[rec]) })),
     teams: list(j.teams).map((t) => ({ seat: whole(t.seat), mgr: text((t.manager || {}).name, 40), mgrId: soopId((t.manager || {}).stationUrl), coaches: list(t.coaches).map((c) => text(c.name, 40)).filter(Boolean), slots: list(t.slots).filter(Number.isInteger) })),
   };
 }
