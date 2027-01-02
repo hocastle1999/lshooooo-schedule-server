@@ -11,6 +11,7 @@ const backup = require('./backup');
 const push = require('./push');
 const asdfc = require('./asdfc');
 const sll = require('./sll');
+const segu = require('./segu');
 const lolTier = require('./lol-tier');
 const lolBoard = require('./lol-board');
 const lolBet = require('./lol-bet');
@@ -80,6 +81,7 @@ diary.mount(app); // 📒 방송 일지 · 타임라인
 push.mount(app); // 🔔 방송 알림 (웹 푸시)
 asdfc.mount(app); // ⚽ 숲뿌리그 선수 정보 (asdfc.kr 스쿼드 · 공식경기)
 sll.mount(app); // 🎮 SLL 대회 정보 (SOOP e스포츠 GGGL)
+segu.mount(app); // 🏆 쇠구컵 일정 · 대진 · 팀 (segucup.com)
 lolTier.mount(app); // 🏆 이상호 롤 티어 · 최근 전적
 lolBoard.mount(app); // 🏆 롤 점수판 (스트리머 점수 · 순위를 방송 화면에)
 lolBet.mount(app); // ⚔️ 솔랭 내기 (팀 대 팀 결과표를 방송 화면에)

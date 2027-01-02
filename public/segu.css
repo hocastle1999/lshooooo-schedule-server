@@ -1,0 +1,52 @@
+/* 🏆 쇠구컵 칸 (segu.js) */
+.sg-h{display:flex;align-items:center;gap:6px;font-weight:800;font-size:17px;margin:0;}
+.sg-hr{margin-left:auto;flex:none;}
+.sg-hr .btn{padding:4px 10px;font-size:12px;text-decoration:none;display:inline-block;}
+.sg .tier-tabs{margin:12px 0;}
+.sg a{color:inherit;}
+.sg-old{margin:0 0 10px;font-size:12px;color:var(--danger);}
+.sg-me{background:var(--accent-soft);color:var(--accent-ink);border-radius:10px;padding:9px 12px;font-size:13.5px;line-height:1.55;margin-bottom:12px;}
+/* 대진: 세 칸(1차전 → 조 결승 → 최종 결승), 위는 승자조 · 아래는 패자조 */
+.sg-br{display:grid;gap:8px 14px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;grid-template-areas:"zw zw zf" "m1 m3 m6" "m2 m3 m6" "zl zl m6" "m4 m5 m6";}
+.sg-list{display:grid;gap:8px;}
+.sg-z{font-size:12px;font-weight:800;color:var(--text-dim);}
+.sg-m{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface-2);min-width:0;}
+.sg-mt{display:flex;flex-direction:column;padding:6px 9px;font-size:11.5px;color:var(--text-dim);line-height:1.45;}
+.sg-mt b{color:var(--text);font-size:12.5px;}
+.sg-t{display:flex;align-items:center;gap:8px;padding:7px 9px;border-top:1px solid var(--border);font-size:13.5px;font-weight:700;background:var(--surface);}
+.sg-t .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sg-t .sc{flex:none;font-variant-numeric:tabular-nums;}
+.sg-t.tbd{font-weight:500;color:var(--text-dim);}
+.sg-t.mine{background:var(--accent-soft);color:var(--accent-ink);}
+.sg-t.win .sc{color:var(--accent);}
+.sg-t.lose{opacity:.55;}
+.sg-win{padding:7px 9px;border-top:1px solid var(--border);font-size:13px;font-weight:800;text-align:center;}
+/* 팀 */
+.sg-tms{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));}
+.sg-tm{border:1px solid var(--border);border-radius:10px;overflow:hidden;min-width:0;}
+.sg-tm.mine{border-color:var(--accent);}
+.sg-tm .hd{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;padding:8px 11px;background:var(--surface-2);font-size:14px;}
+.sg-tm.mine .hd{background:var(--accent-soft);color:var(--accent-ink);}
+.sg-tm .hd span{font-size:12px;color:var(--text-dim);}
+.sg-tm.mine .hd span{color:inherit;}
+.sg-p{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:baseline;padding:7px 11px;border-top:1px solid var(--border);}
+.sg-p .ln{font-size:12px;font-weight:700;color:var(--text-dim);}
+.sg-p .nm{font-size:13.5px;font-weight:700;overflow-wrap:anywhere;}
+.sg-p .nm a{text-decoration:none;}
+.sg-p .nm a:hover{text-decoration:underline;}
+.sg-p .tr{margin-left:7px;font-size:12px;font-weight:600;color:var(--text-dim);}
+.sg-p .ch{font-size:12px;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* 일정 */
+.sg-d{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;padding:9px 4px;border-top:1px solid var(--border);font-size:13.5px;}
+.sg-d .dt{font-size:12.5px;font-weight:700;color:var(--text-dim);font-variant-numeric:tabular-nums;}
+.sg-d .nt{font-size:12.5px;color:var(--text-dim);line-height:1.5;}
+.sg-d.past{opacity:.6;}
+.sg-d.now{background:var(--accent-soft);color:var(--accent-ink);border-radius:10px;padding:9px;}
+.sg-d.now .dt,.sg-d.now .nt{color:inherit;}
+.sg .tg{margin-left:7px;font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;background:var(--accent-ink);color:var(--surface);}
+.sg .tg.off{background:var(--surface-2);color:var(--text-dim);}
+/* 좁은 화면: 한 줄로 (경기 번호 순서) */
+@media (max-width:600px){
+  .sg-tms{grid-template-columns:minmax(0,1fr);}
+  .sg-br{grid-template-columns:minmax(0,1fr);grid-template-areas:"zw" "m1" "m2" "m3" "zl" "m4" "m5" "zf" "m6";}
+}
