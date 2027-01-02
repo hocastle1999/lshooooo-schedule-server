@@ -1,6 +1,7 @@
 /* 🏆 쇠구컵 칸 (segu.js) */
 .sg-h{display:flex;align-items:center;gap:6px;font-weight:800;font-size:17px;margin:0;}
-.sg-hr{margin-left:auto;flex:none;}
+.sg-hr{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;}
+.sg-hr small{font-size:11.5px;font-weight:500;color:var(--text-dim);}
 .sg-hr .btn{padding:4px 10px;font-size:12px;text-decoration:none;display:inline-block;}
 .sg .tier-tabs{margin:12px 0;}
 .sg a{color:inherit;}
@@ -79,6 +80,7 @@ body:not(:has(.m-pop-wrap)) .sg-memo{display:none;}
 .sg .tg.off{background:var(--surface-2);color:var(--text-dim);}
 /* 좁은 화면: 한 줄로 (경기 번호 순서) */
 @media (max-width:600px){
+  .sg-hr small{display:none;} .sg-h .di-fold{white-space:nowrap;} .sg-h{gap:4px;} .sg-hr{gap:4px;} .sg-hr .btn{padding:4px 7px;font-size:11.5px;}
   .sg-vp .sg-av{display:none;}
   .sg-vg{gap:6px 4px;}
   .sg-vc{padding:7px 8px;}

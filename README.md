@@ -145,7 +145,7 @@ SOOP 방송 화면에 붙는 Tampermonkey 스크립트 세 가지. 매니저마�
 | 숲뿌리그 조별 순위 등급 | asdfc.kr 공개 API (`/api/streamers/{아이디}` 의 grade만, `asdfc.js` → `GET /api/league/grades`) | 32명, 0.6초 간격, 6시간 기억 (실패는 30분), 화면은 1시간마다 |
 | 숲뿌리그 경기별 리뷰 · 점수 | asdfc.kr 데일리 리포트 HTML (`asdfc.kr/reports/YYYY-MM-DD` 의 "숲뿌리그 N일차 경기별 리뷰", `asdfc.js` → `GET /api/league/reviews`) | 12/7~12/13 리포트, 지난 날짜는 한 번 받으면 계속 기억, 오늘·아직 없는 것만 30분마다 (화면도 30분마다) |
 | 숲뿌리그 선수 정보 (등급 · 넥슨 순위 · SSR · 전적) | FC CREATOR RANK 공개 API (`asdfc.kr/api/streamers/{아이디}`, `asdfc.js`) | 이름을 누를 때만, 30분 캐시 (매니저 모두 같이 씀) |
-| 🏆 쇠구컵 (일정 · 대진 · 팀) | 쇠구컵 홈페이지 공개 주소 (`segucup.com/api/v1/` schedule · participants, `segu.js`) | 화면이 볼 때만. 일정 · 대진 50초, 참가자 5분 캐시 (매니저 모두 같이 씀). 못 받으면 예전 것. 사진 · 신청 글은 받아도 버림 |
+| 🏆 쇠구컵 (일정 · 대진 · 팀) | 쇠구컵 홈페이지 공개 주소 (`segucup.com/api/v1/` schedule · participants, `segu.js`) | 화면이 볼 때만. 일정 · 대진 50초, 참가자 5분 캐시 (매니저 모두 같이 씀). ⟳ 새로고침(`?force=1`)은 바로 다시 받되 10초 안에는 기억한 것. 못 받으면 예전 것. 사진 · 신청 글은 받아도 버림 |
 | 🎮 SLL 대회 (일정 · 대진 · 점수 · 참가팀) | SOOP e스포츠 GGGL 공개 API (`ggglapi.sooplive.com/api/v1/gggl/` info · participation/list · match/stage · group · round-match, `sll.js`) | 화면이 볼 때만, 3분 캐시 (매니저 모두 같이 씀), 실패하면 예전 것 |
 | 🏆 이상호 롤 솔랭 티어 · 최근 전적 (이상호93#KR1 · 신길동솔킬왕#KR2) | `RIOT_API_KEY` 가 있으면 라이엇 공식 API, 없거나 실패하면 딥롤 공개 API (`lol-tier.js` → `GET /api/lol`). 챔피언 이름 · 그림은 라이엇 Data Dragon, 티어 마크는 CommunityDragon 그림 주소. 딥롤은 딥롤 사이트에서 전적 갱신이 된 것까지만 나옴. 롤체 티어(이상호93#KR1)는 tactics.tools 프로필 화면이 쓰는 주소(`ap.tft.tools/player/stats2`)에서 티어와 최근 10경기 등수를 받음(새 세트는 저절로 넘어감, 그 사이트에 올라온 것까지만 나옴 — 출처 링크로 들어가 UPDATE 를 누르면 갱신). 롤체지지는 서버에서 부르면 빈 화면(202)만 줘서 링크로만 씀 | 작업실을 보고 있을 때 10분에 한 번 (실패하면 2분 뒤) + ⟳, 메모리에만 보관 |
 | 숲뿌리그 선발 11명 · 최근 공식경기 · 최고 등급 | 넥슨 Open API (`nexon.js`, `NEXON_API_KEY`). 요청 사이 250ms, 메타데이터는 하루 한 번. 넥슨은 매시 정각에 약 2시간 전 경기까지 제공 | asdfc.kr 과 같이 받아 30분 캐시 |
@@ -268,7 +268,7 @@ public/
 | `GET /api/tools` · `GET /api/tools/poll` | 채팅 투표 (두 번째는 투표 탭을 보고 있을 때 2초마다). 첫 번째는 `/api/managers` 의 `toolsRev` 가 바뀌었을 때만 다시 받음 |
 | `POST·DELETE /api/tools/poll` · `POST /api/tools/poll/stop` | 투표 시작 · 결과 지우기 · 끝내기. 표는 따로 저장하지 않고, 도중에 서버가 다시 켜지면 채팅 기록으로 다시 셈 |
 | `GET /api/asdfc/:slug` | 숲뿌리그 선수 정보 · 티어 칸 FC온라인 탭 (asdfc.kr + 넥슨 Open API, 30분 캐시, `?force=1` 은 1분에 한 번) |
-| `GET /api/segu` (`?v=`) | 쇠구컵 일정 · 대진 · 팀 (안 바뀌었으면 `{same:true}`) |
+| `GET /api/segu` (`?v=&force=1`) | 쇠구컵 일정 · 대진 · 팀 (안 바뀌었으면 `{same:true}`) |
 | `GET /api/diary` (`?bno=&rev=`) · `POST /api/diary/marks` · `POST·DELETE /api/diary/marks/:id` | 방송 일지 (안 바뀌었으면 `{same:true}`) · 표시 추가 · 고치기 · 지우기 |
 
 ### 저장소 키 (Upstash)

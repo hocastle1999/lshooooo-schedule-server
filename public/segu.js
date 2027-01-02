@@ -3,7 +3,7 @@
 (function(){
   'use strict';
   var EVERY = 60 * 1000, SITE = 'https://segucup.com/schedule/';
-  var api = null, modal = null, VS = 0, D = null, ERR = '', HELP = false, LAST = 0, BUSY = false;
+  var api = null, modal = null, VS = 0, D = null, ERR = '', HELP = false, LAST = 0, BUSY = false, PRESS = '';
   var OPEN = get('segu-open', '1') !== '0', TAB = get('segu-tab', 'br');
   var TABS = [['br','대진'], ['team','팀'], ['day','일정']];
   var LANES = [['top','탑'], ['jungle','정글'], ['mid','미드'], ['adc','원딜'], ['support','서폿']];
@@ -139,8 +139,8 @@
   function draw(){
     var h = '<h2 class="sg-h"><button type="button" class="di-fold" data-sg="fold">'+(OPEN?'▾':'▸')+' 🏆 쇠구컵</button>'+
       '<button type="button" class="help-btn'+(HELP?' on':'')+'" data-sg="help" aria-label="설명 보기" title="설명 보기">?</button>'+
-      '<span class="sg-hr">'+(OPEN ? '<a class="btn" href="'+SITE+'" target="_blank" rel="noopener">홈페이지 ↗</a>' : '<button type="button" class="btn" data-sg="fold">보기</button>')+'</span></h2>'+
-      (HELP ? '<p class="help-text">쇠구컵 홈페이지(segucup.com)의 대진 · 팀 · 일정을 1분마다 저절로 받아 와요. 이상호 팀은 색이 달라요. 대진에서 팀을 누르면 그 경기 두 팀의 멤버가 나란히 떠요 (<b>📝 메모장 같이 보기</b>를 누르면 메모장이 옆에 떠서 같이 쓸 수 있어요). 선수 이름을 누르면 SOOP 방송국이 열려요. 티어 · 판수 · 주 챔피언은 선수가 신청할 때 적은 내용이에요.</p>' : '');
+      '<span class="sg-hr">'+(OPEN ? (D ? '<small>'+hm(D.at)+'에 받음</small>' : '')+'<button type="button" class="btn" data-sg="reload" title="쇠구컵 홈페이지에서 바로 다시 받기"'+(PRESS === 'wait' ? ' disabled' : '')+'>'+(PRESS === 'wait' ? '받는 중…' : PRESS === 'done' ? '✓ 받았어요' : '⟳ 새로고침')+'</button><a class="btn" href="'+SITE+'" target="_blank" rel="noopener">홈페이지 ↗</a>' : '<button type="button" class="btn" data-sg="fold">보기</button>')+'</span></h2>'+
+      (HELP ? '<p class="help-text">쇠구컵 홈페이지(segucup.com)의 대진 · 팀 · 일정을 1분마다 저절로 받아 와요. <b>⟳ 새로고침</b>을 누르면 바로 다시 받아요. 이상호 팀은 색이 달라요. 대진에서 팀을 누르면 그 경기 두 팀의 멤버가 나란히 떠요 (<b>📝 메모장 같이 보기</b>를 누르면 메모장이 옆에 떠서 같이 쓸 수 있어요). 선수 이름을 누르면 SOOP 방송국이 열려요. 티어 · 판수 · 주 챔피언은 선수가 신청할 때 적은 내용이에요.</p>' : '');
     if(OPEN){
       h += '<div class="tier-tabs" role="tablist">'+TABS.map(function(t){ return '<button type="button" role="tab" data-sg="tab" data-v="'+t[0]+'" aria-selected="'+(TAB===t[0])+'"'+(TAB===t[0]?' class="on"':'')+'>'+t[1]+'</button>'; }).join('')+'</div>';
       h += !D ? '<div class="empty">'+(ERR ? '쇠구컵 정보를 받지 못했어요 ('+esc(ERR)+')' : '받는 중…')+'</div>' :
@@ -149,22 +149,31 @@
     root.innerHTML = h;
   }
   function hm(t){ var d = new Date(t); return two(d.getHours())+':'+two(d.getMinutes()); }
-  async function load(){
+  async function load(force){
     if(BUSY) return;
     BUSY = true; LAST = Date.now();
     try {
-      var d = await api('GET', '/api/segu'+(D ? '?v='+D.v : '')), was = (D ? D.v+D.stale : '')+ERR;
+      var d = await api('GET', '/api/segu?v='+(D ? D.v : '')+(force ? '&force=1' : '')), was = (D ? D.v+D.stale : '')+ERR;
       ERR = '';
-      if(d.same){ D.at = d.at; D.stale = d.stale; } else { D = d; freshVs(); }
+      if(d.same){ D.at = d.at; var w = root.querySelector('.sg-hr small'); if(w) w.textContent = hm(D.at)+'에 받음'; D.stale = d.stale; } else { D = d; freshVs(); }
       if(was !== D.v+D.stale) draw();
     } catch(e){ var old = ERR; ERR = (e && e.message) || '실패'; if(old !== ERR) draw(); }
     BUSY = false;
+  }
+  async function reload(){
+    if(PRESS === 'wait') return;
+    PRESS = 'wait'; draw();
+    while(BUSY) await new Promise(function(r){ setTimeout(r, 100); }); // 저절로 받던 중이면 끝난 뒤에
+    await load(true);
+    PRESS = ERR || (D && D.stale) ? '' : 'done'; draw();
+    if(PRESS) setTimeout(function(){ if(PRESS === 'done'){ PRESS = ''; draw(); } }, 1500);
   }
   function tick(){ if(OPEN && root.isConnected && !document.hidden && Date.now() - LAST >= EVERY) load(); }
 
   root.addEventListener('click', function(e){
     var b = e.target.closest('[data-sg]'); if(!b) return;
     var k = b.getAttribute('data-sg');
+    if(k === 'reload'){ reload(); return; }
     if(k === 'vs'){ openVs(+b.getAttribute('data-no')); return; }
     if(k === 'fold'){ OPEN = !OPEN; put('segu-open', OPEN ? '1' : '0'); }
     else if(k === 'help') HELP = !HELP;

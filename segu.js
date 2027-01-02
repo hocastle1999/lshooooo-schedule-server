@@ -12,6 +12,7 @@ const API = 'https://segucup.com/api/v1/';
 const ME = 'lshooooo';
 const CACHE_MS = { schedule: 50 * 1000, participants: 5 * 60 * 1000 };
 const RETRY_MS = 30 * 1000; // 실패하면 이만큼 쉬었다 다시
+const FORCE_MS = 10 * 1000; // ⟳ 새로고침을 연달아 눌러도 이 안에는 다시 묻지 않는다
 const cache = { schedule: null, participants: null }; // { at, data }
 const failAt = { schedule: 0, participants: 0 };
 const pending = {};
@@ -58,10 +59,10 @@ function slimPeople(j) {
 const SLIM = { schedule: slimSchedule, participants: slimPeople };
 
 // 기억해 둔 것이 오래됐으면 새로 받는다. 실패하면 예전 것 (한 번도 못 받았으면 오류)
-function load(what) {
+function load(what, force) {
   const c = cache[what];
-  if (c && Date.now() - c.at < CACHE_MS[what]) return Promise.resolve(c);
-  if (Date.now() - failAt[what] < RETRY_MS) return c ? Promise.resolve(c) : Promise.reject(new Error('쇠구컵 홈페이지가 대답하지 않아요'));
+  if (c && Date.now() - c.at < (force ? FORCE_MS : CACHE_MS[what])) return Promise.resolve(c);
+  if (Date.now() - failAt[what] < (force ? FORCE_MS : RETRY_MS)) return c ? Promise.resolve(c) : Promise.reject(new Error('쇠구컵 홈페이지가 대답하지 않아요'));
   if (!pending[what]) {
     pending[what] = (async () => {
       try {
@@ -81,9 +82,9 @@ function load(what) {
   return pending[what];
 }
 
-async function view() {
+async function view(force) {
   // 참가자를 못 받아도 일정 · 대진은 보여 준다
-  const [s, p] = await Promise.all([load('schedule'), load('participants').catch(() => null)]);
+  const [s, p] = await Promise.all([load('schedule', force), load('participants', force).catch(() => null)]);
   const people = p ? p.data : { players: [], teams: [] };
   const teams = s.data.teams.map((t) => {
     const x = people.teams.find((y) => y.seat === t.seat) || { mgr: '', mgrId: '', coaches: [], slots: [] };
@@ -96,7 +97,7 @@ async function view() {
 function mount(app) {
   app.get('/api/segu', async (req, res) => {
     try {
-      const d = await view();
+      const d = await view(req.query.force === '1');
       res.json(req.query.v === d.v ? { same: true, at: d.at, stale: d.stale } : d);
     } catch (e) { res.status(502).json({ error: e.message || '쇠구컵 정보를 받지 못했어요' }); }
   });
