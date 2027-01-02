@@ -3,7 +3,7 @@
 (function(){
   'use strict';
   var EVERY = 60 * 1000, SITE = 'https://segucup.com/schedule/';
-  var api = null, modal = null, VS = 0, D = null, ERR = '', HELP = false, LAST = 0, BUSY = false, PRESS = '';
+  var api = null, modal = null, VS = 0, ONE = 0, CH = 0, VSTOP = 0, D = null, ERR = '', HELP = false, LAST = 0, BUSY = false, PRESS = '';
   var OPEN = get('segu-open', '1') !== '0', TAB = get('segu-tab', 'br');
   var TABS = [['br','대진'], ['team','팀'], ['day','일정']];
   var LANES = [['top','탑'], ['jungle','정글'], ['mid','미드'], ['adc','원딜'], ['support','서폿']];
@@ -72,11 +72,16 @@
     if(!t) return '<div class="sg-vt">'+avatar('', 'sg-av big')+'<b>'+esc(sideName(s))+'</b><small>'+esc(maybe(s))+'</small></div>';
     return '<div class="sg-vt'+(t.mine ? ' mine' : '')+'">'+avatar(t.mgrId, 'sg-av big')+'<b>'+esc(t.name)+'</b><small>'+(t.mgr ? '감독 '+person(t.mgr, t.mgrId) : '')+(t.coaches.length ? ' · 코치 '+esc(t.coaches.join(', ')) : '')+'</small></div>';
   }
+  // 신청 때 적은 주 챔피언 가운데 그림이 있는 것 (쇠구컵 홈페이지도 앞에서부터 셋을 모스트로 보여 준다)
+  function champsOf(p){ return p.champs.filter(function(c){ return c.i; }); }
+  function champImg(c, size){ return '<img src="'+esc(D.champImg+c.i+'.png')+'" alt="'+esc(c.n)+'" title="'+esc(c.n)+'" width="'+size+'" height="'+size+'" loading="lazy">'; }
+  function nameBtn(p){ return '<button type="button" class="sg-nb" title="'+esc(p.name)+' 자세히 보기">'+esc(p.name)+'</button>'; } // 누르는 일은 바깥 칸(data-sg="p")이 맡는다
   function vsPlayer(p){
-    return '<div class="sg-vp">'+avatar(p.id, 'sg-av')+'<div><div class="nm">'+person(p.name, p.id)+'</div>'+
+    var three = champsOf(p).slice(0, 3);
+    return '<div class="sg-vp" data-sg="p" data-slot="'+p.slot+'">'+avatar(p.id, 'sg-av')+'<div><div class="nm">'+nameBtn(p)+'</div>'+
       '<div class="in">'+esc([p.tier, p.games].filter(Boolean).join(' · '))+'</div>'+
       (p.rec ? '<div class="in"><a href="'+esc(p.rec.url)+'" target="_blank" rel="noopener" title="전적 보기">'+esc(p.rec.name || '전적 보기')+' ↗</a></div>' : '')+
-      ((p.picks || []).length ? '<div class="sg-pk" title="모스트 챔피언">'+p.picks.map(function(c){ return c.img ? '<img src="'+esc(c.img)+'" alt="'+esc(c.name)+'" title="'+esc(c.name)+'" width="30" height="30" loading="lazy">' : '<span>'+esc(c.name)+'</span>'; }).join('')+'</div>' : '')+'</div></div>';
+      '<div class="sg-pk" title="모스트 챔피언">'+(three.length ? three.map(function(c){ return champImg(c, 30); }).join('') : p.champs.slice(0, 3).map(function(c){ return '<span>'+esc(c.n)+'</span>'; }).join(''))+'</div></div></div>';
   }
   function vsHTML(m){
     var ts = m.sides.map(function(s){ return s.seat && team(s.seat); }), end = m.sides.every(function(s){ return s.score !== null; });
@@ -88,21 +93,65 @@
       '<div class="gv-top">'+vsTop(m.sides[0])+'<div class="sg-vv">'+(end ? m.sides[0].score+' : '+m.sides[1].score : 'VS')+'</div>'+vsTop(m.sides[1])+'</div>'+
       (some ? '<div class="sg-vg">'+LANES.map(function(l){ return cell(ts[0], l[0])+'<span class="sg-vl">'+l[1]+'</span>'+cell(ts[1], l[0]); }).join('')+'</div>' : '<div class="empty">선수가 아직 정해지지 않았어요.</div>');
   }
-  function openVs(no){
-    var m = D && D.matches.filter(function(x){ return x.no === no; })[0];
-    if(m && modal){ VS = no; modal('<div class="sg-vs">'+vsHTML(m)+'</div>'); }
+  // ---- 선수 상세 (쇠구컵 홈페이지의 선수 카드처럼): 사진 · 챔피언 그림 · 방송국 · 전적 · 판수 · 대회 이력 · 어필 ----
+  function player(slot){ return D.players.filter(function(p){ return p.slot === slot; })[0] || null; }
+  function laneName(k){ var l = LANES.filter(function(x){ return x[0] === k; })[0]; return l ? l[1] : k; }
+  function splash(c){ return c && /^\w+$/.test(c.i) ? 'url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/'+c.i+'_0.jpg)' : 'none'; }
+  function oneHTML(p){
+    var cs = champsOf(p), c = cs[CH] || cs[0], t = D.teams.filter(function(x){ return x.slots.indexOf(p.slot) >= 0; })[0], m = VS && D.matches.filter(function(x){ return x.no === VS; })[0];
+    var row = function(k, v){ return v ? '<dt>'+k+'</dt><dd>'+v+'</dd>' : ''; };
+    return '<i class="gv-top" style="display:none"></i>'+ // 메모장과 같이 쓰기 표시 (위 설명)
+      '<button type="button" class="modal-x" data-action="close-modal" aria-label="닫기" title="닫기">✕</button>'+
+      '<div class="sg-hero" style="background-image:'+splash(c)+'">'+(p.photo ? '<img class="ph" src="'+esc(p.photo)+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '')+
+        (m ? '<button type="button" class="sg-back" data-sg="back">← 두 팀 보기</button>' : '')+
+        '<div class="tx"><small class="cn">'+esc(c ? c.n : '')+'</small><h3>'+esc(p.name)+'</h3><div>'+esc(laneName(p.lane))+(p.tier ? ' <b>'+esc(p.tier)+'</b>' : '')+'</div>'+(t ? '<small>'+esc(t.name)+'</small>' : '')+'</div></div>'+
+      '<div class="sg-ob">'+(p.id ? '<a class="btn" href="https://www.sooplive.com/station/'+encodeURIComponent(p.id)+'" target="_blank" rel="noopener">방송국 ↗</a>' : '')+
+        (p.rec ? '<a class="btn" href="'+esc(p.rec.url)+'" target="_blank" rel="noopener"'+(p.rec.name ? ' title="'+esc(p.rec.name)+'"' : '')+'>전적 ↗</a>' : '')+'</div>'+
+      (cs.length ? '<div class="sg-oc">'+cs.map(function(x, i){ return '<button type="button" data-sg="champ" data-i="'+i+'" aria-pressed="'+(x === c)+'">'+champImg(x, 52)+'</button>'; }).join('')+'</div>' : '')+
+      '<dl class="sg-od">'+row('롤 아이디', p.rec && esc(p.rec.name))+row('랭겜 판수', esc(p.games))+(cs.length < p.champs.length ? row(cs.length ? '다른 챔피언' : '주 챔피언', p.champs.filter(function(x){ return !x.i; }).map(function(x){ return esc(x.n); }).join(', ')) : '')+
+        row('대회 이력', p.career.map(esc).join('<br>'))+row('자유 어필', esc(p.appeal).replace(/\n/g, '<br>'))+'</dl>'+
+      '<button type="button" class="btn sg-memo" data-action="memo-panel" title="메모장을 옆에 띄워 이 창과 같이 쓰기">📝 메모장 같이 보기</button>';
   }
-  // 창을 띄워 둔 사이 점수나 팀이 바뀌면 창 안도 새로
-  function freshVs(){
-    var box = document.querySelector('#modal-slot .sg-vs'), m = box && D.matches.filter(function(x){ return x.no === VS; })[0];
-    if(m) box.innerHTML = vsHTML(m);
+  // 창 하나로 두 화면을 쓴다: ONE(선수 자리 번호)이 있으면 선수 상세, 없으면 VS 번 경기의 두 팀
+  function paint(){
+    var box = document.querySelector('#modal-slot .sg-vs'); if(!box) return null;
+    var p = ONE && player(ONE), m = D.matches.filter(function(x){ return x.no === VS; })[0];
+    if(!p && !m) return box;
+    if(!p) ONE = 0;
+    box.innerHTML = p ? oneHTML(p) : vsHTML(m);
+    box.parentNode.classList.toggle('sg-one', !!p);
+    return box;
+  }
+  function openVs(no){
+    if(!D || !modal) return;
+    VS = no; ONE = 0; modal('<div class="sg-vs"><i class="gv-top"></i></div>'); paint();
+  }
+  function openOne(slot, inVs){
+    if(!D || !modal || !player(slot)) return;
+    var win = document.querySelector('#modal-slot .modal');
+    if(inVs) VSTOP = win.scrollTop; else { VS = 0; modal('<div class="sg-vs"><i class="gv-top"></i></div>'); win = document.querySelector('#modal-slot .modal'); }
+    ONE = slot; CH = 0;
+    var box = paint(); win.scrollTop = 0;
+    if(inVs) box.querySelector('.sg-back').focus({ preventScroll: true });
+  }
+  function back(){
+    var slot = ONE; ONE = 0;
+    var box = paint(), b = box && box.querySelector('[data-slot="'+slot+'"] .sg-nb');
+    document.querySelector('#modal-slot .modal').scrollTop = VSTOP;
+    if(b) b.focus({ preventScroll: true });
+  }
+  function pickChamp(i){ // 챔피언을 누르면 뒤 그림을 그 챔피언으로
+    var box = document.querySelector('#modal-slot .sg-vs'), p = player(ONE), c = p && champsOf(p)[i]; if(!c) return;
+    CH = i;
+    box.querySelector('.sg-hero').style.backgroundImage = splash(c); box.querySelector('.cn').textContent = c.n;
+    box.querySelectorAll('.sg-oc button').forEach(function(b, n){ b.setAttribute('aria-pressed', String(n === i)); });
   }
 
   // ---- 팀 ----
   function playerHTML(p){
-    var lane = LANES.filter(function(l){ return l[0] === p.lane; })[0];
-    return '<div class="sg-p"><span class="ln">'+esc(lane ? lane[1] : p.lane)+'</span><div><div class="nm">'+person(p.name, p.id)+(p.tier ? '<span class="tr">'+esc(p.tier)+'</span>' : '')+'</div>'+
-      (p.champs ? '<div class="ch" title="'+esc(p.champs)+'">'+esc(p.champs)+'</div>' : '')+'</div></div>';
+    var names = p.champs.map(function(c){ return c.n; }).join(', ');
+    return '<div class="sg-p" data-sg="p" data-slot="'+p.slot+'"><span class="ln">'+esc(laneName(p.lane))+'</span><div><div class="nm">'+nameBtn(p)+(p.tier ? '<span class="tr">'+esc(p.tier)+'</span>' : '')+'</div>'+
+      (names ? '<div class="ch" title="'+esc(names)+'">'+esc(names)+'</div>' : '')+'</div></div>';
   }
   function byLane(a, b){ var f = function(p){ return LANES.map(function(l){ return l[0]; }).indexOf(p.lane); }; return f(a) - f(b) || a.slot - b.slot; }
   function teamsHTML(){
@@ -140,7 +189,7 @@
     var h = '<h2 class="sg-h"><button type="button" class="di-fold" data-sg="fold">'+(OPEN?'▾':'▸')+' 🏆 쇠구컵</button>'+
       '<button type="button" class="help-btn'+(HELP?' on':'')+'" data-sg="help" aria-label="설명 보기" title="설명 보기">?</button>'+
       '<span class="sg-hr">'+(OPEN ? (D ? '<small>'+hm(D.at)+'에 받음</small>' : '')+'<button type="button" class="btn" data-sg="reload" title="쇠구컵 홈페이지에서 바로 다시 받기"'+(PRESS === 'wait' ? ' disabled' : '')+'>'+(PRESS === 'wait' ? '받는 중…' : PRESS === 'done' ? '✓ 받았어요' : '⟳ 새로고침')+'</button><a class="btn" href="'+SITE+'" target="_blank" rel="noopener">홈페이지 ↗</a>' : '<button type="button" class="btn" data-sg="fold">보기</button>')+'</span></h2>'+
-      (HELP ? '<p class="help-text">쇠구컵 홈페이지(segucup.com)의 대진 · 팀 · 일정을 1분마다 저절로 받아 와요. <b>⟳ 새로고침</b>을 누르면 바로 다시 받아요. 이상호 팀은 색이 달라요. 대진에서 팀을 누르면 그 경기 두 팀의 멤버가 나란히 떠요 (<b>📝 메모장 같이 보기</b>를 누르면 메모장이 옆에 떠서 같이 쓸 수 있어요). 선수 이름을 누르면 SOOP 방송국이 열려요. 티어 · 판수 · 주 챔피언은 선수가 신청할 때 적은 내용이에요.</p>' : '');
+      (HELP ? '<p class="help-text">쇠구컵 홈페이지(segucup.com)의 대진 · 팀 · 일정을 1분마다 저절로 받아 와요. <b>⟳ 새로고침</b>을 누르면 바로 다시 받아요. 이상호 팀은 색이 달라요. 대진에서 팀을 누르면 그 경기 두 팀의 멤버가 나란히 떠요 (<b>📝 메모장 같이 보기</b>를 누르면 메모장이 옆에 떠서 같이 쓸 수 있어요). 선수를 누르면 사진 · 챔피언 · 방송국 · 전적 · 대회 이력 · 자유 어필이 나와요. 선수 정보는 선수가 신청할 때 적은 내용이에요.</p>' : '');
     if(OPEN){
       h += '<div class="tier-tabs" role="tablist">'+TABS.map(function(t){ return '<button type="button" role="tab" data-sg="tab" data-v="'+t[0]+'" aria-selected="'+(TAB===t[0])+'"'+(TAB===t[0]?' class="on"':'')+'>'+t[1]+'</button>'; }).join('')+'</div>';
       h += !D ? '<div class="empty">'+(ERR ? '쇠구컵 정보를 받지 못했어요 ('+esc(ERR)+')' : '받는 중…')+'</div>' :
@@ -155,7 +204,7 @@
     try {
       var d = await api('GET', '/api/segu?v='+(D ? D.v : '')+(force ? '&force=1' : '')), was = (D ? D.v+D.stale : '')+ERR;
       ERR = '';
-      if(d.same){ D.at = d.at; var w = root.querySelector('.sg-hr small'); if(w) w.textContent = hm(D.at)+'에 받음'; D.stale = d.stale; } else { D = d; freshVs(); }
+      if(d.same){ D.at = d.at; var w = root.querySelector('.sg-hr small'); if(w) w.textContent = hm(D.at)+'에 받음'; D.stale = d.stale; } else { D = d; paint(); }
       if(was !== D.v+D.stale) draw();
     } catch(e){ var old = ERR; ERR = (e && e.message) || '실패'; if(old !== ERR) draw(); }
     BUSY = false;
@@ -174,11 +223,21 @@
     var b = e.target.closest('[data-sg]'); if(!b) return;
     var k = b.getAttribute('data-sg');
     if(k === 'reload'){ reload(); return; }
+    if(k === 'p'){ openOne(+b.getAttribute('data-slot')); return; }
     if(k === 'vs'){ openVs(+b.getAttribute('data-no')); return; }
     if(k === 'fold'){ OPEN = !OPEN; put('segu-open', OPEN ? '1' : '0'); }
     else if(k === 'help') HELP = !HELP;
     else if(k === 'tab'){ TAB = b.getAttribute('data-v'); put('segu-tab', TAB); }
     draw(); tick();
+  });
+
+  // 창 안의 단추 (창은 이 칸 밖 #modal-slot 에 있다). 칸 안의 링크는 링크대로
+  document.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('#modal-slot .sg-vs [data-sg]'); if(!b || e.target.closest('a')) return;
+    var k = b.getAttribute('data-sg');
+    if(k === 'p') openOne(+b.getAttribute('data-slot'), true);
+    else if(k === 'back') back();
+    else if(k === 'champ') pickChamp(+b.getAttribute('data-i'));
   });
 
   window.SEGU = {

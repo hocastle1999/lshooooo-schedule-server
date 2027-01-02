@@ -56,6 +56,33 @@ body:not(:has(.m-pop-wrap)) .sg-memo{display:none;}
 .sg-pk{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;font-size:12px;color:var(--text-dim);}
 .sg-pk img{width:30px;height:30px;border-radius:6px;border:1px solid var(--border);box-sizing:border-box;display:block;overflow:hidden;font-size:9px;}
 .sg-vp .in{font-size:12px;line-height:1.5;color:var(--text-dim);overflow-wrap:anywhere;}
+.sg-nb{font:inherit;color:inherit;background:none;border:none;padding:0;text-align:left;cursor:pointer;overflow-wrap:anywhere;}
+.sg-nb:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px;}
+.sg-vp,.sg-p{cursor:pointer;}
+.sg-vp:hover .sg-nb,.sg-p:hover .sg-nb{text-decoration:underline;}
+/* 선수 상세: 챔피언 그림 위에 선수 사진, 글자는 오른쪽 아래 (그림 위라 밝은 화면에서도 어두운 바탕 · 흰 글자) */
+.modal.sg-one{max-width:480px;}
+.sg-hero{position:relative;height:230px;margin:-18px -18px 14px;border-radius:15px 15px 0 0;overflow:hidden;background:#14181F center 20%/cover no-repeat;color:#fff;}
+.sg-hero::before,.sg-hero::after{content:"";position:absolute;inset:0;background:rgba(8,10,14,.45);}
+.sg-hero::after{background:linear-gradient(to top,rgba(8,10,14,.88),rgba(8,10,14,0) 62%);}
+.sg-hero .ph{position:absolute;left:0;bottom:0;width:62%;height:100%;object-fit:cover;object-position:center top;z-index:1;-webkit-mask-image:linear-gradient(to right,#000 82%,transparent);mask-image:linear-gradient(to right,#000 82%,transparent);}
+.sg-hero .tx{position:absolute;right:18px;bottom:14px;max-width:62%;z-index:3;text-align:right;font-size:14px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.8);}
+.sg-hero::after{z-index:2;}
+.sg-hero h3{margin:1px 0 3px;font-size:27px;line-height:1.2;overflow-wrap:anywhere;}
+.sg-hero small{display:block;font-size:12.5px;font-weight:600;opacity:.9;}
+.sg-hero .tx b{margin-left:5px;color:#FFC79A;}
+.sg-back{position:absolute;top:11px;left:12px;z-index:3;font:inherit;font-size:12.5px;font-weight:700;color:#fff;background:rgba(8,10,14,.6);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:5px 12px;cursor:pointer;}
+.sg-one .modal-x{z-index:4;color:#fff;text-shadow:0 0 6px #000;}
+.sg-ob{display:flex;gap:8px;}
+.sg-ob .btn{flex:1;text-align:center;text-decoration:none;padding:10px;font-weight:700;}
+.sg-oc{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;}
+.sg-oc button{padding:0;border:2px solid var(--border);border-radius:10px;overflow:hidden;background:none;cursor:pointer;line-height:0;}
+.sg-oc button[aria-pressed="true"]{border-color:var(--warm);}
+.sg-oc img{display:block;width:48px;height:48px;}
+.sg-od{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:14px 0 0;font-size:13.5px;line-height:1.6;}
+.sg-od dt{color:var(--text-dim);white-space:nowrap;}
+.sg-od dd{margin:0;overflow-wrap:anywhere;}
+.sg-one .sg-memo{margin-top:14px;width:100%;}
 /* 팀 */
 .sg-tms{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));}
 .sg-tm{border:1px solid var(--border);border-radius:10px;overflow:hidden;min-width:0;}

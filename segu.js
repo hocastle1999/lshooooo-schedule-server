@@ -4,7 +4,7 @@
 //   /api/v1/schedule     일정 · 팀 · 경기 6개 (4팀 더블 엘리미네이션)
 //   /api/v1/participants 참가 선수 20명 · 팀별 선수 자리 번호(slots)
 // 화면이 물어볼 때만 받고 잠깐 기억한다 (매니저 모두 같이 씀). 실패하면 예전에 받은 것을 보낸다.
-// 사진과 신청 글(자유 어필 등)은 가져오지 않는다.
+// 선수 사진은 주소만 보내고, 선수를 눌렀을 때 브라우저가 쇠구컵 홈페이지에서 바로 본다.
 
 const crypto = require('crypto');
 const { champList } = require('./lol-tier');
@@ -38,6 +38,10 @@ function slimSchedule(j) {
     })),
   };
 }
+// 쉼표나 줄바꿈으로 나눠 적은 것 → 목록 / 줄바꿈을 살린 글 / 쇠구컵 홈페이지 사진 주소 (복사해 두지 않고 주소만)
+const words = (v, max, n) => String(v || '').split(/[,\n]/).map((s) => text(s, n)).filter(Boolean).slice(0, max);
+const lines = (v, n) => String(v || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
+const photo = (v) => (/^\/api\/v1\/photos\/[\w-]+\.(jpg|png|webp)$/.test(v || '') ? 'https://segucup.com' + v : '');
 // 전적 주소 → { url, name }. fow.lol/find/kr/이름-태그 면 롤 아이디(이름#태그)도 꺼낸다
 function record(v) {
   const url = text(v, 400);
@@ -51,23 +55,32 @@ function record(v) {
 function slimPeople(j) {
   if (!Array.isArray(j.participants)) throw new Error('쇠구컵 참가자 모양이 바뀌었어요');
   const key = (name) => (list(j.fields).find((f) => f.name === name) || {}).id;
-  const tier = key('티어'), champ = key('주챔'), games = key('랭겜 판수'), rec = key('전적 사이트');
+  const tier = key('티어'), champ = key('주챔'), games = key('랭겜 판수'), rec = key('전적 사이트'), career = key('대회 이력'), appeal = key('자유 어필');
   return {
-    players: j.participants.map((p) => ({ slot: whole(p.slot), lane: text(p.lane, 10), name: text(p.name, 40), id: soopId(p.stationUrl), tier: text((p.answers || {})[tier], 20), champs: text((p.answers || {})[champ], 200), games: text((p.answers || {})[games], 40), rec: record((p.answers || {})[rec]) })),
+    players: j.participants.map((p) => ({ slot: whole(p.slot), lane: text(p.lane, 10), name: text(p.name, 40), id: soopId(p.stationUrl), tier: text((p.answers || {})[tier], 20), champs: words((p.answers || {})[champ], 40, 20), games: text((p.answers || {})[games], 40), rec: record((p.answers || {})[rec]),
+      career: words((p.answers || {})[career], 30, 80), appeal: lines((p.answers || {})[appeal], 1000), photo: photo(p.photoUrl) })),
     teams: list(j.teams).map((t) => ({ seat: whole(t.seat), mgr: text((t.manager || {}).name, 40), mgrId: soopId((t.manager || {}).stationUrl), coaches: list(t.coaches).map((c) => text(c.name, 40)).filter(Boolean), slots: list(t.slots).filter(Number.isInteger) })),
   };
 }
-// 모스트 챔피언 3개: 쇠구컵 홈페이지처럼 신청 때 적은 주 챔피언의 앞에서부터 셋 (모르는 이름은 건너뜀). 그림은 라이엇 Data Dragon
+// 적은 챔피언 이름(champs 는 문자열 목록) → [{ n: 이름, i: 'Amumu' }]. '문도' · '말파'처럼 줄여 적은 것은 그 글자로 시작하는 챔피언이 하나뿐일 때만 찾는다.
+// 못 찾은 이름은 i 없이 글자로 남는다. 그림 주소는 champImg + i + '.png' (라이엇 Data Dragon)
 const bare = (s) => s.replace(/[^가-힣A-Za-z0-9]/g, '');
-async function addPicks(d) {
-  const by = new Map((await champList()).map((c) => [bare(c.name), c]));
+async function addChamps(d) {
+  const all = (await champList()).map((c) => ({ key: bare(c.name), n: c.name, img: c.img }));
+  const find = (name) => {
+    const k = bare(name), same = all.find((c) => c.key === k);
+    if (same || k.length < 2) return same;
+    const near = all.filter((c) => c.key.startsWith(k));
+    return near.length === 1 ? near[0] : null;
+  };
   for (const p of d.players) {
-    const names = p.champs.split(/[,/·]/).map((s) => s.trim()).filter(Boolean);
-    p.picks = (by.size ? names.map((n) => by.get(bare(n))).filter(Boolean) : names.map((n) => ({ name: n, img: '' }))).slice(0, 3).map((c) => ({ name: c.name, img: c.img }));
+    const seen = new Set();
+    p.champs = p.champs.map((name) => { const c = find(name); return c ? { n: c.n, i: c.img.split('/').pop().replace('.png', '') } : { n: name }; })
+      .filter((c) => !seen.has(c.n) && seen.add(c.n));
   }
-  return d;
+  return { ...d, champImg: all.length ? all[0].img.replace(/[^/]+$/, '') : '' };
 }
-const SLIM = { schedule: slimSchedule, participants: (j) => addPicks(slimPeople(j)) };
+const SLIM = { schedule: slimSchedule, participants: (j) => addChamps(slimPeople(j)) };
 
 // 기억해 둔 것이 오래됐으면 새로 받는다. 실패하면 예전 것 (한 번도 못 받았으면 오류)
 function load(what, force) {
@@ -96,12 +109,12 @@ function load(what, force) {
 async function view(force) {
   // 참가자를 못 받아도 일정 · 대진은 보여 준다
   const [s, p] = await Promise.all([load('schedule', force), load('participants', force).catch(() => null)]);
-  const people = p ? p.data : { players: [], teams: [] };
+  const people = p ? p.data : { players: [], teams: [], champImg: '' };
   const teams = s.data.teams.map((t) => {
     const x = people.teams.find((y) => y.seat === t.seat) || { mgr: '', mgrId: '', coaches: [], slots: [] };
     return { ...t, ...x, mine: x.mgrId === ME || t.name === '팀 이상호' };
   });
-  const data = { events: s.data.events, matches: s.data.matches, teams, players: people.players };
+  const data = { events: s.data.events, matches: s.data.matches, teams, players: people.players, champImg: people.champImg };
   return { ...data, v: crypto.createHash('md5').update(JSON.stringify(data)).digest('hex').slice(0, 10), at: s.at, stale: failAt.schedule > 0 };
 }
 
